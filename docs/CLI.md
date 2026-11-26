@@ -56,7 +56,10 @@ separación estable/beta y la restauración verificada— está en
 ## Inicio rápido
 
 Requiere Node.js 20 o superior, `SIYS_SUPABASE_URL`,
-`SIYS_SUPABASE_PUBLISHABLE_KEY` y una sesión autenticada. Desde el repositorio:
+`SIYS_SUPABASE_PUBLISHABLE_KEY` y una sesión autenticada. La CLI lee únicamente
+`process.env`: no carga `.env` por sí misma ni archivos de configuración
+implícitos, así que el proceso que la invoca —shell, `npm run cli --` o un
+lanzador— debe exportar o inyectar esas variables. Desde el repositorio:
 
 ```powershell
 npm run cli -- --help

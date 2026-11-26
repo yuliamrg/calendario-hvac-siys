@@ -1,18 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CLI_VERSION } from "../apps/cli/src/version.js";
-import { resolve } from "node:path";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
 const root = resolve(import.meta.dirname, "..");
 const bin = resolve(root, "apps", "cli", "bin", "calendary.js");
 
-function cli(args) {
+function cleanEnv() {
   const env = { ...process.env };
   delete env.SIYS_SUPABASE_URL;
   delete env.SIYS_SUPABASE_PUBLISHABLE_KEY;
   delete env.CALENDARY_SESSION_FILE;
-  return spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: "utf8", windowsHide: true, env });
+  return env;
+}
+
+function cli(args) {
+  return spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: "utf8", windowsHide: true, env: cleanEnv() });
 }
 
 test("la ayuda describe una CLI cloud-only con operando y salidas seguras", () => {
@@ -92,4 +98,25 @@ test("operación desconocida se rechaza", () => {
   const result = cli(["activity", "explode", "--source", "cloud", "--channel", "beta"]);
   assert.equal(result.status, 2, result.stderr);
   assert.match(result.stderr, /INVALID_REQUEST/);
+});
+
+test("arranque limpio: la CLI no lee .env y exige configuración en process.env", () => {
+  const directory = mkdtempSync(join(tmpdir(), "calendary-clean-env-"));
+  try {
+    writeFileSync(
+      join(directory, ".env"),
+      "SIYS_SUPABASE_URL=https://fixture.supabase.co\nSIYS_SUPABASE_PUBLISHABLE_KEY=fixture-publishable-key\n"
+    );
+    const result = spawnSync(process.execPath, [bin, "cloud", "whoami", "--output", "json"], {
+      cwd: directory,
+      encoding: "utf8",
+      windowsHide: true,
+      env: cleanEnv()
+    });
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /CONFIG_INVALID/);
+    assert.doesNotMatch(result.stdout + result.stderr, /fixture/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
