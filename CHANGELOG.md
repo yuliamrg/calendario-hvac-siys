@@ -25,9 +25,10 @@ no cambian.
 ### Documentación
 
 - Refresca el mapa de documentación y los estados de los planes históricos
-  frente al código actual, corrige referencias del README y conserva en
+  frente al código actual, corrige referencias del README y documenta en
   `docs/design/` un prototipo visual de referencia (no es especificación
-  funcional).
+  funcional). La imagen se conserva localmente: la auditoría no admite PNG
+  versionados.
 
 ## [0.19.1] - 2026-10-06
 

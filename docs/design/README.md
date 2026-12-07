@@ -5,6 +5,9 @@ funcional.
 
 ## `prototipo-visual-2026-10.png`
 
+La imagen se conserva sólo en copias locales (`docs/design/`, ignorada por Git):
+la auditoría de distribución prohíbe versionar PNG.
+
 Prototipo exploratorio (octubre 2026) de un estilo más limpio y corporativo:
 tarjetas compactas con punto de color, tipografía y espaciado más ordenados.
 
