@@ -63,6 +63,7 @@ export const applicationModulePaths = Object.freeze([
   "apps/web/src/features/filters.js",
   "apps/web/src/features/import-ui.js",
   "apps/web/src/features/holidays-settings.js",
+  "apps/web/src/features/catalog-panel.js",
   "apps/web/src/app.js"
 ]);
 
