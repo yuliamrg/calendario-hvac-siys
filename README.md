@@ -282,6 +282,11 @@ npm run audit
 npm run goal:check
 ```
 
+`npm run build` exige `SIYS_SUPABASE_URL` y `SIYS_SUPABASE_PUBLISHABLE_KEY`; sin
+ellas falla para no sobrescribir `dist/`. Para una compilación local sin nube
+use `npm run build -- --allow-no-cloud` (escribe en `dist-nocloud/`); detalles
+en [Build y release](docs/BUILD_RELEASE.md).
+
 La matriz y la ruta e2e de la CLI están documentadas en
 [Pruebas CLI](docs/PRUEBAS_CLI.md).
 
