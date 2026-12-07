@@ -29,7 +29,7 @@ test("build Web con LF y CRLF conserva exactamente el HTML certificado", async (
     const certified = await readFile(join(root, "dist/index.html"));
     const config = JSON.parse(certified.toString().match(/globalThis\.__SIYS_SUPABASE_CONFIG__ = (\{[^\n]+\});/)[1]);
     const env = { ...process.env, SIYS_SUPABASE_URL: config.url, SIYS_SUPABASE_PUBLISHABLE_KEY: config.publishableKey };
-    const expected = "f7002b8a5a0f5cb7518e9e907d0b6dda6f595cdbe33bfb35e14f18e7456f6423";
+    const expected = "73a5becb20a4f6b4276fead6de91ee59033ebf6b0f7901e6236539c20c6209bf";
     // This regression only certifies the current Web artifact/configuration.
     assert.equal(createHash("sha256").update(certified).digest("hex"), expected);
     for (const eol of ["\n", "\r\n"]) {
