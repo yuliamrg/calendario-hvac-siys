@@ -92,6 +92,7 @@ import {
 } from "./ui/export-layout.js";
 import { createMutationController } from "./ui/mutation-controller.js";
 import { filterOptionsBySearch } from "./ui/filter-options.js";
+import { dom } from "./ui/dom-refs.js";
 import {
   deriveViewClasses,
   applyViewClasses
@@ -127,9 +128,6 @@ const localDocumentStore = createIndexedDocumentStore({
   storeName: DOCUMENT_STORE,
   browserWindow: window
 });
-const dom = Object.fromEntries(
-  [...document.querySelectorAll("[id]")].map((element) => [element.id, element])
-);
 
 let appDocument = createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
 let database = null;

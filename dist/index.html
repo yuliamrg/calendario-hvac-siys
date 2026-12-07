@@ -90931,6 +90931,11 @@ export function createSaveQueue({
 }
 
 
+export const dom = Object.fromEntries(
+  [...document.querySelectorAll("[id]")].map((element) => [element.id, element])
+);
+
+
 const RUNTIME_CHANNEL = runtimeChannelForLocation(location);
 const DATABASE_NAME = RUNTIME_CHANNEL === "beta"
   ? "calendario-hvac-siys-beta"
@@ -90954,9 +90959,6 @@ const localDocumentStore = createIndexedDocumentStore({
   storeName: DOCUMENT_STORE,
   browserWindow: window
 });
-const dom = Object.fromEntries(
-  [...document.querySelectorAll("[id]")].map((element) => [element.id, element])
-);
 
 let appDocument = createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
 let database = null;
