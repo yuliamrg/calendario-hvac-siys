@@ -33,13 +33,13 @@ Web sigue en `0.19.1`.
 | PR | Alcance |
 | --- | --- |
 | 1. Preparación (hecho) | Build protegido contra `dist/` sin Supabase; tests/auditoría sobre todos los módulos web; frontera `web/features`; `ui/dom-refs.js`; `ui/app-state.js`; `ui/dialogs.js` |
-| 2. Periféricos | `features/`: tema y preferencias, sesión y cronogramas cloud, bloqueo de edición, filtros, exportaciones, importación, respaldo y restauración |
+| 2. Periféricos (hecho) | `features/`: tema y preferencias, sesión y cronogramas cloud, bloqueo de edición, filtros, exportaciones, importación, respaldo y restauración |
 | 3. Núcleo | festivos, catálogo, Pendiente, selección y operaciones masivas, vista de calendario y agenda móvil, drag & drop, acciones de fecha, cajón y diálogo de actividad |
 | 4. Cierre | `app.js` como composición; `ARQUITECTURA.md` y CHANGELOG |
 
 Cada paso es un commit verificado con `npm test`, `architecture:check`, `audit`,
 `version:check`, `test:cli`, build certificado y las pruebas de navegador
 (`browser_save_durability`, `quarantine_browser_smoke`, `responsive_smoke`,
-`filter_option_search_browser`). Cada PR exige el check `verify` en verde y,
+`filter_option_search_browser`, `ui_flows_browser`). Cada PR exige el check `verify` en verde y,
 al integrarse, se publica sólo en beta (`/beta/`) para validación de uso real.
 Stable no cambia.

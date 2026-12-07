@@ -33,6 +33,13 @@ no cambian.
   sin nube; `--allow-no-cloud` escribe en `dist-nocloud/`.
 - Las pruebas de texto y la auditoría de APIs de red cubren todos los módulos
   web, CLI y Platform.
+- Extrae a `apps/web/src/features/` tema y preferencias, sesión y
+  cronogramas cloud, bloqueo de edición, filtros, exportaciones CSV/PNG,
+  importación Excel y respaldo/restauración (`app.js`: 4.878 → 3.361 líneas).
+- Agrega `tests/ui_flows_browser.py`: 17 flujos de uso real en modo local,
+  con `--compare-artifacts`/`--diff-artifacts` para demostrar que CSV, PNG,
+  plantillas, respaldos e importaciones son idénticos byte a byte frente al
+  HTML previo al refactor.
 - El HTML de `dist/` cambia sólo por el reordenamiento del bundle; Web
   conserva `0.19.1`.
 

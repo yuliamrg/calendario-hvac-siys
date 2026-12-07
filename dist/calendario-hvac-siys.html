@@ -91071,6 +91071,1737 @@ export function closeMobileMonthPicker({ restoreFocus = true } = {}) {
 }
 
 
+// Preferencias de vista, tema y movimiento, banco de tarjetas colapsable y
+// normalización de textos visibles. app.js aporta las preferencias persistidas,
+// las consultas de medios y las acciones transversales (toast y mutación).
+export function createThemePreferences({
+  uiPreferences,
+  systemThemeQuery,
+  compactLayoutQuery,
+  showToast,
+  mutateWithContract
+}) {
+  function readViewState() {
+    const prefs = uiPreferences.read();
+    return {
+      catalogCollapsed: prefs.catalogCollapsed === true,
+      isMobileLayout: compactLayoutQuery?.matches ?? false,
+      catalogMobileOpen: document.body.classList.contains("catalog-mobile-open"),
+      motionEnabled: prefs.motion === true,
+      prefersReducedMotion: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true,
+      hasEditControl: appState.hasEditControl
+    };
+  }
+
+  function applyViewState() {
+    const classes = applyViewClasses(document.body, deriveViewClasses(readViewState()));
+    globalThis.calendaryThreeMotion?.setEnabled(classes["motion-enhanced"]);
+    return classes;
+  }
+
+  function applyCatalogPreference() {
+    const classes = applyViewState();
+    if (compactLayoutQuery?.matches) {
+      const open = classes["catalog-mobile-open"];
+      dom.toggleCatalogButton.setAttribute("aria-expanded", String(open));
+      dom.toggleCatalogButton.title = open ? "Cerrar banco de tarjetas" : "Abrir banco de tarjetas";
+      dom.toggleCatalogButton.querySelector(".visually-hidden").textContent = dom.toggleCatalogButton.title;
+      return;
+    }
+    const collapsed = classes["catalog-collapsed"];
+    dom.toggleCatalogButton.setAttribute("aria-expanded", String(!collapsed));
+    dom.toggleCatalogButton.title = collapsed ? "Mostrar banco de tarjetas" : "Ocultar banco de tarjetas";
+    dom.toggleCatalogButton.querySelector(".visually-hidden").textContent = dom.toggleCatalogButton.title;
+  }
+
+  function toggleCatalog() {
+    if (compactLayoutQuery?.matches) {
+      document.body.classList.toggle("catalog-mobile-open");
+      applyCatalogPreference();
+      return;
+    }
+    const collapsed = !document.body.classList.contains("catalog-collapsed");
+    uiPreferences.update({ catalogCollapsed: collapsed });
+    applyCatalogPreference();
+  }
+
+  function themePreference() {
+    const value = uiPreferences.read().theme;
+    return ["light", "dark", "system"].includes(value) ? value : "system";
+  }
+
+  function applyThemePreference() {
+    const preference = themePreference();
+    const resolved = preference === "system"
+      ? systemThemeQuery?.matches ? "dark" : "light"
+      : preference;
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.style.colorScheme = resolved;
+    const labels = { light: "Claro", dark: "Oscuro", system: "Sistema" };
+    if (dom.themeButton) {
+      const label = dom.themeButton.querySelector("strong");
+      if (label) label.textContent = `Tema: ${labels[preference]}`;
+      else dom.themeButton.textContent = `Tema: ${labels[preference]}`;
+      const order = ["system", "light", "dark"];
+      const next = order[(order.indexOf(preference) + 1) % order.length];
+      dom.themeButton.title = `Tema: ${labels[preference]}. Cambiar a ${labels[next]}`;
+      dom.themeButton.setAttribute("aria-label", dom.themeButton.title);
+    }
+  }
+
+  function cycleThemePreference() {
+    const order = ["system", "light", "dark"];
+    const current = themePreference();
+    const next = order[(order.indexOf(current) + 1) % order.length];
+    uiPreferences.update({ theme: next });
+    applyThemePreference();
+    const labels = { light: "claro", dark: "oscuro", system: "del sistema" };
+    showToast(`Tema ${labels[next]} aplicado.`);
+  }
+
+  function handleThemeSubmit(event) {
+    event.preventDefault();
+    const selected = dom.themeForm.querySelector('input[name="themeMode"]:checked')?.value ?? "system";
+    uiPreferences.update({ theme: selected });
+    uiPreferences.update({ motion: dom.motionEnabled.checked });
+    applyThemePreference();
+    applyMotionPreference();
+    closeDialog("themeDialog");
+    showToast(`Tema ${selected === "system" ? "del sistema" : selected === "dark" ? "oscuro" : "claro"} aplicado.`);
+  }
+
+  function motionPreference() {
+    return uiPreferences.read().motion === true;
+  }
+
+  function applyMotionPreference() {
+    const prefs = uiPreferences.read();
+    applyViewState();
+    if (dom.motionEnabled) dom.motionEnabled.checked = prefs.motion === true;
+    if (dom.motionButton) {
+      dom.motionButton.setAttribute("aria-pressed", String(prefs.motion === true));
+      dom.motionButton.querySelector("strong").textContent = `Animaciones visuales: ${prefs.motion === true ? "activas" : "inactivas"}`;
+    }
+  }
+
+  function toggleMotionPreference() {
+    const next = !motionPreference();
+    uiPreferences.update({ motion: next });
+    applyMotionPreference();
+    showToast(next ? "Animaciones visuales activadas." : "Animaciones visuales desactivadas.");
+  }
+
+  function normalizationCandidate(value, maxLength) {
+    return typeof value === "string" && value.trim() ? normalizeDisplayText(value, maxLength) : value;
+  }
+
+  function updateNormalizationPreview() {
+    const counts = { activities: 0, catalog: 0, meta: 0 };
+    const changed = (value, maxLength) => normalizationCandidate(value, maxLength) !== value;
+    if (dom.normalizeActivities.checked) {
+      counts.activities = appState.appDocument.activities.reduce((total, activity) => total + Number(
+        changed(activity.city, 120) || changed(activity.observations, 5000)
+      ), 0);
+    }
+    if (dom.normalizeMeta.checked) {
+      counts.meta = [appState.appDocument.calendarMeta.name, appState.appDocument.calendarMeta.coordinator]
+        .reduce((total, value) => total + Number(changed(value, 160)), 0);
+    }
+    if (dom.normalizeCatalog.checked) {
+      const values = [
+        ...appState.appDocument.catalog.cities.flatMap((item) => [item.name]),
+        ...appState.appDocument.catalog.clients.flatMap((item) => [item.name]),
+        ...appState.appDocument.catalog.sites.flatMap((item) => [item.name, item.city, item.zone, item.shoppingCenter, item.address, item.entryConditions]),
+        ...appState.appDocument.catalog.responsibles.flatMap((item) => [item.name, item.company, item.baseCity, item.group, ...(item.coverage ?? [])])
+      ];
+      counts.catalog = values.reduce((total, value) => total + Number(changed(value, 240)), 0);
+    }
+    dom.normalizeTextPreview.textContent = `Vista previa: ${counts.activities} actividad(es), ${counts.catalog} campo(s) de catálogo y ${counts.meta} campo(s) de identificación cambiarían.`;
+  }
+
+  function openNormalizeTextDialog() {
+    if (!appState.hasEditControl) {
+      showToast("Este cronograma está disponible únicamente en modo de solo lectura.", { type: "error" });
+      return;
+    }
+    dom.normalizeActivities.checked = true;
+    dom.normalizeCatalog.checked = false;
+    dom.normalizeMeta.checked = false;
+    showFormErrors(dom.normalizeTextErrors, []);
+    updateNormalizationPreview();
+    openDialog("normalizeTextDialog");
+  }
+
+  function handleNormalizeTextSubmit(event) {
+    event.preventDefault();
+    if (!dom.normalizeActivities.checked && !dom.normalizeCatalog.checked && !dom.normalizeMeta.checked) {
+      showFormErrors(dom.normalizeTextErrors, ["Selecciona al menos un grupo de textos."]);
+      return;
+    }
+    try {
+      const outcome = mutateWithContract("document.normalize-text", {
+        includeActivities: dom.normalizeActivities.checked,
+        includeCatalog: dom.normalizeCatalog.checked,
+        includeMeta: dom.normalizeMeta.checked
+      }, "Textos visibles normalizados");
+      closeDialog("normalizeTextDialog");
+      showToast(`${outcome.result.counts.fields} campo(s) normalizado(s).`);
+    } catch (error) {
+      showFormErrors(dom.normalizeTextErrors, [error.message]);
+    }
+  }
+
+  return {
+    applyViewState,
+    applyCatalogPreference,
+    toggleCatalog,
+    themePreference,
+    applyThemePreference,
+    cycleThemePreference,
+    handleThemeSubmit,
+    applyMotionPreference,
+    toggleMotionPreference,
+    updateNormalizationPreview,
+    openNormalizeTextDialog,
+    handleNormalizeTextSubmit
+  };
+}
+
+
+// Autenticación cloud (inicio de sesión, alta y cierre de sesión). El estado del
+// diálogo y el waiter pendiente viven en la clausura; app.js sólo aporta el toast.
+export function createCloudSession({ showToast }) {
+  let cloudAuthMode = "sign-in";
+  let cloudAuthWaiter = null;
+
+  function setCloudAuthMode(mode) {
+    cloudAuthMode = mode === "sign-up" ? "sign-up" : "sign-in";
+    const signUp = cloudAuthMode === "sign-up";
+    dom.cloudAuthDialogTitle.textContent = signUp ? "Crear acceso a SIYS Sync" : "Conectar con SIYS Sync";
+    dom.cloudAuthIntro.textContent = signUp
+      ? "Crea una cuenta para que el cronograma pueda abrirse desde más de un equipo."
+      : "Inicia sesión para acceder al cronograma guardado en Supabase.";
+    dom.cloudAuthSubmitButton.textContent = signUp ? "Crear cuenta" : "Iniciar sesión";
+    dom.cloudAuthModeButton.textContent = signUp ? "Ya tengo una cuenta" : "Crear una cuenta";
+    dom.cloudAuthDisplayNameField.hidden = !signUp;
+    dom.cloudAuthPassword.autocomplete = signUp ? "new-password" : "current-password";
+  }
+
+  function openCloudAuthDialog(message = "") {
+    if (!dom.cloudAuthDialog) return;
+    setCloudAuthMode(cloudAuthMode);
+    showFormErrors(dom.cloudAuthErrors, message ? [message] : []);
+    dom.cloudAuthDialog.hidden = false;
+    if (!dom.cloudAuthDialog.open) dom.cloudAuthDialog.showModal();
+    updateMotionSuspension();
+    window.setTimeout(() => dom.cloudAuthEmail.focus(), 0);
+  }
+
+  function waitForCloudAuthentication() {
+    openCloudAuthDialog();
+    return new Promise((resolve, reject) => {
+      cloudAuthWaiter = { resolve, reject };
+    });
+  }
+
+  async function handleCloudAuthSubmit(event) {
+    event.preventDefault();
+    if (!appState.cloudPersistence) return;
+    const email = dom.cloudAuthEmail.value.trim();
+    const password = dom.cloudAuthPassword.value;
+    const displayName = dom.cloudAuthDisplayName.value.trim();
+    if (!email || !password || (cloudAuthMode === "sign-up" && password.length < 6)) {
+      showFormErrors(dom.cloudAuthErrors, ["Escribe un correo y una contraseña de al menos 6 caracteres."]);
+      return;
+    }
+    dom.cloudAuthSubmitButton.disabled = true;
+    showFormErrors(dom.cloudAuthErrors, []);
+    try {
+      const result = cloudAuthMode === "sign-up"
+        ? await appState.cloudPersistence.signUp(email, password, displayName)
+        : { session: await appState.cloudPersistence.signIn(email, password) };
+      if (!result.session) {
+        setCloudAuthMode("sign-in");
+        showFormErrors(dom.cloudAuthErrors, [
+          "La cuenta se creó. Revisa el correo de confirmación y luego inicia sesión."
+        ]);
+        return;
+      }
+      const waiter = cloudAuthWaiter;
+      cloudAuthWaiter = null;
+      dom.cloudAuthDialog.close();
+      updateMotionSuspension();
+      waiter?.resolve(result.session);
+    } catch (error) {
+      showFormErrors(dom.cloudAuthErrors, [error.message]);
+    } finally {
+      dom.cloudAuthSubmitButton.disabled = false;
+    }
+  }
+
+  async function handleCloudSignOut() {
+    if (!appState.cloudPersistence || !window.confirm("¿Cerrar sesión de Supabase en este equipo?")) return;
+    await appState.cloudPersistence.signOut();
+    window.location.reload();
+  }
+
+  function bindCloudSessionEvents() {
+    dom.cloudAuthForm?.addEventListener("submit", handleCloudAuthSubmit);
+    dom.cloudAuthModeButton?.addEventListener("click", () => {
+      setCloudAuthMode(cloudAuthMode === "sign-up" ? "sign-in" : "sign-up");
+      showFormErrors(dom.cloudAuthErrors, []);
+    });
+    dom.cloudSignOutButton?.addEventListener("click", () => {
+      handleCloudSignOut().catch((error) => showToast(`No se pudo cerrar sesión: ${error.message}`, { type: "error" }));
+    });
+  }
+
+  return {
+    waitForCloudAuthentication,
+    bindCloudSessionEvents
+  };
+}
+
+
+const CLOUD_CALENDAR_REFRESH_MS = 30000;
+
+// Selector y refresco periódico de cronogramas cloud. El temporizador, la
+// petición en curso y el indicador de cambio viven en la clausura; app.js aporta
+// el modo cloud y las acciones transversales (guardado, render, control de edición).
+export function createCloudCalendars({
+  CLOUD_MODE,
+  clone,
+  flushSave,
+  clearUndo,
+  closeDrawer,
+  setEditControl,
+  renderAll,
+  renderStorageStatus,
+  setSaveIndicator,
+  showToast
+}) {
+  let cloudCalendarRefreshTimer = null;
+  let cloudCalendarRefreshInFlight = null;
+  let cloudCalendarSwitching = false;
+
+  function cloudCalendarLabel(calendar) {
+    const name = safeText(calendar.name || "Cronograma HVAC", 160);
+    const coordinator = safeText(calendar.coordinator || "", 160);
+    const userId = appState.cloudPersistence?.getUser()?.id;
+    const isOwner = calendar.created_by === userId;
+    const owner = isOwner
+      ? "Mi cronograma"
+      : calendar.ownerName
+        ? `Solo lectura · ${safeText(calendar.ownerName, 160)}`
+        : "Solo lectura";
+    return [name, coordinator, owner].filter(Boolean).join(" · ");
+  }
+
+  function renderCloudCalendarSwitcher() {
+    if (!dom.cloudCalendarSwitcher || !dom.cloudCalendarSelect) return;
+    if (!CLOUD_MODE || !appState.cloudPersistence) {
+      dom.cloudCalendarSwitcher.hidden = true;
+      return;
+    }
+    const calendars = appState.cloudPersistence.getCalendars();
+    const current = appState.cloudPersistence.getCalendar();
+    setChildren(
+      dom.cloudCalendarSelect,
+      ...calendars.map((calendar) => option(calendar.id, cloudCalendarLabel(calendar)))
+    );
+    dom.cloudCalendarSelect.value = current?.id ?? "";
+    dom.cloudCalendarSelect.disabled = calendars.length < 2 || cloudCalendarSwitching;
+    if (dom.refreshCloudCalendarsButton) {
+      dom.refreshCloudCalendarsButton.disabled = Boolean(cloudCalendarRefreshInFlight) || cloudCalendarSwitching;
+      dom.refreshCloudCalendarsButton.setAttribute("aria-busy", String(Boolean(cloudCalendarRefreshInFlight)));
+      dom.refreshCloudCalendarsButton.textContent = cloudCalendarRefreshInFlight ? "…" : "↻";
+    }
+    dom.cloudCalendarSwitcher.hidden = false;
+  }
+
+  async function refreshCloudCalendars({ notify = false } = {}) {
+    if (!CLOUD_MODE || !appState.cloudPersistence || cloudCalendarSwitching) return appState.cloudPersistence?.getCalendars() ?? [];
+    if (cloudCalendarRefreshInFlight) return cloudCalendarRefreshInFlight;
+    cloudCalendarRefreshInFlight = (async () => {
+      try {
+        const calendars = await appState.cloudPersistence.loadCalendars();
+        renderCloudCalendarSwitcher();
+        if (notify) showToast(`${calendars.length} cronogramas disponibles en este canal.`);
+        return calendars;
+      } catch (error) {
+        if (notify) {
+          showToast(`No se pudo actualizar la lista de cronogramas: ${error.message}`, {
+            type: "error",
+            duration: 9000
+          });
+        }
+        return appState.cloudPersistence.getCalendars();
+      } finally {
+        cloudCalendarRefreshInFlight = null;
+        renderCloudCalendarSwitcher();
+      }
+    })();
+    renderCloudCalendarSwitcher();
+    return cloudCalendarRefreshInFlight;
+  }
+
+  function startCloudCalendarRefresh() {
+    if (!CLOUD_MODE || !appState.cloudPersistence) return;
+    if (cloudCalendarRefreshTimer) clearInterval(cloudCalendarRefreshTimer);
+    cloudCalendarRefreshTimer = window.setInterval(() => {
+      if (!document.hidden && !cloudCalendarSwitching) refreshCloudCalendars().catch(() => {});
+    }, CLOUD_CALENDAR_REFRESH_MS);
+  }
+
+  async function handleCloudCalendarChange(event) {
+    if (!appState.cloudPersistence || !event.target.value) return;
+    const previousCalendarId = appState.cloudPersistence.getCalendar()?.id ?? "";
+    const previousDocument = clone(appState.appDocument);
+    const nextCalendarId = event.target.value;
+    if (!nextCalendarId || nextCalendarId === previousCalendarId) return;
+    cloudCalendarSwitching = true;
+    renderCloudCalendarSwitcher();
+    event.target.disabled = true;
+    try {
+      await flushSave();
+      await appState.cloudPersistence.selectCalendar(nextCalendarId);
+      const current = await appState.cloudPersistence.read();
+      appState.appDocument = current?.document ? sanitizeDocument(current.document) : createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
+      appState.selectedActivityIds.clear();
+      clearUndo();
+      appState.activeDrawer = null;
+      closeDrawer();
+      appState.storageAvailable = true;
+      const canEdit = appState.cloudPersistence.canEdit();
+      setEditControl(
+        canEdit,
+        canEdit
+          ? ""
+          : `Este cronograma pertenece a ${appState.cloudPersistence.getCalendar()?.ownerName || "otro usuario"} y está disponible en solo lectura.`
+      );
+      renderAll();
+      await renderStorageStatus();
+      setSaveIndicator("saved", "Guardado en Supabase");
+      showToast(canEdit ? "Se abrió tu cronograma." : "Se abrió el cronograma en modo de solo lectura.");
+    } catch (error) {
+      if (previousCalendarId && appState.cloudPersistence.getCalendar()?.id !== previousCalendarId) {
+        try {
+          await appState.cloudPersistence.selectCalendar(previousCalendarId);
+          await appState.cloudPersistence.read();
+        } catch {
+          // Keep the original application document and report the switch error.
+        }
+      }
+      appState.appDocument = previousDocument;
+      event.target.value = previousCalendarId;
+      showToast(`No se pudo abrir el cronograma: ${error.message}`, { type: "error", duration: 9000 });
+    } finally {
+      cloudCalendarSwitching = false;
+      renderCloudCalendarSwitcher();
+    }
+  }
+
+  function stopCloudCalendarRefresh() {
+    if (cloudCalendarRefreshTimer) clearInterval(cloudCalendarRefreshTimer);
+  }
+
+  function bindCloudCalendarEvents() {
+    dom.cloudCalendarSelect?.addEventListener("change", (event) => {
+      handleCloudCalendarChange(event).catch((error) => showToast(error.message, { type: "error" }));
+    });
+    dom.refreshCloudCalendarsButton?.addEventListener("click", () => {
+      refreshCloudCalendars({ notify: true }).catch((error) => showToast(error.message, { type: "error" }));
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshCloudCalendars().catch(() => {});
+    });
+    window.addEventListener("focus", () => refreshCloudCalendars().catch(() => {}));
+  }
+
+  return {
+    renderCloudCalendarSwitcher,
+    startCloudCalendarRefresh,
+    stopCloudCalendarRefresh,
+    bindCloudCalendarEvents
+  };
+}
+
+
+const EDIT_LOCK_KEY = "edit-lock";
+const EDIT_LOCK_HEARTBEAT_MS = 5000;
+const EDIT_LOCK_STALE_MS = 15000;
+
+// Bloqueo de edición entre pestañas: reserva en el almacén local, latido,
+// canal de difusión y estado de control. El temporizador y el identificador de
+// pestaña viven en la clausura; app.js aporta el almacén y las acciones de render.
+export function createEditLock({
+  RUNTIME_CHANNEL,
+  CLOUD_MODE,
+  localDocumentStore,
+  readStoredDocument,
+  readStoredRecord,
+  closeDrawer,
+  renderAll,
+  renderAccessMode,
+  renderSelectionBar,
+  showToast
+}) {
+  let editLockTimer = null;
+  const tabId = crypto.randomUUID();
+  const editChannel = "BroadcastChannel" in window
+    ? new BroadcastChannel(`calendario-hvac-siys-edit-lock-${RUNTIME_CHANNEL}`)
+    : null;
+
+  function claimEditLock({ force = false } = {}) {
+    return localDocumentStore.claimLock(appState.database, {
+      key: EDIT_LOCK_KEY,
+      ownerId: tabId,
+      staleAfterMs: EDIT_LOCK_STALE_MS,
+      force
+    });
+  }
+
+  async function releaseEditLock() {
+    if (!appState.database || !appState.hasEditControl) return;
+    await localDocumentStore.releaseLock(appState.database, {
+      key: EDIT_LOCK_KEY,
+      ownerId: tabId
+    });
+  }
+
+  function setEditControl(value, message = "") {
+    appState.hasEditControl = Boolean(value);
+    if (!appState.hasEditControl) {
+      appState.selectedActivityIds.clear();
+      dom.accessBannerText.textContent = message || "Otra pestaña está editando este cronograma.";
+    }
+    renderAccessMode();
+    renderSelectionBar();
+  }
+
+  async function heartbeatEditLock() {
+    if (!appState.database || !appState.storageAvailable) return;
+    if (appState.hasEditControl) {
+      const claimed = await claimEditLock();
+      if (!claimed) setEditControl(false, "Otra pestaña tomó el control de edición.");
+      return;
+    }
+    const current = await readStoredRecord(EDIT_LOCK_KEY);
+    const age = current?.heartbeatAt ? Date.now() - new Date(current.heartbeatAt).getTime() : Infinity;
+    if (!current || age > EDIT_LOCK_STALE_MS) {
+      const claimed = await claimEditLock();
+      if (claimed) {
+        setEditControl(true);
+        showToast("Esta pestaña recuperó el control de edición.");
+      }
+    }
+  }
+
+  async function initializeEditLock() {
+    if (CLOUD_MODE || !appState.database || !appState.storageAvailable) return;
+    setEditControl(await claimEditLock());
+    editLockTimer = window.setInterval(() => {
+      heartbeatEditLock().catch(() => {});
+    }, EDIT_LOCK_HEARTBEAT_MS);
+    editChannel?.addEventListener("message", (event) => {
+      if (event.data?.type === "control-taken" && event.data.ownerId !== tabId) {
+        setEditControl(false, "Otra pestaña tomó el control de edición.");
+      }
+      if (event.data?.type === "data-reset" && event.data.ownerId !== tabId) {
+        readStoredDocument("current")
+          .then((stored) => {
+            appState.appDocument = stored ? sanitizeDocument(stored) : createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
+            appState.selectedActivityIds.clear();
+            appState.activeDrawer = null;
+            closeDrawer();
+            renderAll();
+            showToast("Los datos fueron reiniciados desde otra pestaña.", { duration: 8000 });
+          })
+          .catch(() => {});
+      }
+    });
+  }
+
+  function stopEditLockHeartbeat() {
+    if (editLockTimer) clearInterval(editLockTimer);
+  }
+
+  return {
+    tabId,
+    editChannel,
+    claimEditLock,
+    releaseEditLock,
+    setEditControl,
+    initializeEditLock,
+    stopEditLockHeartbeat
+  };
+}
+
+
+// Copias de seguridad: descarga, recordatorio, restauración y combinación de
+// respaldos JSON, y estado del almacenamiento. pendingRestore y pendingMerge
+// viven en la clausura; app.js aporta el canal, el guardado y la auditoría.
+export function createBackupRestore({
+  CLOUD_MODE,
+  RUNTIME_CHANNEL,
+  clone,
+  appendAudit,
+  scheduleSave,
+  showToast,
+  runtimeMode,
+  closeDrawer,
+  mutateWithContract,
+  detailItem,
+  renderCloudCalendarSwitcher
+}) {
+  let pendingRestore = null;
+  let pendingMerge = null;
+
+  function renderBackupReminder() {
+    const hasData = appState.appDocument.activities.length > 0;
+    if (!hasData) {
+      dom.backupBanner.hidden = true;
+      return;
+    }
+    const lastBackup = appState.appDocument.settings.lastBackupAt
+      ? new Date(appState.appDocument.settings.lastBackupAt)
+      : null;
+    const ageDays = lastBackup ? (Date.now() - lastBackup.getTime()) / 86400000 : Infinity;
+    const threshold = Number(appState.appDocument.settings.backupReminderDays) || 7;
+    dom.backupBanner.hidden = ageDays < threshold || appState.appDocument.settings.backupReminderDismissed === todayInBogota();
+    dom.backupBannerText.textContent = lastBackup
+      ? `El último respaldo fue el ${timestampLabel(lastBackup.toISOString())}.`
+      : "Aún no has descargado un respaldo de tus actividades.";
+  }
+
+  async function renderStorageStatus() {
+    if (CLOUD_MODE) {
+      const user = appState.cloudPersistence?.getUser();
+      const role = appState.cloudPersistence?.canEdit() ? " · edición propia" : " · solo lectura";
+      dom.storageStatusTitle.textContent = "Datos guardados en Supabase";
+      dom.storageStatusText.textContent = user?.email
+        ? `Base compartida · ${user.email}${role}`
+        : `Base compartida · sesión autenticada${role}`;
+      dom.requestPersistenceButton.hidden = true;
+      dom.cloudSignOutButton.hidden = false;
+      renderCloudCalendarSwitcher();
+      return;
+    }
+    dom.storageStatusTitle.textContent = "Datos guardados solamente en este navegador";
+    if (!navigator.storage) {
+      dom.storageStatusText.textContent = "Guardado en este navegador · Descarga copias periódicas para proteger tus datos.";
+      dom.requestPersistenceButton.hidden = true;
+      return;
+    }
+    try {
+      const [persisted, estimate] = await Promise.all([
+        navigator.storage.persisted?.() ?? false,
+        navigator.storage.estimate?.() ?? {}
+      ]);
+      const used = Number(estimate.usage) || 0;
+      const quota = Number(estimate.quota) || 0;
+      const usageLabel = quota
+        ? ` Uso aproximado: ${(used / 1024 / 1024).toFixed(1)} MB de ${(quota / 1024 / 1024).toFixed(0)} MB.`
+        : "";
+      dom.storageStatusText.textContent = persisted
+        ? `Guardado en este navegador · Protección activa.${usageLabel}`
+        : `Guardado en este navegador · Puede borrarse al limpiar datos o por falta de espacio.${usageLabel}`;
+      dom.requestPersistenceButton.hidden = Boolean(persisted) || typeof navigator.storage.persist !== "function";
+    } catch {
+      dom.storageStatusText.textContent = "Guardado en este navegador · No fue posible comprobar la protección.";
+      dom.requestPersistenceButton.hidden = true;
+    }
+  }
+
+  async function requestStoragePersistence() {
+    try {
+      const granted = await navigator.storage.persist();
+      await renderStorageStatus();
+      showToast(granted
+        ? "El navegador concedió protección al almacenamiento."
+        : "El navegador no concedió protección. Usa respaldos JSON frecuentes.");
+    } catch (error) {
+      showToast(`No se pudo solicitar protección: ${error.message}`, { type: "error" });
+    }
+  }
+
+  async function createBackup() {
+    appState.appDocument.settings.lastBackupAt = new Date().toISOString();
+    appendAudit("backup_created", "Respaldo JSON descargado");
+    renderBackupReminder();
+    const backupSnapshot = clone(appState.appDocument);
+    let persistenceFailed = false;
+    try {
+      await scheduleSave({ immediate: true });
+    } catch {
+      // The manual backup remains a recovery path; the save queue keeps its failure state.
+      persistenceFailed = true;
+    }
+    const fileIdentity = normalizeKey(backupSnapshot.calendarMeta.coordinator || backupSnapshot.calendarMeta.name) || "cronograma";
+    const envelope = createBackupEnvelope(backupSnapshot, {
+      exportedAt: backupSnapshot.settings.lastBackupAt,
+      origin: `${runtimeMode()} · ${location.origin}`,
+      channel: RUNTIME_CHANNEL,
+      exporterVersion: WEB_VERSION
+    });
+    downloadBlob(
+      JSON.stringify(envelope, null, 2),
+      "application/json;charset=utf-8",
+      `${timestampForFile()}_respaldo-cronograma_${fileIdentity}.json`
+    );
+    showToast(
+      persistenceFailed
+        ? "No se pudo confirmar el guardado; se descargó una copia de recuperación."
+        : "Copia del cronograma descargada.",
+      persistenceFailed ? { type: "error", duration: 9000 } : {}
+    );
+  }
+
+  async function handleRestoreFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      showToast("El respaldo supera el límite de 25 MB.", { type: "error" });
+      return;
+    }
+    try {
+      const raw = JSON.parse(await file.text());
+      const parsed = parseBackup(raw);
+      const restored = parsed.document;
+      pendingRestore = restored;
+      const summary = createElement("div", "detail-grid");
+      summary.append(detailItem("Archivo", file.name));
+      summary.append(detailItem("Cronograma", restored.calendarMeta.name));
+      summary.append(detailItem("Coordinador", restored.calendarMeta.coordinator || "Sin registrar"));
+      summary.append(detailItem("Revisión", String(restored.calendarMeta.revision)));
+      summary.append(detailItem("Formato", parsed.envelope ? "Respaldo versionado" : "Respaldo heredado"));
+      if (parsed.exportedAt) summary.append(detailItem("Exportado", timestampLabel(parsed.exportedAt)));
+      summary.append(detailItem("Actividades", String(restored.activities.length)));
+      summary.append(detailItem("Clientes y sedes", `${restored.catalog.clients.length} clientes · ${restored.catalog.sites.length} sedes`));
+      summary.append(detailItem("Responsables", String(restored.catalog.responsibles.length)));
+      dom.restoreSummary.replaceChildren(summary);
+      const difference = restored.calendarMeta.revision - appState.appDocument.calendarMeta.revision;
+      dom.restoreWarning.textContent = difference < 0
+        ? `Advertencia: el respaldo es ${Math.abs(difference)} revisión(es) más antiguo que el cronograma actual. La restauración reemplazará los datos.`
+        : difference === 0
+          ? "Advertencia: el respaldo tiene la misma revisión que el cronograma actual. La restauración reemplazará los datos."
+          : `El respaldo contiene ${difference} revisión(es) más nuevas. La restauración reemplazará los datos actuales.`;
+      openDialog("restoreDialog");
+    } catch (error) {
+      showToast(`No se pudo leer el respaldo: ${error.message}`, { type: "error", duration: 8000 });
+    }
+  }
+
+  function handleRestoreSubmit(event) {
+    event.preventDefault();
+    if (!pendingRestore) return;
+    if (!appState.hasEditControl) {
+      showToast("Esta pestaña está en modo de solo lectura.", { type: "error" });
+      return;
+    }
+    mutateWithContract("backup.restore", { document: pendingRestore }, "restauración del respaldo", {
+      toast: "Respaldo restaurado correctamente."
+    });
+    pendingRestore = null;
+    appState.selectedActivityIds.clear();
+    closeDrawer();
+    scheduleSave({ immediate: true });
+    closeDialog("restoreDialog");
+  }
+
+  function renderMergeJsonPreview(parsed, result, file) {
+    const summary = createElement("div", "detail-grid");
+    summary.append(detailItem("Archivo", file.name));
+    summary.append(detailItem("Origen", parsed.channel || parsed.origin || "Desconocido"));
+    summary.append(detailItem("Cronograma importado", parsed.document.calendarMeta.name));
+    summary.append(detailItem("Revisión importada", String(parsed.document.calendarMeta.revision)));
+    dom.mergeJsonSummary.replaceChildren(summary);
+
+    const stats = [
+      [result.counts.added, "Nuevos"],
+      [result.counts.updated, "Actualizados"],
+      [result.counts.skipped, "Sin cambios"],
+      [result.counts.conflicts, "Conflictos"]
+    ];
+    dom.mergeJsonStats.replaceChildren(...stats.map(([value, label]) => {
+      const stat = createElement("div", "import-stat");
+      stat.append(createElement("strong", "", String(value)), createElement("span", "", label));
+      return stat;
+    }));
+
+    const messages = [...result.warnings];
+    if (parsed.channel && parsed.channel !== RUNTIME_CHANNEL) {
+      messages.unshift(`El respaldo proviene del canal ${parsed.channel} y se añadirá al canal ${RUNTIME_CHANNEL}.`);
+    }
+    dom.mergeJsonWarnings.hidden = messages.length === 0;
+    dom.mergeJsonWarnings.replaceChildren(...messages.map((message) => createElement("p", "", message)));
+    dom.applyMergeJsonButton.disabled = result.counts.added + result.counts.updated === 0;
+  }
+
+  async function handleMergeJsonFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      showToast("El archivo supera el límite de 25 MB.", { type: "error" });
+      return;
+    }
+    try {
+      const parsed = parseBackup(JSON.parse(await file.text()));
+      const result = mergeBackupDocument(appState.appDocument, parsed.document);
+      pendingMerge = { parsed, result };
+      renderMergeJsonPreview(parsed, result, file);
+      openDialog("mergeJsonDialog");
+    } catch (error) {
+      pendingMerge = null;
+      showToast(`No se pudo preparar la combinación: ${error.message}`, { type: "error", duration: 9000 });
+    }
+  }
+
+  function handleMergeJsonSubmit(event) {
+    event.preventDefault();
+    if (!pendingMerge) return;
+    const { parsed, result } = pendingMerge;
+    try {
+      mutateWithContract("backup.merge", { document: parsed.document }, `${result.counts.added} registros añadidos y ${result.counts.updated} actualizados desde JSON`);
+      pendingMerge = null;
+      closeDialog("mergeJsonDialog");
+    } catch (error) {
+      showToast(`La combinación no se aplicó: ${error.message}`, { type: "error" });
+    }
+  }
+
+  return {
+    renderBackupReminder,
+    renderStorageStatus,
+    requestStoragePersistence,
+    createBackup,
+    handleRestoreFile,
+    handleRestoreSubmit,
+    handleMergeJsonFile,
+    handleMergeJsonSubmit
+  };
+}
+
+
+// Exportaciones: CSV mensual y de pendientes, e imágenes PNG por canvas (mes,
+// día y pendientes). No guarda estado propio; app.js aporta el mes visible, los
+// filtros activos, la auditoría y el guardado.
+export function createExports({
+  currentMonthParts,
+  lookupMaps,
+  matchesActivityFilters,
+  calendarActivitiesForDate,
+  appendAudit,
+  scheduleSave,
+  showToast
+}) {
+  function openDayExportDialog() {
+    closeAllActionMenus();
+    closeMobileMore();
+    dom.dayExportDate.value = appState.mobileAgendaDate || appState.appDocument.settings.currentDate || todayInBogota();
+    showFormErrors(dom.dayExportErrors, []);
+    openDialog("dayExportDialog");
+    window.requestAnimationFrame(() => dom.dayExportDate.focus());
+  }
+
+  function handleDayExportSubmit(event) {
+    event.preventDefault();
+    const date = dom.dayExportDate.value;
+    try {
+      parseISODate(date);
+    } catch {
+      showFormErrors(dom.dayExportErrors, ["Selecciona una fecha válida."]);
+      dom.dayExportDate.focus();
+      return;
+    }
+    closeDialog("dayExportDialog");
+    exportDayImage(date).catch((error) => showToast(error.message, { type: "error" }));
+  }
+
+  function exportCurrentMonthCsv() {
+    const { year, month } = currentMonthParts();
+    const csv = executeCalendarOperation(appState.appDocument, {
+      operation: "calendar.export-csv",
+      payload: { year, month }
+    }).result.content;
+    const fileMonth = `${year}-${String(month).padStart(2, "0")}`;
+    const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
+    downloadBlob(csv, "text/csv;charset=utf-8", `${fileMonth}_programacion_${identity}.csv`);
+    appendAudit("csv_exported", `Mes exportado: ${fileMonth}`);
+    scheduleSave();
+    showToast(`Listado de ${formatMonthTitle(year, month)} descargado.`);
+  }
+
+  function exportQuarantineCsv() {
+    const csv = buildQuarantineCsv(appState.appDocument);
+    const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
+    downloadBlob(csv, "text/csv;charset=utf-8", `pendientes_${identity}.csv`);
+    appendAudit("quarantine_csv_exported", "Listado de pendientes descargado");
+    scheduleSave();
+    showToast("Listado de pendientes descargado.");
+  }
+
+  function drawExportLines(context, lines, x, y, {
+    font,
+    color,
+    lineHeight,
+    bold = false
+  }) {
+    context.font = `${bold ? "700 " : ""}${font}`;
+    context.fillStyle = color;
+    lines.forEach((line, index) => context.fillText(line, x, y + index * lineHeight));
+  }
+
+  function activityListExportRows(activities, maps, measureContext, logicalWidth, accentFor) {
+    const textWidth = logicalWidth - 56;
+    return activities.map((activity) => {
+      const client = maps.clients.get(activity.clientId);
+      const site = maps.sites.get(activity.siteId);
+      const row = buildExportActivityRow(activity, {
+        client,
+        site,
+        responsibles: maps.responsibles
+      });
+      const laidOut = layoutExportActivityRow(row, measureContext, {
+        maxWidth: textWidth,
+        minHeight: 122,
+        topPadding: 18
+      });
+      return {
+        ...laidOut,
+        accent: accentFor(activity, laidOut)
+      };
+    });
+  }
+
+  async function exportActivityListImage({
+    title,
+    subtitle,
+    activities,
+    fileName,
+    emptyMessage,
+    auditAction,
+    auditDetail,
+    successMessage,
+    pending = false
+  }) {
+    const darkExport = document.documentElement.dataset.theme === "dark";
+    const palette = darkExport
+      ? { page: "#101713", header: "#315f35", headerText: "#f4faf5", text: "#edf4ee", secondary: "#c1ccc3", row: "#202b23", grid: "#465247" }
+      : { page: "#f5f7f3", header: "#4f7d32", headerText: "#ffffff", text: "#1e2a21", secondary: "#566057", row: "#ffffff", grid: "#cfd8cf" };
+    const maps = lookupMaps();
+    const logicalWidth = 1320;
+    const headerHeight = 176;
+    const legendHeight = 72;
+    const measureCanvas = document.createElement("canvas");
+    const measureContext = measureCanvas.getContext("2d");
+    const pendingAccent = darkExport ? "#f0a16d" : "#b85f2d";
+    const rows = activityListExportRows(
+      activities,
+      maps,
+      measureContext,
+      logicalWidth,
+      (_activity, row) => pending
+        ? pendingAccent
+        : row.responsibleVariant === "contractor"
+          ? "#ed7d31"
+          : row.responsibleVariant === "mixed"
+            ? "#a87c63"
+            : row.responsibleVariant === "unassigned"
+              ? "#8b928b"
+              : "#58a29a"
+    );
+    const rowsHeight = rows.reduce((sum, row) => sum + row.height, 0);
+    const logicalHeight = headerHeight + rowsHeight + legendHeight;
+    const scale = 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = logicalWidth * scale;
+    canvas.height = logicalHeight * scale;
+    const context = canvas.getContext("2d");
+    context.scale(scale, scale);
+    context.fillStyle = palette.page;
+    context.fillRect(0, 0, logicalWidth, logicalHeight);
+    context.fillStyle = palette.header;
+    context.fillRect(0, 0, logicalWidth, headerHeight);
+    canvasText(context, title, 32, 48, 850, { font: "30px Arial", color: palette.headerText, bold: true });
+    canvasText(context, subtitle, 32, 82, 980, { font: "18px Arial", color: palette.headerText });
+    canvasText(context, `${activities.length} actividad${activities.length === 1 ? "" : "es"}`, 1050, 52, 230, { font: "24px Arial", color: palette.headerText, bold: true });
+    canvasText(context, `Generado ${timestampLabel(new Date().toISOString())}`, 32, 132, 1220, { font: "15px Arial", color: palette.headerText });
+    if (!rows.length) {
+      canvasText(context, emptyMessage, 36, headerHeight + 48, logicalWidth - 72, { font: "20px Arial", color: palette.text });
+    }
+    let y = headerHeight;
+    rows.forEach((row) => {
+      const { height: rowHeight } = row;
+      context.fillStyle = palette.row;
+      context.fillRect(0, y, logicalWidth, rowHeight);
+      context.strokeStyle = palette.grid;
+      context.strokeRect(0, y, logicalWidth, rowHeight);
+      context.fillStyle = row.accent;
+      context.fillRect(0, y, 8, rowHeight);
+      let baseline = y + 25;
+      drawExportLines(context, row.lines.title, 28, baseline, { font: "17px Arial", color: palette.text, bold: true, lineHeight: 21 });
+      baseline += row.lines.title.length * 21;
+      drawExportLines(context, row.lines.location, 28, baseline, { font: "14px Arial", color: palette.secondary, lineHeight: 19 });
+      baseline += row.lines.location.length * 19;
+      drawExportLines(context, row.lines.responsible, 28, baseline, { font: "14px Arial", color: palette.secondary, lineHeight: 19 });
+      baseline += row.lines.responsible.length * 19;
+      drawExportLines(context, row.lines.status, 28, baseline, { font: "12px Arial", color: palette.secondary, lineHeight: 17 });
+      y += rowHeight;
+    });
+    const legendY = headerHeight + rowsHeight;
+    context.fillStyle = darkExport ? "#1b281e" : "#e8eee5";
+    context.fillRect(0, legendY, logicalWidth, legendHeight);
+    canvasText(context, pending
+      ? "Convención: las tarjetas están sin fecha; los técnicos se muestran con nombre completo."
+      : "Los técnicos se muestran con nombre completo y las actividades respetan los filtros activos.", 28, legendY + 29, logicalWidth - 56, { font: "14px Arial", color: palette.text });
+    canvasText(context, "Servicios: MP · MC · EM · DG · GA · AD   |   Estados: ○ Programada · ● Confirmada · ✓ Terminada · × Cancelada", 28, legendY + 54, logicalWidth - 56, { font: "13px Arial", color: palette.secondary });
+    const blob = await new Promise((resolve, reject) =>
+      canvas.toBlob((value) => value ? resolve(value) : reject(new Error("El navegador no generó la imagen.")), "image/png")
+    );
+    downloadBlob(blob, "image/png", fileName);
+    appendAudit(auditAction, auditDetail);
+    scheduleSave();
+    showToast(successMessage);
+  }
+
+  async function exportQuarantineImage() {
+    const maps = lookupMaps();
+    const pending = appState.appDocument.activities
+      .filter((activity) => isQuarantineActivity(activity) && matchesActivityFilters(activity, maps))
+      .sort((a, b) => (a.updatedAt ?? "").localeCompare(b.updatedAt ?? "") || a.id.localeCompare(b.id));
+    const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
+    await exportActivityListImage({
+      title: "Pendientes de programación",
+      subtitle: appState.appDocument.calendarMeta.coordinator || "Sin coordinador registrado",
+      activities: pending,
+      fileName: `pendientes_${identity}.png`,
+      emptyMessage: "No hay pendientes visibles con los filtros actuales.",
+      auditAction: "quarantine_png_exported",
+      auditDetail: `${pending.length} pendiente(s) exportado(s)`,
+      successMessage: "Imagen de pendientes descargada.",
+      pending: true
+    });
+  }
+
+  async function exportDayImage(date) {
+    const maps = lookupMaps();
+    const activities = calendarActivitiesForDate(date, maps)
+      .filter((activity) => matchesActivityFilters(activity, maps));
+    const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
+    await exportActivityListImage({
+      title: "Actividades del día",
+      subtitle: `${formatDisplayDate(date, { weekday: "long" })} · ${appState.appDocument.calendarMeta.coordinator || "Sin coordinador registrado"}`,
+      activities,
+      fileName: `${date}_actividades_${identity}.png`,
+      emptyMessage: "No hay actividades visibles con los filtros actuales.",
+      auditAction: "day_png_exported",
+      auditDetail: `${activities.length} actividad(es) exportada(s) del ${date}`,
+      successMessage: "Imagen del día descargada."
+    });
+  }
+
+  function canvasText(context, text, x, y, maxWidth, { font = "24px Arial", color = "#1e2a21", bold = false } = {}) {
+    context.font = `${bold ? "700 " : ""}${font}`;
+    context.fillStyle = color;
+    const value = safeText(text, 500);
+    if (context.measureText(value).width <= maxWidth) {
+      context.fillText(value, x, y);
+      return value;
+    }
+    let shortened = value;
+    while (shortened.length > 1 && context.measureText(`${shortened}…`).width > maxWidth) {
+      shortened = shortened.slice(0, -1);
+    }
+    context.fillText(`${shortened}…`, x, y);
+    return shortened;
+  }
+
+  async function exportCurrentMonthImage() {
+    const { year, month } = currentMonthParts();
+    const darkExport = document.documentElement.dataset.theme === "dark";
+    const palette = darkExport
+      ? {
+          page: "#101713", header: "#315f35", headerText: "#f4faf5", headerSubtle: "#d7ead9",
+          meta: "#c4cec6", weekday: "#27352b", day: "#1b241e", nonWorking: "#3a281f",
+          outside: "#151c17", grid: "#465247", text: "#edf4ee", secondary: "#c1ccc3", holiday: "#ffc196"
+        }
+      : {
+          page: "#f5f7f3", header: "#4f7d32", headerText: "#ffffff", headerSubtle: "#eaf2e6",
+          meta: "#465148", weekday: "#e4ebe0", day: "#ffffff", nonWorking: "#fff0e7",
+          outside: "#eef1ed", grid: "#cfd8cf", text: "#1e2a21", secondary: "#566057", holiday: "#9a4e1e"
+        };
+    const dates = monthGridDates(year, month);
+    const maps = lookupMaps();
+    const filtered = appState.appDocument.activities.filter((activity) =>
+      dates.includes(activity.date) && matchesActivityFilters(activity, maps)
+    );
+    const byDate = new Map();
+    for (const activity of filtered) {
+      const list = byDate.get(activity.date) ?? [];
+      list.push(activity);
+      byDate.set(activity.date, list);
+    }
+    const exportRows = new Map(filtered.map((activity) => [
+      activity.id,
+      buildExportActivityRow(activity, {
+        client: maps.clients.get(activity.clientId),
+        site: maps.sites.get(activity.siteId),
+        responsibles: maps.responsibles
+      })
+    ]));
+    const weekHeights = Array.from({ length: 6 }, (_, week) => {
+      const maxCards = Math.max(...dates.slice(week * 7, week * 7 + 7).map((date) => byDate.get(date)?.length ?? 0));
+      return Math.max(160, 68 + maxCards * 66);
+    });
+    const logicalWidth = 1680;
+    const headerHeight = 180;
+    const weekdayHeight = 48;
+    const legendHeight = 132;
+    const logicalHeight = headerHeight + weekdayHeight + weekHeights.reduce((sum, value) => sum + value, 0) + legendHeight;
+    const scale = 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = logicalWidth * scale;
+    canvas.height = logicalHeight * scale;
+    const context = canvas.getContext("2d");
+    context.scale(scale, scale);
+    context.fillStyle = palette.page;
+    context.fillRect(0, 0, logicalWidth, logicalHeight);
+    context.fillStyle = palette.header;
+    context.fillRect(0, 0, logicalWidth, 112);
+    canvasText(context, appState.appDocument.calendarMeta.name, 34, 48, 1050, { font: "30px Arial", color: palette.headerText, bold: true });
+    canvasText(context, appState.appDocument.calendarMeta.coordinator || "Sin coordinador registrado", 34, 82, 1050, { font: "18px Arial", color: palette.headerSubtle });
+    canvasText(context, formatMonthTitle(year, month), 1250, 60, 390, { font: "28px Arial", color: palette.headerText, bold: true });
+    const filterLabels = [...dom.filterChips.querySelectorAll(".filter-chip")].map((chip) => chip.textContent.replace(/ ×$/, ""));
+    if (appState.appDocument.settings.filters.query) filterLabels.unshift(`Búsqueda: ${appState.appDocument.settings.filters.query}`);
+    canvasText(context, filterLabels.length ? `Filtros: ${filterLabels.join(" · ")}` : "Vista completa", 34, 142, 1250, { font: "17px Arial", color: palette.meta });
+    canvasText(context, `Generado ${timestampLabel(new Date().toISOString())}`, 1290, 142, 350, { font: "15px Arial", color: palette.meta });
+
+    const columnWidth = logicalWidth / 7;
+    const weekdays = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+    context.fillStyle = palette.weekday;
+    context.fillRect(0, headerHeight, logicalWidth, weekdayHeight);
+    weekdays.forEach((label, index) => {
+      canvasText(context, label, index * columnWidth + 14, headerHeight + 31, columnWidth - 28, { font: "18px Arial", color: palette.text, bold: true });
+    });
+    const holidayMap = holidayMapForYears([...new Set(dates.map((date) => Number(date.slice(0, 4))))], appState.appDocument.holidayOverrides);
+    let y = headerHeight + weekdayHeight;
+    for (let week = 0; week < 6; week += 1) {
+      const height = weekHeights[week];
+      for (let dayIndex = 0; dayIndex < 7; dayIndex += 1) {
+        const date = dates[week * 7 + dayIndex];
+        const x = dayIndex * columnWidth;
+        const holiday = holidayMap.get(date);
+        context.fillStyle = dayOfWeek(date) === 0 || holiday ? palette.nonWorking : palette.day;
+        if (Number(date.slice(5, 7)) !== month) context.fillStyle = palette.outside;
+        context.fillRect(x, y, columnWidth, height);
+        context.strokeStyle = palette.grid;
+        context.strokeRect(x, y, columnWidth, height);
+        canvasText(context, String(Number(date.slice(8, 10))), x + 12, y + 28, 40, { font: "18px Arial", color: palette.text, bold: true });
+        if (holiday) canvasText(context, holiday.name, x + 48, y + 27, columnWidth - 60, { font: "13px Arial", color: palette.holiday });
+        let cardY = y + 42;
+        for (const activity of byDate.get(date) ?? []) {
+          const row = exportRows.get(activity.id);
+          const visual = row.responsibleVariant;
+          const colors = visual === "contractor"
+            ? [darkExport ? "#4a3022" : "#fff0e4", "#ed7d31"]
+            : visual === "mixed"
+              ? [darkExport ? "#3c3029" : "#f7eee6", "#a87c63"]
+              : visual === "unassigned"
+                ? [darkExport ? "#303630" : "#f0f1ef", "#8b928b"]
+                : [darkExport ? "#223b38" : "#e6f1ef", "#58a29a"];
+          context.globalAlpha = ["completed", "cancelled"].includes(activity.status) ? 0.55 : 1;
+          context.fillStyle = colors[0];
+          context.fillRect(x + 8, cardY, columnWidth - 16, 56);
+          context.fillStyle = colors[1];
+          context.fillRect(x + 8, cardY, 5, 56);
+          canvasText(context, row.title, x + 20, cardY + 17, columnWidth - 36, { font: "13px Arial", color: palette.text, bold: true });
+          canvasText(context, [row.location, row.responsibleNames.join(" · ") || "Sin responsable"].filter(Boolean).join(" · "), x + 20, cardY + 35, columnWidth - 36, { font: "11px Arial", color: palette.secondary });
+          canvasText(context, `${row.statusPresentation.icon} ${row.statusPresentation.label}`, x + 20, cardY + 51, columnWidth - 36, { font: "10px Arial", color: palette.secondary });
+          context.globalAlpha = 1;
+          cardY += 66;
+        }
+      }
+      y += height;
+    }
+    context.fillStyle = darkExport ? "#1b281e" : "#e8eee5";
+    context.fillRect(0, y, logicalWidth, legendHeight);
+    context.strokeStyle = palette.grid;
+    context.strokeRect(0, y, logicalWidth, legendHeight);
+    canvasText(context, "Convenciones", 24, y + 28, 220, { font: "18px Arial", color: palette.text, bold: true });
+    canvasText(context, "Servicios: MP Preventivo · MC Correctivo · EM Emergencia · DG Diagnóstico · GA Garantía · AD Administrativo", 24, y + 55, logicalWidth - 48, { font: "13px Arial", color: palette.text });
+    canvasText(context, "Estados: ○ Programada · ● Confirmada · ▶ En ejecución · ✓ Terminada · ! No ejecutada · × Cancelada", 24, y + 80, logicalWidth - 48, { font: "13px Arial", color: palette.text });
+    canvasText(context, "Tarjetas: color/etiqueta identifica nómina, contratista, mixto o sin responsable · fondo cálido: domingo/festivo · ↪: reprogramada", 24, y + 105, logicalWidth - 48, { font: "13px Arial", color: palette.text });
+    const blob = await new Promise((resolve, reject) =>
+      canvas.toBlob((value) => value ? resolve(value) : reject(new Error("El navegador no generó la imagen.")), "image/png")
+    );
+    const fileMonth = `${year}-${String(month).padStart(2, "0")}`;
+    const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
+    downloadBlob(blob, "image/png", `${fileMonth}_cronograma_${identity}.png`);
+    appendAudit("png_exported", `Vista filtrada exportada: ${fileMonth}`);
+    scheduleSave();
+    showToast(`Imagen de ${formatMonthTitle(year, month)} descargada.`);
+  }
+
+  return {
+    openDayExportDialog,
+    handleDayExportSubmit,
+    exportCurrentMonthCsv,
+    exportQuarantineCsv,
+    exportQuarantineImage,
+    exportDayImage,
+    exportCurrentMonthImage
+  };
+}
+
+
+// Filtros del calendario: chips, diálogo de filtros con búsqueda local de
+// opciones, búsqueda global y limpieza. No guarda estado propio; el documento
+// vive en appState y app.js aporta render, guardado y reglas de coincidencia.
+export function createFilters({
+  clone,
+  lookupMaps,
+  matchesActivityFilters,
+  renderAll,
+  renderCalendar,
+  scheduleSave
+}) {
+  function renderFilters() {
+    dom.globalSearch.value = appState.appDocument.settings.filters.query ?? "";
+    const definitions = filterDefinitions();
+    const chips = document.createDocumentFragment();
+    let count = 0;
+    for (const definition of definitions) {
+      const selected = normalizeFilterArray(appState.appDocument.settings.filters[definition.key]);
+      count += selected.length;
+      for (const value of selected) {
+        const label = definition.options.find((item) => item.value === value)?.label ?? value;
+        const chip = createElement("button", "filter-chip", `${definition.singular}: ${label} ×`);
+        chip.type = "button";
+        chip.addEventListener("click", () => {
+          appState.appDocument.settings.filters[definition.key] = selected.filter((item) => item !== value);
+          renderAll();
+          scheduleSave();
+        });
+        chips.append(chip);
+      }
+    }
+    const dateFrom = appState.appDocument.settings.filters.dateFrom;
+    const dateTo = appState.appDocument.settings.filters.dateTo;
+    if (dateFrom || dateTo) {
+      count += 1;
+      const chip = createElement("button", "filter-chip", `Fecha: ${dateFrom || "…"} → ${dateTo || "…"} ×`);
+      chip.type = "button";
+      chip.addEventListener("click", () => {
+        appState.appDocument.settings.filters.dateFrom = null;
+        appState.appDocument.settings.filters.dateTo = null;
+        renderAll();
+        scheduleSave();
+      });
+      chips.append(chip);
+    }
+    dom.filterChips.replaceChildren(chips);
+    dom.filterCount.textContent = String(count);
+    dom.clearFiltersButton.hidden = count === 0 && !appState.appDocument.settings.filters.query;
+  }
+
+  function filterDefinitions() {
+    const uniqueCities = [...new Set([
+      ...appState.appDocument.catalog.cities.map((item) => item.name),
+      ...appState.appDocument.catalog.sites.map((item) => item.city),
+      ...appState.appDocument.activities.map((item) => item.city)
+    ].filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+    return [
+      { key: "cities", title: "Ciudades", singular: "Ciudad", options: uniqueCities.map((value) => ({ value, label: value })) },
+      {
+        key: "clients", title: "Clientes", singular: "Cliente",
+        searchLabel: "Buscar cliente", searchPlaceholder: "Buscar cliente...",
+        options: appState.appDocument.catalog.clients.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))
+      },
+      {
+        key: "sites", title: "Sedes", singular: "Sede",
+        searchLabel: "Buscar sede", searchPlaceholder: "Buscar sede...",
+        options: appState.appDocument.catalog.sites.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))
+      },
+      {
+        key: "responsibles", title: "Responsables", singular: "Responsable",
+        searchLabel: "Buscar responsable", searchPlaceholder: "Buscar responsable...",
+        options: appState.appDocument.catalog.responsibles.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))
+      },
+      {
+        key: "serviceTypes", title: "Tipos de servicio", singular: "Servicio",
+        options: Object.entries(SERVICE_TYPES).map(([value, label]) => ({ value, label }))
+      },
+      {
+        key: "statuses", title: "Estados", singular: "Estado",
+        options: Object.entries(ACTIVITY_STATUSES).map(([value, label]) => ({ value, label }))
+      },
+      {
+        key: "planningBuckets", title: "Bandejas", singular: "Bandeja",
+        options: Object.entries(PLANNING_BUCKETS).map(([value, label]) => ({ value, label }))
+      }
+    ].map((definition) => ({
+      ...definition,
+      options: definition.options.sort((a, b) => a.label.localeCompare(b.label, "es"))
+    }));
+  }
+
+  function filterOptionMatchCounts(definition, maps) {
+    const counts = new Map(definition.options.map((item) => [item.value, 0]));
+    const filters = {
+      ...clone(appState.appDocument.settings.filters),
+      [definition.key]: []
+    };
+    const scalarFields = {
+      cities: "city",
+      clients: "clientId",
+      sites: "siteId",
+      serviceTypes: "serviceType",
+      statuses: "status"
+    };
+
+    for (const activity of appState.appDocument.activities) {
+      if (!matchesActivityFilters(activity, maps, filters)) continue;
+      let values;
+      if (definition.key === "responsibles") {
+        values = new Set(activity.responsibleIds ?? []);
+      } else if (definition.key === "planningBuckets") {
+        values = [activity.planningBucket ?? "calendar"];
+      } else {
+        values = [activity[scalarFields[definition.key]] ?? ""];
+      }
+      for (const value of values) {
+        if (counts.has(value)) counts.set(value, counts.get(value) + 1);
+      }
+    }
+    return counts;
+  }
+
+  function renderFilterDialog() {
+    const maps = lookupMaps();
+    const fragment = document.createDocumentFragment();
+    for (const definition of filterDefinitions()) {
+      const matchCounts = filterOptionMatchCounts(definition, maps);
+      const section = createElement("fieldset", "filter-group");
+      section.append(createElement("legend", "", definition.title));
+      const selected = new Set(normalizeFilterArray(appState.appDocument.settings.filters[definition.key]));
+      const rows = new Map();
+      let searchInput = null;
+      let emptyNote = null;
+      if (definition.searchLabel && definition.options.length) {
+        searchInput = document.createElement("input");
+        searchInput.type = "search";
+        searchInput.className = "filter-option-search";
+        searchInput.autocomplete = "off";
+        searchInput.id = `filterSearch-${definition.key}`;
+        searchInput.placeholder = definition.searchPlaceholder;
+        searchInput.setAttribute("aria-label", definition.searchLabel);
+        section.append(searchInput);
+      }
+      for (const item of definition.options) {
+        const matches = matchCounts.get(item.value) ?? 0;
+        const label = createElement("label", "check-row");
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.name = `filter-${definition.key}`;
+        input.value = item.value;
+        input.checked = selected.has(item.value);
+        input.disabled = matches === 0 && !input.checked;
+        label.append(input, createElement("span", "", `${item.label} (${matches})`));
+        rows.set(item.value, label);
+        section.append(label);
+      }
+      if (!definition.options.length) {
+        section.append(createElement("p", "field-note", "Sin opciones disponibles."));
+      } else if (searchInput) {
+        emptyNote = createElement("p", "field-note filter-empty-note", "Sin coincidencias");
+        emptyNote.hidden = true;
+        section.append(emptyNote);
+        searchInput.addEventListener("input", () => {
+          const visibleValues = new Set(
+            filterOptionsBySearch(definition.options, searchInput.value).map((item) => item.value)
+          );
+          for (const [value, row] of rows) row.hidden = !visibleValues.has(value);
+          emptyNote.hidden = visibleValues.size !== 0;
+        });
+      }
+      fragment.append(section);
+    }
+    dom.filterGrid.replaceChildren(fragment);
+    dom.filterDateFrom.value = appState.appDocument.settings.filters.dateFrom ?? "";
+    dom.filterDateTo.value = appState.appDocument.settings.filters.dateTo ?? "";
+    dom.filterDateError.hidden = true;
+    dom.filterDateError.textContent = "";
+  }
+
+  function openFilterDialog() {
+    renderFilterDialog();
+    openDialog("filterDialog");
+  }
+
+  function clearAllFilters({ close = false } = {}) {
+    appState.appDocument.settings.filters = {
+      ...appState.appDocument.settings.filters,
+      query: "",
+      cities: [],
+      clients: [],
+      sites: [],
+      responsibles: [],
+      serviceTypes: [],
+      statuses: [],
+      planningBuckets: [],
+      dateFrom: null,
+      dateTo: null
+    };
+    if (close) closeDialog("filterDialog");
+    renderAll();
+    scheduleSave();
+  }
+
+  function handleFilterSubmit(event) {
+    event.preventDefault();
+    const dateFrom = dom.filterDateFrom.value || null;
+    const dateTo = dom.filterDateTo.value || null;
+    try {
+      if (dateFrom) parseISODate(dateFrom);
+      if (dateTo) parseISODate(dateTo);
+      if (dateFrom && dateTo && compareISODate(dateTo, dateFrom) < 0) {
+        throw new TypeError("La fecha final no puede ser anterior a la inicial.");
+      }
+    } catch (error) {
+      dom.filterDateError.textContent = error.message;
+      dom.filterDateError.hidden = false;
+      return;
+    }
+    for (const definition of filterDefinitions()) {
+      appState.appDocument.settings.filters[definition.key] = [
+        ...dom.filterGrid.querySelectorAll(`input[name="filter-${definition.key}"]:checked`)
+      ].map((input) => input.value);
+    }
+    appState.appDocument.settings.filters.dateFrom = dateFrom;
+    appState.appDocument.settings.filters.dateTo = dateTo;
+    closeDialog("filterDialog");
+    renderAll();
+    scheduleSave();
+  }
+
+  function updateFilter(name, value) {
+    appState.appDocument.settings.filters[name] = value;
+    renderCalendar();
+    scheduleSave();
+  }
+
+  return {
+    renderFilters,
+    filterDefinitions,
+    openFilterDialog,
+    clearAllFilters,
+    handleFilterSubmit,
+    updateFilter
+  };
+}
+
+
+// Plantillas Excel e importación de programación y de Base Operativa con sus
+// vistas previas. Las importaciones pendientes viven en la clausura; app.js
+// aporta el modo cloud, el indicador de guardado y la mutación de importación.
+export function createImportUi({
+  CLOUD_MODE,
+  detailItem,
+  mutateWithImport,
+  setSaveIndicator,
+  showToast
+}) {
+  let pendingImport = null;
+  let pendingProgrammingImport = null;
+
+  function downloadBaseTemplate() {
+    const workbook = XLSX.utils.book_new();
+    const sheets = {
+      dm_ciudad: [["id", "Zona", "Ciudad"]],
+      dm_clientes: [["id", "Nombre"]],
+      dm_sede: [["id", "Cliente", "Zona", "Ciudad", "Centro comercial", "Nombre", "Dirección", "Ingresos", "Requiere App"]],
+      dm_directorio_siys: [["Nombre", "Empresa", "Tipo", "Ciudad base", "Grupo", "Cobertura", "Alturas", "Cursos"]],
+      dm_equipo_cronograma: [[
+        "_id", "subsidiary._id", "subsidiary.name", "responsable ejecucion", "Frecuencia",
+        "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+      ]]
+    };
+    const instructions = [
+      ["Plantilla de Base Operativa HVAC SI&S"],
+      ["Diligencia las hojas con datos operativos; no agregues cédulas, teléfonos, correos ni fotografías."],
+      ["Las hojas obligatorias son dm_ciudad, dm_clientes, dm_sede y dm_directorio_siys."],
+      ["dm_equipo_cronograma es opcional y contiene sólo pistas agregadas de equipos y frecuencias."],
+      ["Conserva los nombres exactos de las hojas y de las columnas; no cambies los encabezados."],
+      ["Usa identificadores estables y evita duplicar el mismo id o la misma combinación de identidad."],
+      ["dm_sede.Cliente debe coincidir exactamente con dm_clientes.Nombre; Ciudad debe coincidir con dm_ciudad.Ciudad."],
+      ["dm_sede requiere id, Cliente, Zona, Ciudad, Centro comercial y Nombre. Dirección e Ingresos son opcionales."],
+      ["Requiere App acepta: Necesita App, No necesita App o vacío si está pendiente de confirmar."],
+      ["dm_directorio_siys requiere Nombre, Empresa, Tipo, Ciudad base y Grupo. Tipo sólo puede ser Nómina o Contratista."],
+      ["Cobertura es opcional: escribe ciudades separadas por coma; se usa para ordenar responsables por zona del grupo."],
+      ["Alturas y Cursos son opcionales; registra únicamente requisitos operativos, sin documentos personales."],
+      ["La aplicación muestra una vista previa y no elimina registros ausentes de una actualización."],
+      ["Esta plantilla está vacía: no reemplaza una copia vigente de la Base Operativa ni contiene datos actuales."]
+    ];
+    for (const [name, rows] of Object.entries(sheets)) {
+      const sheet = XLSX.utils.aoa_to_sheet(rows);
+      sheet["!cols"] = rows[0].map((header) => ({ wch: Math.max(14, Math.min(32, String(header).length + 4)) }));
+      XLSX.utils.book_append_sheet(workbook, sheet, name);
+    }
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(instructions), "Instrucciones");
+    const bytes = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+    downloadBlob(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "plantilla_base_operativa_HVAC_SIYS.xlsx");
+    showToast("Plantilla de Base Operativa descargada.");
+  }
+
+  function downloadProgrammingTemplate() {
+    const workbook = XLSX.utils.book_new();
+    const example = [
+      PROGRAMMING_COLUMNS,
+      [
+        todayInBogota(), todayInBogota(), PLANNING_BUCKETS.calendar, "Ejemplo Cliente", "Ejemplo Sede", "Pereira",
+        "Responsable Uno; Responsable Dos", SERVICE_TYPES.preventive,
+        ACTIVITY_STATUSES.scheduled, "Fila de ejemplo: reemplazar o eliminar", "No"
+      ]
+    ];
+    const catalogRows = [
+      ["Tipo", "Cliente", "Sede", "Ciudad", "Responsable", "Clasificación"],
+      ...appState.appDocument.catalog.sites.map((site) => {
+        const client = appState.appDocument.catalog.clients.find((item) => item.id === site.clientId);
+        return ["Sede", client?.name ?? "", site.name, site.city ?? "", "", ""];
+      }),
+      ...appState.appDocument.catalog.responsibles.map((responsible) => [
+        "Responsable", "", "", responsible.baseCity ?? "", responsible.name,
+        RESPONSIBLE_TYPES[responsible.responsibleType] ?? responsible.responsibleType
+      ])
+    ];
+    const instructions = [
+      ["Plantilla de programación HVAC SI&S"],
+      ["Una fila crea una actividad; un rango crea tarjetas independientes enlazadas."],
+      ["Los nombres de cliente, sede y responsables deben coincidir exactamente con Catalogos."],
+      ["Separe varios responsables con punto y coma (;)."],
+      [`Bandeja: ${Object.values(PLANNING_BUCKETS).join(" | ")}. Si se omite, se interpreta como Calendario.`],
+      [`TipoServicio: ${Object.values(SERVICE_TYPES).join(" | ")}`],
+      [`Estado: ${Object.values(ACTIVITY_STATUSES).join(" | ")}`],
+      ["Las filas Pendiente deben venir sin fechas y con estado Por programar."],
+      ["Las filas Calendario deben tener fecha y no pueden usar Por programar."],
+      ["Cliente y Sede pueden quedar vacíos solamente para Administrativo."],
+      ["IncluirNoLaborables acepta Sí/No. Por defecto domingos y festivos se omiten."],
+      ["La importación no crea registros faltantes del catálogo."]
+    ];
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(example), "Programacion");
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(catalogRows), "Catalogos");
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(instructions), "Instrucciones");
+    const bytes = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+    downloadBlob(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "plantilla_programacion_SIYS-Sync.xlsx");
+    showToast("Plantilla Excel descargada.");
+  }
+
+  function renderProgrammingImportPreview(preview, file) {
+    dom.programmingImportSummary.textContent = `${file.name} · ${(file.size / 1024).toFixed(1)} KB`;
+    const stats = [
+      [preview.counts.valid, "Filas válidas"],
+      [preview.counts.errors, "Filas con error"],
+      [preview.counts.duplicates, "Duplicadas"],
+      [preview.counts.omitted, "Fechas no laborables omitidas"]
+    ];
+    dom.programmingImportStats.replaceChildren(...stats.map(([count, label]) => {
+      const element = createElement("div", "import-stat");
+      element.append(createElement("strong", "", String(count)), createElement("span", "", label));
+      return element;
+    }));
+    const messages = [
+      ...preview.warnings.map((item) => item.message),
+      ...preview.rows.flatMap((row) => [
+        ...row.errors.map((message) => `Fila ${row.rowNumber}: ${message}`),
+        ...row.warnings.map((message) => `Fila ${row.rowNumber}: ${message}`)
+      ])
+    ];
+    dom.programmingImportWarnings.hidden = messages.length === 0;
+    dom.programmingImportWarnings.replaceChildren(...messages.map((message) => createElement("p", "", message)));
+    showFormErrors(dom.programmingImportErrors, preview.structuralErrors);
+    dom.includeDuplicatesLabel.hidden = preview.counts.duplicates === 0;
+    dom.includeProgrammingDuplicates.checked = false;
+    dom.applyProgrammingImportButton.disabled = preview.structuralErrors.length > 0 || preview.counts.valid === 0;
+  }
+
+  async function handleProgrammingFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", raw: true, cellDates: true });
+      const preview = parseProgrammingWorkbook(workbook, appState.appDocument);
+      pendingProgrammingImport = preview;
+      renderProgrammingImportPreview(preview, file);
+      openDialog("programmingImportDialog");
+    } catch (error) {
+      showToast(`No se pudo analizar la programación: ${error.message}`, { type: "error", duration: 9000 });
+    }
+  }
+
+  function handleProgrammingImportSubmit(event) {
+    event.preventDefault();
+    if (!pendingProgrammingImport) return;
+    try {
+      const includeDuplicates = dom.includeProgrammingDuplicates.checked;
+      const count = pendingProgrammingImport.rows.filter((row) =>
+        !row.errors.length && (includeDuplicates || !row.duplicate)
+      ).length;
+      mutateWithImport(
+        "programacion",
+        { preview: pendingProgrammingImport },
+        `${count} filas de programación importadas`,
+        { includeDuplicates, auditAction: "programming_imported" }
+      );
+      pendingProgrammingImport = null;
+      closeDialog("programmingImportDialog");
+    } catch (error) {
+      showFormErrors(dom.programmingImportErrors, [error.message]);
+    }
+  }
+
+  function renderImportPreview(preview, parsed, file) {
+    const fileSummary = createElement("div");
+    fileSummary.append(createElement("strong", "", file.name));
+    fileSummary.append(createElement("p", "field-note", `${(file.size / 1024).toFixed(1)} KB · sólo lectura · ${parsed.fileMetadata?.sha256 ? `SHA-256 ${parsed.fileMetadata.sha256.slice(0, 12)}…` : "hash no disponible"}`));
+    dom.importFileSummary.replaceChildren(fileSummary);
+
+    const entityNames = {
+      cities: "Ciudades",
+      clients: "Clientes",
+      sites: "Sedes",
+      responsibles: "Responsables"
+    };
+    const statFragment = document.createDocumentFragment();
+    let totalNew = 0;
+    let totalUpdated = 0;
+    let totalUnchanged = 0;
+    let totalMissing = 0;
+    for (const key of Object.keys(entityNames)) {
+      const diff = preview.diffs?.[key] ?? {};
+      totalNew += diff.newItems?.length ?? 0;
+      totalUpdated += diff.updated?.length ?? 0;
+      totalUnchanged += diff.unchanged?.length ?? 0;
+      totalMissing += diff.missing?.length ?? 0;
+    }
+    const stats = [
+      [totalNew, "Nuevos"],
+      [totalUpdated, "Actualizados"],
+      [totalUnchanged, "Sin cambios"],
+      [totalMissing, "Ausentes (no se borran)"]
+    ];
+    for (const [value, label] of stats) {
+      const stat = createElement("div", "import-stat");
+      stat.append(createElement("strong", "", String(value)));
+      stat.append(createElement("span", "", label));
+      statFragment.append(stat);
+    }
+    dom.importStatGrid.replaceChildren(statFragment);
+
+    const warnings = parsed.warnings ?? preview.warnings ?? [];
+    if (warnings.length) {
+      const list = createElement("ul");
+      for (const warning of warnings) {
+        list.append(createElement("li", "", typeof warning === "string" ? warning : warning.message));
+      }
+      dom.importWarnings.replaceChildren(list);
+      dom.importWarnings.hidden = false;
+    } else {
+      dom.importWarnings.hidden = true;
+      dom.importWarnings.replaceChildren();
+    }
+
+    const details = createElement("div", "detail-grid");
+    for (const [key, label] of Object.entries(entityNames)) {
+      const diff = preview.diffs?.[key] ?? {};
+      details.append(detailItem(label, [
+        `${diff.newItems?.length ?? 0} nuevos`,
+        `${diff.updated?.length ?? 0} actualizados`,
+        `${diff.unchanged?.length ?? 0} sin cambios`,
+        `${diff.missing?.length ?? 0} ausentes`
+      ].join(" · ")));
+    }
+    if (parsed.equipmentHints?.length) {
+      details.append(detailItem(
+        "Pistas de equipos",
+        `${preview.equipmentHints?.exact ?? 0} coincidencias exactas de ${parsed.equipmentHints.length} subsidiarias. No se asignará ninguna persona automáticamente.`
+      ));
+    }
+    dom.importDetails.replaceChildren(details);
+  }
+
+  async function handleBaseFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!/\.(xlsx|xls)$/i.test(file.name)) {
+      showToast("Selecciona un archivo Excel .xlsx o .xls.", { type: "error" });
+      return;
+    }
+    try {
+      setSaveIndicator("saving", "Leyendo Excel…");
+      const arrayBuffer = await file.arrayBuffer();
+      const hash = await sha256Hex(arrayBuffer.slice(0));
+      const workbook = XLSX.read(arrayBuffer, {
+        type: "array",
+        raw: false,
+        cellDates: false,
+        cellFormula: false,
+        dense: false
+      });
+      const metadata = {
+        fileName: file.name,
+        fileSize: file.size,
+        lastModified: file.lastModified ? new Date(file.lastModified).toISOString() : null,
+        sha256: hash,
+        importedAt: new Date().toISOString()
+      };
+      const parsed = parseBaseWorkbook(workbook, metadata);
+      const preview = buildImportPreview(appState.appDocument, parsed);
+      pendingImport = { parsed, preview };
+      renderImportPreview(preview, parsed, file);
+      setSaveIndicator("saved", "Guardado");
+      openDialog("importDialog");
+    } catch (error) {
+      setSaveIndicator(
+        appState.storageAvailable ? "saved" : "error",
+        appState.storageAvailable ? (CLOUD_MODE ? "Guardado en Supabase" : "Guardado") : (CLOUD_MODE ? "Sin conexión con Supabase" : "Sin guardado local")
+      );
+      showToast(`No se pudo importar el Excel: ${error.message}`, { type: "error", duration: 9000 });
+    }
+  }
+
+  function handleImportSubmit(event) {
+    event.preventDefault();
+    if (!pendingImport) return;
+    try {
+      mutateWithImport(
+        "base-operativa",
+        { parsed: pendingImport.parsed },
+        "Base Operativa importada",
+        { auditAction: "base_imported" }
+      );
+      pendingImport = null;
+      closeDialog("importDialog");
+    } catch (error) {
+      showToast(`La importación no se aplicó: ${error.message}`, { type: "error" });
+    }
+  }
+
+  return {
+    downloadBaseTemplate,
+    downloadProgrammingTemplate,
+    handleProgrammingFile,
+    handleProgrammingImportSubmit,
+    handleBaseFile,
+    handleImportSubmit
+  };
+}
+
+
 const RUNTIME_CHANNEL = runtimeChannelForLocation(location);
 const DATABASE_NAME = RUNTIME_CHANNEL === "beta"
   ? "calendario-hvac-siys-beta"
@@ -91097,10 +92828,6 @@ const localDocumentStore = createIndexedDocumentStore({
 
 appState.appDocument = createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
 let drawerReturnFocus = null;
-let pendingImport = null;
-let pendingRestore = null;
-let pendingMerge = null;
-let pendingProgrammingImport = null;
 let dragContext = null;
 let pendingDrop = null;
 let pendingTouchActivityId = null;
@@ -91111,25 +92838,11 @@ let mutationController = null;
 let forcedRangeDates = new Set();
 let seriesRangeForcedDates = new Set();
 let responsibleRenderTimer = null;
-let editLockTimer = null;
-let cloudCalendarRefreshTimer = null;
-let cloudCalendarRefreshInFlight = null;
-let cloudCalendarSwitching = false;
-let cloudAuthMode = "sign-in";
-let cloudAuthWaiter = null;
 let cloudMigrationNotice = "";
-const tabId = crypto.randomUUID();
-const EDIT_LOCK_KEY = "edit-lock";
-const EDIT_LOCK_HEARTBEAT_MS = 5000;
-const EDIT_LOCK_STALE_MS = 15000;
-const CLOUD_CALENDAR_REFRESH_MS = 30000;
 const UI_PREFERENCES_KEY = `siys-sync-ui:${RUNTIME_CHANNEL}`;
 const uiPreferences = createJsonPreferences(localStorage, UI_PREFERENCES_KEY);
 const systemThemeQuery = window.matchMedia?.("(prefers-color-scheme: dark)") ?? null;
 const compactLayoutQuery = window.matchMedia?.("(max-width: 899px)") ?? null;
-const editChannel = "BroadcastChannel" in window
-  ? new BroadcastChannel(`calendario-hvac-siys-edit-lock-${RUNTIME_CHANNEL}`)
-  : null;
 const saveExitGuard = createBeforeUnloadGuard(window);
 const saveQueue = createSaveQueue({
   getSnapshot: () => clone(appState.appDocument),
@@ -91145,178 +92858,142 @@ const saveQueue = createSaveQueue({
   onStateChange: ({ pending }) => saveExitGuard.update(pending)
 });
 
+const {
+  applyViewState,
+  applyCatalogPreference,
+  toggleCatalog,
+  themePreference,
+  applyThemePreference,
+  cycleThemePreference,
+  handleThemeSubmit,
+  applyMotionPreference,
+  toggleMotionPreference,
+  updateNormalizationPreview,
+  openNormalizeTextDialog,
+  handleNormalizeTextSubmit
+} = createThemePreferences({
+  uiPreferences,
+  systemThemeQuery,
+  compactLayoutQuery,
+  showToast,
+  mutateWithContract
+});
+
+const { waitForCloudAuthentication, bindCloudSessionEvents } = createCloudSession({ showToast });
+
+const {
+  tabId,
+  editChannel,
+  claimEditLock,
+  releaseEditLock,
+  setEditControl,
+  initializeEditLock,
+  stopEditLockHeartbeat
+} = createEditLock({
+  RUNTIME_CHANNEL,
+  CLOUD_MODE,
+  localDocumentStore,
+  readStoredDocument,
+  readStoredRecord,
+  closeDrawer,
+  renderAll,
+  renderAccessMode,
+  renderSelectionBar,
+  showToast
+});
+
+const {
+  renderCloudCalendarSwitcher,
+  startCloudCalendarRefresh,
+  stopCloudCalendarRefresh,
+  bindCloudCalendarEvents
+} = createCloudCalendars({
+  CLOUD_MODE,
+  clone,
+  flushSave,
+  clearUndo: () => mutationController.clearUndo(),
+  closeDrawer,
+  setEditControl,
+  renderAll,
+  renderStorageStatus: (...args) => renderStorageStatus(...args),
+  setSaveIndicator,
+  showToast
+});
+
+const {
+  renderFilters,
+  filterDefinitions,
+  openFilterDialog,
+  clearAllFilters,
+  handleFilterSubmit,
+  updateFilter
+} = createFilters({
+  clone,
+  lookupMaps,
+  matchesActivityFilters,
+  renderAll,
+  renderCalendar,
+  scheduleSave: (...args) => scheduleSave(...args)
+});
+
+const {
+  openDayExportDialog,
+  handleDayExportSubmit,
+  exportCurrentMonthCsv,
+  exportQuarantineCsv,
+  exportQuarantineImage,
+  exportDayImage,
+  exportCurrentMonthImage
+} = createExports({
+  currentMonthParts,
+  lookupMaps,
+  matchesActivityFilters,
+  calendarActivitiesForDate,
+  appendAudit: (...args) => appendAudit(...args),
+  scheduleSave: (...args) => scheduleSave(...args),
+  showToast
+});
+
+const {
+  downloadBaseTemplate,
+  downloadProgrammingTemplate,
+  handleProgrammingFile,
+  handleProgrammingImportSubmit,
+  handleBaseFile,
+  handleImportSubmit
+} = createImportUi({
+  CLOUD_MODE,
+  detailItem,
+  mutateWithImport,
+  setSaveIndicator,
+  showToast
+});
+
+const {
+  renderBackupReminder,
+  renderStorageStatus,
+  requestStoragePersistence,
+  createBackup,
+  handleRestoreFile,
+  handleRestoreSubmit,
+  handleMergeJsonFile,
+  handleMergeJsonSubmit
+} = createBackupRestore({
+  CLOUD_MODE,
+  RUNTIME_CHANNEL,
+  clone,
+  appendAudit: (...args) => appendAudit(...args),
+  scheduleSave: (...args) => scheduleSave(...args),
+  showToast,
+  runtimeMode,
+  closeDrawer,
+  mutateWithContract,
+  detailItem,
+  renderCloudCalendarSwitcher
+});
+
 function clone(value) {
   return structuredClone(value);
-}
-
-function readViewState() {
-  const prefs = uiPreferences.read();
-  return {
-    catalogCollapsed: prefs.catalogCollapsed === true,
-    isMobileLayout: compactLayoutQuery?.matches ?? false,
-    catalogMobileOpen: document.body.classList.contains("catalog-mobile-open"),
-    motionEnabled: prefs.motion === true,
-    prefersReducedMotion: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true,
-    hasEditControl: appState.hasEditControl
-  };
-}
-
-function applyViewState() {
-  const classes = applyViewClasses(document.body, deriveViewClasses(readViewState()));
-  globalThis.calendaryThreeMotion?.setEnabled(classes["motion-enhanced"]);
-  return classes;
-}
-
-function applyCatalogPreference() {
-  const classes = applyViewState();
-  if (compactLayoutQuery?.matches) {
-    const open = classes["catalog-mobile-open"];
-    dom.toggleCatalogButton.setAttribute("aria-expanded", String(open));
-    dom.toggleCatalogButton.title = open ? "Cerrar banco de tarjetas" : "Abrir banco de tarjetas";
-    dom.toggleCatalogButton.querySelector(".visually-hidden").textContent = dom.toggleCatalogButton.title;
-    return;
-  }
-  const collapsed = classes["catalog-collapsed"];
-  dom.toggleCatalogButton.setAttribute("aria-expanded", String(!collapsed));
-  dom.toggleCatalogButton.title = collapsed ? "Mostrar banco de tarjetas" : "Ocultar banco de tarjetas";
-  dom.toggleCatalogButton.querySelector(".visually-hidden").textContent = dom.toggleCatalogButton.title;
-}
-
-function toggleCatalog() {
-  if (compactLayoutQuery?.matches) {
-    document.body.classList.toggle("catalog-mobile-open");
-    applyCatalogPreference();
-    return;
-  }
-  const collapsed = !document.body.classList.contains("catalog-collapsed");
-  uiPreferences.update({ catalogCollapsed: collapsed });
-  applyCatalogPreference();
-}
-
-function themePreference() {
-  const value = uiPreferences.read().theme;
-  return ["light", "dark", "system"].includes(value) ? value : "system";
-}
-
-function applyThemePreference() {
-  const preference = themePreference();
-  const resolved = preference === "system"
-    ? systemThemeQuery?.matches ? "dark" : "light"
-    : preference;
-  document.documentElement.dataset.theme = resolved;
-  document.documentElement.style.colorScheme = resolved;
-  const labels = { light: "Claro", dark: "Oscuro", system: "Sistema" };
-  if (dom.themeButton) {
-    const label = dom.themeButton.querySelector("strong");
-    if (label) label.textContent = `Tema: ${labels[preference]}`;
-    else dom.themeButton.textContent = `Tema: ${labels[preference]}`;
-    const order = ["system", "light", "dark"];
-    const next = order[(order.indexOf(preference) + 1) % order.length];
-    dom.themeButton.title = `Tema: ${labels[preference]}. Cambiar a ${labels[next]}`;
-    dom.themeButton.setAttribute("aria-label", dom.themeButton.title);
-  }
-}
-
-function cycleThemePreference() {
-  const order = ["system", "light", "dark"];
-  const current = themePreference();
-  const next = order[(order.indexOf(current) + 1) % order.length];
-  uiPreferences.update({ theme: next });
-  applyThemePreference();
-  const labels = { light: "claro", dark: "oscuro", system: "del sistema" };
-  showToast(`Tema ${labels[next]} aplicado.`);
-}
-
-function handleThemeSubmit(event) {
-  event.preventDefault();
-  const selected = dom.themeForm.querySelector('input[name="themeMode"]:checked')?.value ?? "system";
-  uiPreferences.update({ theme: selected });
-  uiPreferences.update({ motion: dom.motionEnabled.checked });
-  applyThemePreference();
-  applyMotionPreference();
-  closeDialog("themeDialog");
-  showToast(`Tema ${selected === "system" ? "del sistema" : selected === "dark" ? "oscuro" : "claro"} aplicado.`);
-}
-
-function motionPreference() {
-  return uiPreferences.read().motion === true;
-}
-
-function applyMotionPreference() {
-  const prefs = uiPreferences.read();
-  applyViewState();
-  if (dom.motionEnabled) dom.motionEnabled.checked = prefs.motion === true;
-  if (dom.motionButton) {
-    dom.motionButton.setAttribute("aria-pressed", String(prefs.motion === true));
-    dom.motionButton.querySelector("strong").textContent = `Animaciones visuales: ${prefs.motion === true ? "activas" : "inactivas"}`;
-  }
-}
-
-function toggleMotionPreference() {
-  const next = !motionPreference();
-  uiPreferences.update({ motion: next });
-  applyMotionPreference();
-  showToast(next ? "Animaciones visuales activadas." : "Animaciones visuales desactivadas.");
-}
-
-function normalizationCandidate(value, maxLength) {
-  return typeof value === "string" && value.trim() ? normalizeDisplayText(value, maxLength) : value;
-}
-
-function updateNormalizationPreview() {
-  const counts = { activities: 0, catalog: 0, meta: 0 };
-  const changed = (value, maxLength) => normalizationCandidate(value, maxLength) !== value;
-  if (dom.normalizeActivities.checked) {
-    counts.activities = appState.appDocument.activities.reduce((total, activity) => total + Number(
-      changed(activity.city, 120) || changed(activity.observations, 5000)
-    ), 0);
-  }
-  if (dom.normalizeMeta.checked) {
-    counts.meta = [appState.appDocument.calendarMeta.name, appState.appDocument.calendarMeta.coordinator]
-      .reduce((total, value) => total + Number(changed(value, 160)), 0);
-  }
-  if (dom.normalizeCatalog.checked) {
-    const values = [
-      ...appState.appDocument.catalog.cities.flatMap((item) => [item.name]),
-      ...appState.appDocument.catalog.clients.flatMap((item) => [item.name]),
-      ...appState.appDocument.catalog.sites.flatMap((item) => [item.name, item.city, item.zone, item.shoppingCenter, item.address, item.entryConditions]),
-      ...appState.appDocument.catalog.responsibles.flatMap((item) => [item.name, item.company, item.baseCity, item.group, ...(item.coverage ?? [])])
-    ];
-    counts.catalog = values.reduce((total, value) => total + Number(changed(value, 240)), 0);
-  }
-  dom.normalizeTextPreview.textContent = `Vista previa: ${counts.activities} actividad(es), ${counts.catalog} campo(s) de catálogo y ${counts.meta} campo(s) de identificación cambiarían.`;
-}
-
-function openNormalizeTextDialog() {
-  if (!appState.hasEditControl) {
-    showToast("Este cronograma está disponible únicamente en modo de solo lectura.", { type: "error" });
-    return;
-  }
-  dom.normalizeActivities.checked = true;
-  dom.normalizeCatalog.checked = false;
-  dom.normalizeMeta.checked = false;
-  showFormErrors(dom.normalizeTextErrors, []);
-  updateNormalizationPreview();
-  openDialog("normalizeTextDialog");
-}
-
-function handleNormalizeTextSubmit(event) {
-  event.preventDefault();
-  if (!dom.normalizeActivities.checked && !dom.normalizeCatalog.checked && !dom.normalizeMeta.checked) {
-    showFormErrors(dom.normalizeTextErrors, ["Selecciona al menos un grupo de textos."]);
-    return;
-  }
-  try {
-    const outcome = mutateWithContract("document.normalize-text", {
-      includeActivities: dom.normalizeActivities.checked,
-      includeCatalog: dom.normalizeCatalog.checked,
-      includeMeta: dom.normalizeMeta.checked
-    }, "Textos visibles normalizados");
-    closeDialog("normalizeTextDialog");
-    showToast(`${outcome.result.counts.fields} campo(s) normalizado(s).`);
-  } catch (error) {
-    showFormErrors(dom.normalizeTextErrors, [error.message]);
-  }
 }
 
 function currentMonthParts() {
@@ -91336,77 +93013,6 @@ function setSaveIndicator(state, text) {
   dom.saveIndicator.classList.toggle("saving", state === "saving");
   dom.saveIndicator.classList.toggle("error", state === "error");
   dom.saveIndicatorText.textContent = text;
-}
-
-function setCloudAuthMode(mode) {
-  cloudAuthMode = mode === "sign-up" ? "sign-up" : "sign-in";
-  const signUp = cloudAuthMode === "sign-up";
-  dom.cloudAuthDialogTitle.textContent = signUp ? "Crear acceso a SIYS Sync" : "Conectar con SIYS Sync";
-  dom.cloudAuthIntro.textContent = signUp
-    ? "Crea una cuenta para que el cronograma pueda abrirse desde más de un equipo."
-    : "Inicia sesión para acceder al cronograma guardado en Supabase.";
-  dom.cloudAuthSubmitButton.textContent = signUp ? "Crear cuenta" : "Iniciar sesión";
-  dom.cloudAuthModeButton.textContent = signUp ? "Ya tengo una cuenta" : "Crear una cuenta";
-  dom.cloudAuthDisplayNameField.hidden = !signUp;
-  dom.cloudAuthPassword.autocomplete = signUp ? "new-password" : "current-password";
-}
-
-function openCloudAuthDialog(message = "") {
-  if (!dom.cloudAuthDialog) return;
-  setCloudAuthMode(cloudAuthMode);
-  showFormErrors(dom.cloudAuthErrors, message ? [message] : []);
-  dom.cloudAuthDialog.hidden = false;
-  if (!dom.cloudAuthDialog.open) dom.cloudAuthDialog.showModal();
-  updateMotionSuspension();
-  window.setTimeout(() => dom.cloudAuthEmail.focus(), 0);
-}
-
-function waitForCloudAuthentication() {
-  openCloudAuthDialog();
-  return new Promise((resolve, reject) => {
-    cloudAuthWaiter = { resolve, reject };
-  });
-}
-
-async function handleCloudAuthSubmit(event) {
-  event.preventDefault();
-  if (!appState.cloudPersistence) return;
-  const email = dom.cloudAuthEmail.value.trim();
-  const password = dom.cloudAuthPassword.value;
-  const displayName = dom.cloudAuthDisplayName.value.trim();
-  if (!email || !password || (cloudAuthMode === "sign-up" && password.length < 6)) {
-    showFormErrors(dom.cloudAuthErrors, ["Escribe un correo y una contraseña de al menos 6 caracteres."]);
-    return;
-  }
-  dom.cloudAuthSubmitButton.disabled = true;
-  showFormErrors(dom.cloudAuthErrors, []);
-  try {
-    const result = cloudAuthMode === "sign-up"
-      ? await appState.cloudPersistence.signUp(email, password, displayName)
-      : { session: await appState.cloudPersistence.signIn(email, password) };
-    if (!result.session) {
-      setCloudAuthMode("sign-in");
-      showFormErrors(dom.cloudAuthErrors, [
-        "La cuenta se creó. Revisa el correo de confirmación y luego inicia sesión."
-      ]);
-      return;
-    }
-    const waiter = cloudAuthWaiter;
-    cloudAuthWaiter = null;
-    dom.cloudAuthDialog.close();
-    updateMotionSuspension();
-    waiter?.resolve(result.session);
-  } catch (error) {
-    showFormErrors(dom.cloudAuthErrors, [error.message]);
-  } finally {
-    dom.cloudAuthSubmitButton.disabled = false;
-  }
-}
-
-async function handleCloudSignOut() {
-  if (!appState.cloudPersistence || !window.confirm("¿Cerrar sesión de Supabase en este equipo?")) return;
-  await appState.cloudPersistence.signOut();
-  window.location.reload();
 }
 
 function stableLocalMigrationCompleted() {
@@ -91454,23 +93060,6 @@ function readStoredRecord(key) {
   return localDocumentStore.readRecord(appState.database, key);
 }
 
-function claimEditLock({ force = false } = {}) {
-  return localDocumentStore.claimLock(appState.database, {
-    key: EDIT_LOCK_KEY,
-    ownerId: tabId,
-    staleAfterMs: EDIT_LOCK_STALE_MS,
-    force
-  });
-}
-
-async function releaseEditLock() {
-  if (!appState.database || !appState.hasEditControl) return;
-  await localDocumentStore.releaseLock(appState.database, {
-    key: EDIT_LOCK_KEY,
-    ownerId: tabId
-  });
-}
-
 function renderAccessMode() {
   applyViewState();
   dom.accessBanner.hidden = appState.hasEditControl || (!appState.storageAvailable && !CLOUD_MODE);
@@ -91484,176 +93073,6 @@ function renderAccessMode() {
   for (const id of guardedIds) {
     if (dom[id]) dom[id].disabled = !appState.hasEditControl;
   }
-}
-
-function cloudCalendarLabel(calendar) {
-  const name = safeText(calendar.name || "Cronograma HVAC", 160);
-  const coordinator = safeText(calendar.coordinator || "", 160);
-  const userId = appState.cloudPersistence?.getUser()?.id;
-  const isOwner = calendar.created_by === userId;
-  const owner = isOwner
-    ? "Mi cronograma"
-    : calendar.ownerName
-      ? `Solo lectura · ${safeText(calendar.ownerName, 160)}`
-      : "Solo lectura";
-  return [name, coordinator, owner].filter(Boolean).join(" · ");
-}
-
-function renderCloudCalendarSwitcher() {
-  if (!dom.cloudCalendarSwitcher || !dom.cloudCalendarSelect) return;
-  if (!CLOUD_MODE || !appState.cloudPersistence) {
-    dom.cloudCalendarSwitcher.hidden = true;
-    return;
-  }
-  const calendars = appState.cloudPersistence.getCalendars();
-  const current = appState.cloudPersistence.getCalendar();
-  setChildren(
-    dom.cloudCalendarSelect,
-    ...calendars.map((calendar) => option(calendar.id, cloudCalendarLabel(calendar)))
-  );
-  dom.cloudCalendarSelect.value = current?.id ?? "";
-  dom.cloudCalendarSelect.disabled = calendars.length < 2 || cloudCalendarSwitching;
-  if (dom.refreshCloudCalendarsButton) {
-    dom.refreshCloudCalendarsButton.disabled = Boolean(cloudCalendarRefreshInFlight) || cloudCalendarSwitching;
-    dom.refreshCloudCalendarsButton.setAttribute("aria-busy", String(Boolean(cloudCalendarRefreshInFlight)));
-    dom.refreshCloudCalendarsButton.textContent = cloudCalendarRefreshInFlight ? "…" : "↻";
-  }
-  dom.cloudCalendarSwitcher.hidden = false;
-}
-
-async function refreshCloudCalendars({ notify = false } = {}) {
-  if (!CLOUD_MODE || !appState.cloudPersistence || cloudCalendarSwitching) return appState.cloudPersistence?.getCalendars() ?? [];
-  if (cloudCalendarRefreshInFlight) return cloudCalendarRefreshInFlight;
-  cloudCalendarRefreshInFlight = (async () => {
-    try {
-      const calendars = await appState.cloudPersistence.loadCalendars();
-      renderCloudCalendarSwitcher();
-      if (notify) showToast(`${calendars.length} cronogramas disponibles en este canal.`);
-      return calendars;
-    } catch (error) {
-      if (notify) {
-        showToast(`No se pudo actualizar la lista de cronogramas: ${error.message}`, {
-          type: "error",
-          duration: 9000
-        });
-      }
-      return appState.cloudPersistence.getCalendars();
-    } finally {
-      cloudCalendarRefreshInFlight = null;
-      renderCloudCalendarSwitcher();
-    }
-  })();
-  renderCloudCalendarSwitcher();
-  return cloudCalendarRefreshInFlight;
-}
-
-function startCloudCalendarRefresh() {
-  if (!CLOUD_MODE || !appState.cloudPersistence) return;
-  if (cloudCalendarRefreshTimer) clearInterval(cloudCalendarRefreshTimer);
-  cloudCalendarRefreshTimer = window.setInterval(() => {
-    if (!document.hidden && !cloudCalendarSwitching) refreshCloudCalendars().catch(() => {});
-  }, CLOUD_CALENDAR_REFRESH_MS);
-}
-
-async function handleCloudCalendarChange(event) {
-  if (!appState.cloudPersistence || !event.target.value) return;
-  const previousCalendarId = appState.cloudPersistence.getCalendar()?.id ?? "";
-  const previousDocument = clone(appState.appDocument);
-  const nextCalendarId = event.target.value;
-  if (!nextCalendarId || nextCalendarId === previousCalendarId) return;
-  cloudCalendarSwitching = true;
-  renderCloudCalendarSwitcher();
-  event.target.disabled = true;
-  try {
-    await flushSave();
-    await appState.cloudPersistence.selectCalendar(nextCalendarId);
-    const current = await appState.cloudPersistence.read();
-    appState.appDocument = current?.document ? sanitizeDocument(current.document) : createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
-    appState.selectedActivityIds.clear();
-    mutationController.clearUndo();
-    appState.activeDrawer = null;
-    closeDrawer();
-    appState.storageAvailable = true;
-    const canEdit = appState.cloudPersistence.canEdit();
-    setEditControl(
-      canEdit,
-      canEdit
-        ? ""
-        : `Este cronograma pertenece a ${appState.cloudPersistence.getCalendar()?.ownerName || "otro usuario"} y está disponible en solo lectura.`
-    );
-    renderAll();
-    await renderStorageStatus();
-    setSaveIndicator("saved", "Guardado en Supabase");
-    showToast(canEdit ? "Se abrió tu cronograma." : "Se abrió el cronograma en modo de solo lectura.");
-  } catch (error) {
-    if (previousCalendarId && appState.cloudPersistence.getCalendar()?.id !== previousCalendarId) {
-      try {
-        await appState.cloudPersistence.selectCalendar(previousCalendarId);
-        await appState.cloudPersistence.read();
-      } catch {
-        // Keep the original application document and report the switch error.
-      }
-    }
-    appState.appDocument = previousDocument;
-    event.target.value = previousCalendarId;
-    showToast(`No se pudo abrir el cronograma: ${error.message}`, { type: "error", duration: 9000 });
-  } finally {
-    cloudCalendarSwitching = false;
-    renderCloudCalendarSwitcher();
-  }
-}
-
-function setEditControl(value, message = "") {
-  appState.hasEditControl = Boolean(value);
-  if (!appState.hasEditControl) {
-    appState.selectedActivityIds.clear();
-    dom.accessBannerText.textContent = message || "Otra pestaña está editando este cronograma.";
-  }
-  renderAccessMode();
-  renderSelectionBar();
-}
-
-async function heartbeatEditLock() {
-  if (!appState.database || !appState.storageAvailable) return;
-  if (appState.hasEditControl) {
-    const claimed = await claimEditLock();
-    if (!claimed) setEditControl(false, "Otra pestaña tomó el control de edición.");
-    return;
-  }
-  const current = await readStoredRecord(EDIT_LOCK_KEY);
-  const age = current?.heartbeatAt ? Date.now() - new Date(current.heartbeatAt).getTime() : Infinity;
-  if (!current || age > EDIT_LOCK_STALE_MS) {
-    const claimed = await claimEditLock();
-    if (claimed) {
-      setEditControl(true);
-      showToast("Esta pestaña recuperó el control de edición.");
-    }
-  }
-}
-
-async function initializeEditLock() {
-  if (CLOUD_MODE || !appState.database || !appState.storageAvailable) return;
-  setEditControl(await claimEditLock());
-  editLockTimer = window.setInterval(() => {
-    heartbeatEditLock().catch(() => {});
-  }, EDIT_LOCK_HEARTBEAT_MS);
-  editChannel?.addEventListener("message", (event) => {
-    if (event.data?.type === "control-taken" && event.data.ownerId !== tabId) {
-      setEditControl(false, "Otra pestaña tomó el control de edición.");
-    }
-    if (event.data?.type === "data-reset" && event.data.ownerId !== tabId) {
-      readStoredDocument("current")
-        .then((stored) => {
-          appState.appDocument = stored ? sanitizeDocument(stored) : createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
-          appState.selectedActivityIds.clear();
-          appState.activeDrawer = null;
-          closeDrawer();
-          renderAll();
-          showToast("Los datos fueron reiniciados desde otra pestaña.", { duration: 8000 });
-        })
-        .catch(() => {});
-    }
-  });
 }
 
 function writeStoredDocument(documentSnapshot) {
@@ -91829,29 +93248,6 @@ function openDrawer() {
   }
 }
 
-function openDayExportDialog() {
-  closeAllActionMenus();
-  closeMobileMore();
-  dom.dayExportDate.value = appState.mobileAgendaDate || appState.appDocument.settings.currentDate || todayInBogota();
-  showFormErrors(dom.dayExportErrors, []);
-  openDialog("dayExportDialog");
-  window.requestAnimationFrame(() => dom.dayExportDate.focus());
-}
-
-function handleDayExportSubmit(event) {
-  event.preventDefault();
-  const date = dom.dayExportDate.value;
-  try {
-    parseISODate(date);
-  } catch {
-    showFormErrors(dom.dayExportErrors, ["Selecciona una fecha válida."]);
-    dom.dayExportDate.focus();
-    return;
-  }
-  closeDialog("dayExportDialog");
-  exportDayImage(date).catch((error) => showToast(error.message, { type: "error" }));
-}
-
 function activitySearchText(activity, maps = lookupMaps()) {
   const client = maps.clients.get(activity.clientId);
   const site = maps.sites.get(activity.siteId);
@@ -91907,293 +93303,6 @@ function statusIconElement(status) {
     icon.textContent = statusPresentation.icon;
   }
   return icon;
-}
-
-function renderFilters() {
-  dom.globalSearch.value = appState.appDocument.settings.filters.query ?? "";
-  const definitions = filterDefinitions();
-  const chips = document.createDocumentFragment();
-  let count = 0;
-  for (const definition of definitions) {
-    const selected = normalizeFilterArray(appState.appDocument.settings.filters[definition.key]);
-    count += selected.length;
-    for (const value of selected) {
-      const label = definition.options.find((item) => item.value === value)?.label ?? value;
-      const chip = createElement("button", "filter-chip", `${definition.singular}: ${label} ×`);
-      chip.type = "button";
-      chip.addEventListener("click", () => {
-        appState.appDocument.settings.filters[definition.key] = selected.filter((item) => item !== value);
-        renderAll();
-        scheduleSave();
-      });
-      chips.append(chip);
-    }
-  }
-  const dateFrom = appState.appDocument.settings.filters.dateFrom;
-  const dateTo = appState.appDocument.settings.filters.dateTo;
-  if (dateFrom || dateTo) {
-    count += 1;
-    const chip = createElement("button", "filter-chip", `Fecha: ${dateFrom || "…"} → ${dateTo || "…"} ×`);
-    chip.type = "button";
-    chip.addEventListener("click", () => {
-      appState.appDocument.settings.filters.dateFrom = null;
-      appState.appDocument.settings.filters.dateTo = null;
-      renderAll();
-      scheduleSave();
-    });
-    chips.append(chip);
-  }
-  dom.filterChips.replaceChildren(chips);
-  dom.filterCount.textContent = String(count);
-  dom.clearFiltersButton.hidden = count === 0 && !appState.appDocument.settings.filters.query;
-}
-
-function filterDefinitions() {
-  const uniqueCities = [...new Set([
-    ...appState.appDocument.catalog.cities.map((item) => item.name),
-    ...appState.appDocument.catalog.sites.map((item) => item.city),
-    ...appState.appDocument.activities.map((item) => item.city)
-  ].filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
-  return [
-    { key: "cities", title: "Ciudades", singular: "Ciudad", options: uniqueCities.map((value) => ({ value, label: value })) },
-    {
-      key: "clients", title: "Clientes", singular: "Cliente",
-      searchLabel: "Buscar cliente", searchPlaceholder: "Buscar cliente...",
-      options: appState.appDocument.catalog.clients.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))
-    },
-    {
-      key: "sites", title: "Sedes", singular: "Sede",
-      searchLabel: "Buscar sede", searchPlaceholder: "Buscar sede...",
-      options: appState.appDocument.catalog.sites.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))
-    },
-    {
-      key: "responsibles", title: "Responsables", singular: "Responsable",
-      searchLabel: "Buscar responsable", searchPlaceholder: "Buscar responsable...",
-      options: appState.appDocument.catalog.responsibles.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))
-    },
-    {
-      key: "serviceTypes", title: "Tipos de servicio", singular: "Servicio",
-      options: Object.entries(SERVICE_TYPES).map(([value, label]) => ({ value, label }))
-    },
-    {
-      key: "statuses", title: "Estados", singular: "Estado",
-      options: Object.entries(ACTIVITY_STATUSES).map(([value, label]) => ({ value, label }))
-    },
-    {
-      key: "planningBuckets", title: "Bandejas", singular: "Bandeja",
-      options: Object.entries(PLANNING_BUCKETS).map(([value, label]) => ({ value, label }))
-    }
-  ].map((definition) => ({
-    ...definition,
-    options: definition.options.sort((a, b) => a.label.localeCompare(b.label, "es"))
-  }));
-}
-
-function filterOptionMatchCounts(definition, maps) {
-  const counts = new Map(definition.options.map((item) => [item.value, 0]));
-  const filters = {
-    ...clone(appState.appDocument.settings.filters),
-    [definition.key]: []
-  };
-  const scalarFields = {
-    cities: "city",
-    clients: "clientId",
-    sites: "siteId",
-    serviceTypes: "serviceType",
-    statuses: "status"
-  };
-
-  for (const activity of appState.appDocument.activities) {
-    if (!matchesActivityFilters(activity, maps, filters)) continue;
-    let values;
-    if (definition.key === "responsibles") {
-      values = new Set(activity.responsibleIds ?? []);
-    } else if (definition.key === "planningBuckets") {
-      values = [activity.planningBucket ?? "calendar"];
-    } else {
-      values = [activity[scalarFields[definition.key]] ?? ""];
-    }
-    for (const value of values) {
-      if (counts.has(value)) counts.set(value, counts.get(value) + 1);
-    }
-  }
-  return counts;
-}
-
-function renderFilterDialog() {
-  const maps = lookupMaps();
-  const fragment = document.createDocumentFragment();
-  for (const definition of filterDefinitions()) {
-    const matchCounts = filterOptionMatchCounts(definition, maps);
-    const section = createElement("fieldset", "filter-group");
-    section.append(createElement("legend", "", definition.title));
-    const selected = new Set(normalizeFilterArray(appState.appDocument.settings.filters[definition.key]));
-    const rows = new Map();
-    let searchInput = null;
-    let emptyNote = null;
-    if (definition.searchLabel && definition.options.length) {
-      searchInput = document.createElement("input");
-      searchInput.type = "search";
-      searchInput.className = "filter-option-search";
-      searchInput.autocomplete = "off";
-      searchInput.id = `filterSearch-${definition.key}`;
-      searchInput.placeholder = definition.searchPlaceholder;
-      searchInput.setAttribute("aria-label", definition.searchLabel);
-      section.append(searchInput);
-    }
-    for (const item of definition.options) {
-      const matches = matchCounts.get(item.value) ?? 0;
-      const label = createElement("label", "check-row");
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.name = `filter-${definition.key}`;
-      input.value = item.value;
-      input.checked = selected.has(item.value);
-      input.disabled = matches === 0 && !input.checked;
-      label.append(input, createElement("span", "", `${item.label} (${matches})`));
-      rows.set(item.value, label);
-      section.append(label);
-    }
-    if (!definition.options.length) {
-      section.append(createElement("p", "field-note", "Sin opciones disponibles."));
-    } else if (searchInput) {
-      emptyNote = createElement("p", "field-note filter-empty-note", "Sin coincidencias");
-      emptyNote.hidden = true;
-      section.append(emptyNote);
-      searchInput.addEventListener("input", () => {
-        const visibleValues = new Set(
-          filterOptionsBySearch(definition.options, searchInput.value).map((item) => item.value)
-        );
-        for (const [value, row] of rows) row.hidden = !visibleValues.has(value);
-        emptyNote.hidden = visibleValues.size !== 0;
-      });
-    }
-    fragment.append(section);
-  }
-  dom.filterGrid.replaceChildren(fragment);
-  dom.filterDateFrom.value = appState.appDocument.settings.filters.dateFrom ?? "";
-  dom.filterDateTo.value = appState.appDocument.settings.filters.dateTo ?? "";
-  dom.filterDateError.hidden = true;
-  dom.filterDateError.textContent = "";
-}
-
-function openFilterDialog() {
-  renderFilterDialog();
-  openDialog("filterDialog");
-}
-
-function clearAllFilters({ close = false } = {}) {
-  appState.appDocument.settings.filters = {
-    ...appState.appDocument.settings.filters,
-    query: "",
-    cities: [],
-    clients: [],
-    sites: [],
-    responsibles: [],
-    serviceTypes: [],
-    statuses: [],
-    planningBuckets: [],
-    dateFrom: null,
-    dateTo: null
-  };
-  if (close) closeDialog("filterDialog");
-  renderAll();
-  scheduleSave();
-}
-
-function handleFilterSubmit(event) {
-  event.preventDefault();
-  const dateFrom = dom.filterDateFrom.value || null;
-  const dateTo = dom.filterDateTo.value || null;
-  try {
-    if (dateFrom) parseISODate(dateFrom);
-    if (dateTo) parseISODate(dateTo);
-    if (dateFrom && dateTo && compareISODate(dateTo, dateFrom) < 0) {
-      throw new TypeError("La fecha final no puede ser anterior a la inicial.");
-    }
-  } catch (error) {
-    dom.filterDateError.textContent = error.message;
-    dom.filterDateError.hidden = false;
-    return;
-  }
-  for (const definition of filterDefinitions()) {
-    appState.appDocument.settings.filters[definition.key] = [
-      ...dom.filterGrid.querySelectorAll(`input[name="filter-${definition.key}"]:checked`)
-    ].map((input) => input.value);
-  }
-  appState.appDocument.settings.filters.dateFrom = dateFrom;
-  appState.appDocument.settings.filters.dateTo = dateTo;
-  closeDialog("filterDialog");
-  renderAll();
-  scheduleSave();
-}
-
-function renderBackupReminder() {
-  const hasData = appState.appDocument.activities.length > 0;
-  if (!hasData) {
-    dom.backupBanner.hidden = true;
-    return;
-  }
-  const lastBackup = appState.appDocument.settings.lastBackupAt
-    ? new Date(appState.appDocument.settings.lastBackupAt)
-    : null;
-  const ageDays = lastBackup ? (Date.now() - lastBackup.getTime()) / 86400000 : Infinity;
-  const threshold = Number(appState.appDocument.settings.backupReminderDays) || 7;
-  dom.backupBanner.hidden = ageDays < threshold || appState.appDocument.settings.backupReminderDismissed === todayInBogota();
-  dom.backupBannerText.textContent = lastBackup
-    ? `El último respaldo fue el ${timestampLabel(lastBackup.toISOString())}.`
-    : "Aún no has descargado un respaldo de tus actividades.";
-}
-
-async function renderStorageStatus() {
-  if (CLOUD_MODE) {
-    const user = appState.cloudPersistence?.getUser();
-    const role = appState.cloudPersistence?.canEdit() ? " · edición propia" : " · solo lectura";
-    dom.storageStatusTitle.textContent = "Datos guardados en Supabase";
-    dom.storageStatusText.textContent = user?.email
-      ? `Base compartida · ${user.email}${role}`
-      : `Base compartida · sesión autenticada${role}`;
-    dom.requestPersistenceButton.hidden = true;
-    dom.cloudSignOutButton.hidden = false;
-    renderCloudCalendarSwitcher();
-    return;
-  }
-  dom.storageStatusTitle.textContent = "Datos guardados solamente en este navegador";
-  if (!navigator.storage) {
-    dom.storageStatusText.textContent = "Guardado en este navegador · Descarga copias periódicas para proteger tus datos.";
-    dom.requestPersistenceButton.hidden = true;
-    return;
-  }
-  try {
-    const [persisted, estimate] = await Promise.all([
-      navigator.storage.persisted?.() ?? false,
-      navigator.storage.estimate?.() ?? {}
-    ]);
-    const used = Number(estimate.usage) || 0;
-    const quota = Number(estimate.quota) || 0;
-    const usageLabel = quota
-      ? ` Uso aproximado: ${(used / 1024 / 1024).toFixed(1)} MB de ${(quota / 1024 / 1024).toFixed(0)} MB.`
-      : "";
-    dom.storageStatusText.textContent = persisted
-      ? `Guardado en este navegador · Protección activa.${usageLabel}`
-      : `Guardado en este navegador · Puede borrarse al limpiar datos o por falta de espacio.${usageLabel}`;
-    dom.requestPersistenceButton.hidden = Boolean(persisted) || typeof navigator.storage.persist !== "function";
-  } catch {
-    dom.storageStatusText.textContent = "Guardado en este navegador · No fue posible comprobar la protección.";
-    dom.requestPersistenceButton.hidden = true;
-  }
-}
-
-async function requestStoragePersistence() {
-  try {
-    const granted = await navigator.storage.persist();
-    await renderStorageStatus();
-    showToast(granted
-      ? "El navegador concedió protección al almacenamiento."
-      : "El navegador no concedió protección. Usa respaldos JSON frecuentes.");
-  } catch (error) {
-    showToast(`No se pudo solicitar protección: ${error.message}`, { type: "error" });
-  }
 }
 
 function openCalendarSettingsDialog() {
@@ -94449,38 +95558,6 @@ function deleteSelectedActivities() {
   }
 }
 
-async function createBackup() {
-  appState.appDocument.settings.lastBackupAt = new Date().toISOString();
-  appendAudit("backup_created", "Respaldo JSON descargado");
-  renderBackupReminder();
-  const backupSnapshot = clone(appState.appDocument);
-  let persistenceFailed = false;
-  try {
-    await scheduleSave({ immediate: true });
-  } catch {
-    // The manual backup remains a recovery path; the save queue keeps its failure state.
-    persistenceFailed = true;
-  }
-  const fileIdentity = normalizeKey(backupSnapshot.calendarMeta.coordinator || backupSnapshot.calendarMeta.name) || "cronograma";
-  const envelope = createBackupEnvelope(backupSnapshot, {
-    exportedAt: backupSnapshot.settings.lastBackupAt,
-    origin: `${runtimeMode()} · ${location.origin}`,
-    channel: RUNTIME_CHANNEL,
-    exporterVersion: WEB_VERSION
-  });
-  downloadBlob(
-    JSON.stringify(envelope, null, 2),
-    "application/json;charset=utf-8",
-    `${timestampForFile()}_respaldo-cronograma_${fileIdentity}.json`
-  );
-  showToast(
-    persistenceFailed
-      ? "No se pudo confirmar el guardado; se descargó una copia de recuperación."
-      : "Copia del cronograma descargada.",
-    persistenceFailed ? { type: "error", duration: 9000 } : {}
-  );
-}
-
 function openResetDataDialog() {
   dom.resetDataForm.reset();
   showFormErrors(dom.resetDataErrors, []);
@@ -94525,720 +95602,6 @@ async function handleResetDataSubmit(event) {
   }
 }
 
-function exportCurrentMonthCsv() {
-  const { year, month } = currentMonthParts();
-  const csv = executeCalendarOperation(appState.appDocument, {
-    operation: "calendar.export-csv",
-    payload: { year, month }
-  }).result.content;
-  const fileMonth = `${year}-${String(month).padStart(2, "0")}`;
-  const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
-  downloadBlob(csv, "text/csv;charset=utf-8", `${fileMonth}_programacion_${identity}.csv`);
-  appendAudit("csv_exported", `Mes exportado: ${fileMonth}`);
-  scheduleSave();
-  showToast(`Listado de ${formatMonthTitle(year, month)} descargado.`);
-}
-
-function exportQuarantineCsv() {
-  const csv = buildQuarantineCsv(appState.appDocument);
-  const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
-  downloadBlob(csv, "text/csv;charset=utf-8", `pendientes_${identity}.csv`);
-  appendAudit("quarantine_csv_exported", "Listado de pendientes descargado");
-  scheduleSave();
-  showToast("Listado de pendientes descargado.");
-}
-
-function drawExportLines(context, lines, x, y, {
-  font,
-  color,
-  lineHeight,
-  bold = false
-}) {
-  context.font = `${bold ? "700 " : ""}${font}`;
-  context.fillStyle = color;
-  lines.forEach((line, index) => context.fillText(line, x, y + index * lineHeight));
-}
-
-function activityListExportRows(activities, maps, measureContext, logicalWidth, accentFor) {
-  const textWidth = logicalWidth - 56;
-  return activities.map((activity) => {
-    const client = maps.clients.get(activity.clientId);
-    const site = maps.sites.get(activity.siteId);
-    const row = buildExportActivityRow(activity, {
-      client,
-      site,
-      responsibles: maps.responsibles
-    });
-    const laidOut = layoutExportActivityRow(row, measureContext, {
-      maxWidth: textWidth,
-      minHeight: 122,
-      topPadding: 18
-    });
-    return {
-      ...laidOut,
-      accent: accentFor(activity, laidOut)
-    };
-  });
-}
-
-async function exportActivityListImage({
-  title,
-  subtitle,
-  activities,
-  fileName,
-  emptyMessage,
-  auditAction,
-  auditDetail,
-  successMessage,
-  pending = false
-}) {
-  const darkExport = document.documentElement.dataset.theme === "dark";
-  const palette = darkExport
-    ? { page: "#101713", header: "#315f35", headerText: "#f4faf5", text: "#edf4ee", secondary: "#c1ccc3", row: "#202b23", grid: "#465247" }
-    : { page: "#f5f7f3", header: "#4f7d32", headerText: "#ffffff", text: "#1e2a21", secondary: "#566057", row: "#ffffff", grid: "#cfd8cf" };
-  const maps = lookupMaps();
-  const logicalWidth = 1320;
-  const headerHeight = 176;
-  const legendHeight = 72;
-  const measureCanvas = document.createElement("canvas");
-  const measureContext = measureCanvas.getContext("2d");
-  const pendingAccent = darkExport ? "#f0a16d" : "#b85f2d";
-  const rows = activityListExportRows(
-    activities,
-    maps,
-    measureContext,
-    logicalWidth,
-    (_activity, row) => pending
-      ? pendingAccent
-      : row.responsibleVariant === "contractor"
-        ? "#ed7d31"
-        : row.responsibleVariant === "mixed"
-          ? "#a87c63"
-          : row.responsibleVariant === "unassigned"
-            ? "#8b928b"
-            : "#58a29a"
-  );
-  const rowsHeight = rows.reduce((sum, row) => sum + row.height, 0);
-  const logicalHeight = headerHeight + rowsHeight + legendHeight;
-  const scale = 2;
-  const canvas = document.createElement("canvas");
-  canvas.width = logicalWidth * scale;
-  canvas.height = logicalHeight * scale;
-  const context = canvas.getContext("2d");
-  context.scale(scale, scale);
-  context.fillStyle = palette.page;
-  context.fillRect(0, 0, logicalWidth, logicalHeight);
-  context.fillStyle = palette.header;
-  context.fillRect(0, 0, logicalWidth, headerHeight);
-  canvasText(context, title, 32, 48, 850, { font: "30px Arial", color: palette.headerText, bold: true });
-  canvasText(context, subtitle, 32, 82, 980, { font: "18px Arial", color: palette.headerText });
-  canvasText(context, `${activities.length} actividad${activities.length === 1 ? "" : "es"}`, 1050, 52, 230, { font: "24px Arial", color: palette.headerText, bold: true });
-  canvasText(context, `Generado ${timestampLabel(new Date().toISOString())}`, 32, 132, 1220, { font: "15px Arial", color: palette.headerText });
-  if (!rows.length) {
-    canvasText(context, emptyMessage, 36, headerHeight + 48, logicalWidth - 72, { font: "20px Arial", color: palette.text });
-  }
-  let y = headerHeight;
-  rows.forEach((row) => {
-    const { height: rowHeight } = row;
-    context.fillStyle = palette.row;
-    context.fillRect(0, y, logicalWidth, rowHeight);
-    context.strokeStyle = palette.grid;
-    context.strokeRect(0, y, logicalWidth, rowHeight);
-    context.fillStyle = row.accent;
-    context.fillRect(0, y, 8, rowHeight);
-    let baseline = y + 25;
-    drawExportLines(context, row.lines.title, 28, baseline, { font: "17px Arial", color: palette.text, bold: true, lineHeight: 21 });
-    baseline += row.lines.title.length * 21;
-    drawExportLines(context, row.lines.location, 28, baseline, { font: "14px Arial", color: palette.secondary, lineHeight: 19 });
-    baseline += row.lines.location.length * 19;
-    drawExportLines(context, row.lines.responsible, 28, baseline, { font: "14px Arial", color: palette.secondary, lineHeight: 19 });
-    baseline += row.lines.responsible.length * 19;
-    drawExportLines(context, row.lines.status, 28, baseline, { font: "12px Arial", color: palette.secondary, lineHeight: 17 });
-    y += rowHeight;
-  });
-  const legendY = headerHeight + rowsHeight;
-  context.fillStyle = darkExport ? "#1b281e" : "#e8eee5";
-  context.fillRect(0, legendY, logicalWidth, legendHeight);
-  canvasText(context, pending
-    ? "Convención: las tarjetas están sin fecha; los técnicos se muestran con nombre completo."
-    : "Los técnicos se muestran con nombre completo y las actividades respetan los filtros activos.", 28, legendY + 29, logicalWidth - 56, { font: "14px Arial", color: palette.text });
-  canvasText(context, "Servicios: MP · MC · EM · DG · GA · AD   |   Estados: ○ Programada · ● Confirmada · ✓ Terminada · × Cancelada", 28, legendY + 54, logicalWidth - 56, { font: "13px Arial", color: palette.secondary });
-  const blob = await new Promise((resolve, reject) =>
-    canvas.toBlob((value) => value ? resolve(value) : reject(new Error("El navegador no generó la imagen.")), "image/png")
-  );
-  downloadBlob(blob, "image/png", fileName);
-  appendAudit(auditAction, auditDetail);
-  scheduleSave();
-  showToast(successMessage);
-}
-
-async function exportQuarantineImage() {
-  const maps = lookupMaps();
-  const pending = appState.appDocument.activities
-    .filter((activity) => isQuarantineActivity(activity) && matchesActivityFilters(activity, maps))
-    .sort((a, b) => (a.updatedAt ?? "").localeCompare(b.updatedAt ?? "") || a.id.localeCompare(b.id));
-  const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
-  await exportActivityListImage({
-    title: "Pendientes de programación",
-    subtitle: appState.appDocument.calendarMeta.coordinator || "Sin coordinador registrado",
-    activities: pending,
-    fileName: `pendientes_${identity}.png`,
-    emptyMessage: "No hay pendientes visibles con los filtros actuales.",
-    auditAction: "quarantine_png_exported",
-    auditDetail: `${pending.length} pendiente(s) exportado(s)`,
-    successMessage: "Imagen de pendientes descargada.",
-    pending: true
-  });
-}
-
-async function exportDayImage(date) {
-  const maps = lookupMaps();
-  const activities = calendarActivitiesForDate(date, maps)
-    .filter((activity) => matchesActivityFilters(activity, maps));
-  const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
-  await exportActivityListImage({
-    title: "Actividades del día",
-    subtitle: `${formatDisplayDate(date, { weekday: "long" })} · ${appState.appDocument.calendarMeta.coordinator || "Sin coordinador registrado"}`,
-    activities,
-    fileName: `${date}_actividades_${identity}.png`,
-    emptyMessage: "No hay actividades visibles con los filtros actuales.",
-    auditAction: "day_png_exported",
-    auditDetail: `${activities.length} actividad(es) exportada(s) del ${date}`,
-    successMessage: "Imagen del día descargada."
-  });
-}
-
-function canvasText(context, text, x, y, maxWidth, { font = "24px Arial", color = "#1e2a21", bold = false } = {}) {
-  context.font = `${bold ? "700 " : ""}${font}`;
-  context.fillStyle = color;
-  const value = safeText(text, 500);
-  if (context.measureText(value).width <= maxWidth) {
-    context.fillText(value, x, y);
-    return value;
-  }
-  let shortened = value;
-  while (shortened.length > 1 && context.measureText(`${shortened}…`).width > maxWidth) {
-    shortened = shortened.slice(0, -1);
-  }
-  context.fillText(`${shortened}…`, x, y);
-  return shortened;
-}
-
-async function exportCurrentMonthImage() {
-  const { year, month } = currentMonthParts();
-  const darkExport = document.documentElement.dataset.theme === "dark";
-  const palette = darkExport
-    ? {
-        page: "#101713", header: "#315f35", headerText: "#f4faf5", headerSubtle: "#d7ead9",
-        meta: "#c4cec6", weekday: "#27352b", day: "#1b241e", nonWorking: "#3a281f",
-        outside: "#151c17", grid: "#465247", text: "#edf4ee", secondary: "#c1ccc3", holiday: "#ffc196"
-      }
-    : {
-        page: "#f5f7f3", header: "#4f7d32", headerText: "#ffffff", headerSubtle: "#eaf2e6",
-        meta: "#465148", weekday: "#e4ebe0", day: "#ffffff", nonWorking: "#fff0e7",
-        outside: "#eef1ed", grid: "#cfd8cf", text: "#1e2a21", secondary: "#566057", holiday: "#9a4e1e"
-      };
-  const dates = monthGridDates(year, month);
-  const maps = lookupMaps();
-  const filtered = appState.appDocument.activities.filter((activity) =>
-    dates.includes(activity.date) && matchesActivityFilters(activity, maps)
-  );
-  const byDate = new Map();
-  for (const activity of filtered) {
-    const list = byDate.get(activity.date) ?? [];
-    list.push(activity);
-    byDate.set(activity.date, list);
-  }
-  const exportRows = new Map(filtered.map((activity) => [
-    activity.id,
-    buildExportActivityRow(activity, {
-      client: maps.clients.get(activity.clientId),
-      site: maps.sites.get(activity.siteId),
-      responsibles: maps.responsibles
-    })
-  ]));
-  const weekHeights = Array.from({ length: 6 }, (_, week) => {
-    const maxCards = Math.max(...dates.slice(week * 7, week * 7 + 7).map((date) => byDate.get(date)?.length ?? 0));
-    return Math.max(160, 68 + maxCards * 66);
-  });
-  const logicalWidth = 1680;
-  const headerHeight = 180;
-  const weekdayHeight = 48;
-  const legendHeight = 132;
-  const logicalHeight = headerHeight + weekdayHeight + weekHeights.reduce((sum, value) => sum + value, 0) + legendHeight;
-  const scale = 2;
-  const canvas = document.createElement("canvas");
-  canvas.width = logicalWidth * scale;
-  canvas.height = logicalHeight * scale;
-  const context = canvas.getContext("2d");
-  context.scale(scale, scale);
-  context.fillStyle = palette.page;
-  context.fillRect(0, 0, logicalWidth, logicalHeight);
-  context.fillStyle = palette.header;
-  context.fillRect(0, 0, logicalWidth, 112);
-  canvasText(context, appState.appDocument.calendarMeta.name, 34, 48, 1050, { font: "30px Arial", color: palette.headerText, bold: true });
-  canvasText(context, appState.appDocument.calendarMeta.coordinator || "Sin coordinador registrado", 34, 82, 1050, { font: "18px Arial", color: palette.headerSubtle });
-  canvasText(context, formatMonthTitle(year, month), 1250, 60, 390, { font: "28px Arial", color: palette.headerText, bold: true });
-  const filterLabels = [...dom.filterChips.querySelectorAll(".filter-chip")].map((chip) => chip.textContent.replace(/ ×$/, ""));
-  if (appState.appDocument.settings.filters.query) filterLabels.unshift(`Búsqueda: ${appState.appDocument.settings.filters.query}`);
-  canvasText(context, filterLabels.length ? `Filtros: ${filterLabels.join(" · ")}` : "Vista completa", 34, 142, 1250, { font: "17px Arial", color: palette.meta });
-  canvasText(context, `Generado ${timestampLabel(new Date().toISOString())}`, 1290, 142, 350, { font: "15px Arial", color: palette.meta });
-
-  const columnWidth = logicalWidth / 7;
-  const weekdays = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
-  context.fillStyle = palette.weekday;
-  context.fillRect(0, headerHeight, logicalWidth, weekdayHeight);
-  weekdays.forEach((label, index) => {
-    canvasText(context, label, index * columnWidth + 14, headerHeight + 31, columnWidth - 28, { font: "18px Arial", color: palette.text, bold: true });
-  });
-  const holidayMap = holidayMapForYears([...new Set(dates.map((date) => Number(date.slice(0, 4))))], appState.appDocument.holidayOverrides);
-  let y = headerHeight + weekdayHeight;
-  for (let week = 0; week < 6; week += 1) {
-    const height = weekHeights[week];
-    for (let dayIndex = 0; dayIndex < 7; dayIndex += 1) {
-      const date = dates[week * 7 + dayIndex];
-      const x = dayIndex * columnWidth;
-      const holiday = holidayMap.get(date);
-      context.fillStyle = dayOfWeek(date) === 0 || holiday ? palette.nonWorking : palette.day;
-      if (Number(date.slice(5, 7)) !== month) context.fillStyle = palette.outside;
-      context.fillRect(x, y, columnWidth, height);
-      context.strokeStyle = palette.grid;
-      context.strokeRect(x, y, columnWidth, height);
-      canvasText(context, String(Number(date.slice(8, 10))), x + 12, y + 28, 40, { font: "18px Arial", color: palette.text, bold: true });
-      if (holiday) canvasText(context, holiday.name, x + 48, y + 27, columnWidth - 60, { font: "13px Arial", color: palette.holiday });
-      let cardY = y + 42;
-      for (const activity of byDate.get(date) ?? []) {
-        const row = exportRows.get(activity.id);
-        const visual = row.responsibleVariant;
-        const colors = visual === "contractor"
-          ? [darkExport ? "#4a3022" : "#fff0e4", "#ed7d31"]
-          : visual === "mixed"
-            ? [darkExport ? "#3c3029" : "#f7eee6", "#a87c63"]
-            : visual === "unassigned"
-              ? [darkExport ? "#303630" : "#f0f1ef", "#8b928b"]
-              : [darkExport ? "#223b38" : "#e6f1ef", "#58a29a"];
-        context.globalAlpha = ["completed", "cancelled"].includes(activity.status) ? 0.55 : 1;
-        context.fillStyle = colors[0];
-        context.fillRect(x + 8, cardY, columnWidth - 16, 56);
-        context.fillStyle = colors[1];
-        context.fillRect(x + 8, cardY, 5, 56);
-        canvasText(context, row.title, x + 20, cardY + 17, columnWidth - 36, { font: "13px Arial", color: palette.text, bold: true });
-        canvasText(context, [row.location, row.responsibleNames.join(" · ") || "Sin responsable"].filter(Boolean).join(" · "), x + 20, cardY + 35, columnWidth - 36, { font: "11px Arial", color: palette.secondary });
-        canvasText(context, `${row.statusPresentation.icon} ${row.statusPresentation.label}`, x + 20, cardY + 51, columnWidth - 36, { font: "10px Arial", color: palette.secondary });
-        context.globalAlpha = 1;
-        cardY += 66;
-      }
-    }
-    y += height;
-  }
-  context.fillStyle = darkExport ? "#1b281e" : "#e8eee5";
-  context.fillRect(0, y, logicalWidth, legendHeight);
-  context.strokeStyle = palette.grid;
-  context.strokeRect(0, y, logicalWidth, legendHeight);
-  canvasText(context, "Convenciones", 24, y + 28, 220, { font: "18px Arial", color: palette.text, bold: true });
-  canvasText(context, "Servicios: MP Preventivo · MC Correctivo · EM Emergencia · DG Diagnóstico · GA Garantía · AD Administrativo", 24, y + 55, logicalWidth - 48, { font: "13px Arial", color: palette.text });
-  canvasText(context, "Estados: ○ Programada · ● Confirmada · ▶ En ejecución · ✓ Terminada · ! No ejecutada · × Cancelada", 24, y + 80, logicalWidth - 48, { font: "13px Arial", color: palette.text });
-  canvasText(context, "Tarjetas: color/etiqueta identifica nómina, contratista, mixto o sin responsable · fondo cálido: domingo/festivo · ↪: reprogramada", 24, y + 105, logicalWidth - 48, { font: "13px Arial", color: palette.text });
-  const blob = await new Promise((resolve, reject) =>
-    canvas.toBlob((value) => value ? resolve(value) : reject(new Error("El navegador no generó la imagen.")), "image/png")
-  );
-  const fileMonth = `${year}-${String(month).padStart(2, "0")}`;
-  const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
-  downloadBlob(blob, "image/png", `${fileMonth}_cronograma_${identity}.png`);
-  appendAudit("png_exported", `Vista filtrada exportada: ${fileMonth}`);
-  scheduleSave();
-  showToast(`Imagen de ${formatMonthTitle(year, month)} descargada.`);
-}
-
-function downloadBaseTemplate() {
-  const workbook = XLSX.utils.book_new();
-  const sheets = {
-    dm_ciudad: [["id", "Zona", "Ciudad"]],
-    dm_clientes: [["id", "Nombre"]],
-    dm_sede: [["id", "Cliente", "Zona", "Ciudad", "Centro comercial", "Nombre", "Dirección", "Ingresos", "Requiere App"]],
-    dm_directorio_siys: [["Nombre", "Empresa", "Tipo", "Ciudad base", "Grupo", "Cobertura", "Alturas", "Cursos"]],
-    dm_equipo_cronograma: [[
-      "_id", "subsidiary._id", "subsidiary.name", "responsable ejecucion", "Frecuencia",
-      "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
-    ]]
-  };
-  const instructions = [
-    ["Plantilla de Base Operativa HVAC SI&S"],
-    ["Diligencia las hojas con datos operativos; no agregues cédulas, teléfonos, correos ni fotografías."],
-    ["Las hojas obligatorias son dm_ciudad, dm_clientes, dm_sede y dm_directorio_siys."],
-    ["dm_equipo_cronograma es opcional y contiene sólo pistas agregadas de equipos y frecuencias."],
-    ["Conserva los nombres exactos de las hojas y de las columnas; no cambies los encabezados."],
-    ["Usa identificadores estables y evita duplicar el mismo id o la misma combinación de identidad."],
-    ["dm_sede.Cliente debe coincidir exactamente con dm_clientes.Nombre; Ciudad debe coincidir con dm_ciudad.Ciudad."],
-    ["dm_sede requiere id, Cliente, Zona, Ciudad, Centro comercial y Nombre. Dirección e Ingresos son opcionales."],
-    ["Requiere App acepta: Necesita App, No necesita App o vacío si está pendiente de confirmar."],
-    ["dm_directorio_siys requiere Nombre, Empresa, Tipo, Ciudad base y Grupo. Tipo sólo puede ser Nómina o Contratista."],
-    ["Cobertura es opcional: escribe ciudades separadas por coma; se usa para ordenar responsables por zona del grupo."],
-    ["Alturas y Cursos son opcionales; registra únicamente requisitos operativos, sin documentos personales."],
-    ["La aplicación muestra una vista previa y no elimina registros ausentes de una actualización."],
-    ["Esta plantilla está vacía: no reemplaza una copia vigente de la Base Operativa ni contiene datos actuales."]
-  ];
-  for (const [name, rows] of Object.entries(sheets)) {
-    const sheet = XLSX.utils.aoa_to_sheet(rows);
-    sheet["!cols"] = rows[0].map((header) => ({ wch: Math.max(14, Math.min(32, String(header).length + 4)) }));
-    XLSX.utils.book_append_sheet(workbook, sheet, name);
-  }
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(instructions), "Instrucciones");
-  const bytes = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
-  downloadBlob(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "plantilla_base_operativa_HVAC_SIYS.xlsx");
-  showToast("Plantilla de Base Operativa descargada.");
-}
-
-function downloadProgrammingTemplate() {
-  const workbook = XLSX.utils.book_new();
-  const example = [
-    PROGRAMMING_COLUMNS,
-    [
-      todayInBogota(), todayInBogota(), PLANNING_BUCKETS.calendar, "Ejemplo Cliente", "Ejemplo Sede", "Pereira",
-      "Responsable Uno; Responsable Dos", SERVICE_TYPES.preventive,
-      ACTIVITY_STATUSES.scheduled, "Fila de ejemplo: reemplazar o eliminar", "No"
-    ]
-  ];
-  const catalogRows = [
-    ["Tipo", "Cliente", "Sede", "Ciudad", "Responsable", "Clasificación"],
-    ...appState.appDocument.catalog.sites.map((site) => {
-      const client = appState.appDocument.catalog.clients.find((item) => item.id === site.clientId);
-      return ["Sede", client?.name ?? "", site.name, site.city ?? "", "", ""];
-    }),
-    ...appState.appDocument.catalog.responsibles.map((responsible) => [
-      "Responsable", "", "", responsible.baseCity ?? "", responsible.name,
-      RESPONSIBLE_TYPES[responsible.responsibleType] ?? responsible.responsibleType
-    ])
-  ];
-  const instructions = [
-    ["Plantilla de programación HVAC SI&S"],
-    ["Una fila crea una actividad; un rango crea tarjetas independientes enlazadas."],
-    ["Los nombres de cliente, sede y responsables deben coincidir exactamente con Catalogos."],
-    ["Separe varios responsables con punto y coma (;)."],
-    [`Bandeja: ${Object.values(PLANNING_BUCKETS).join(" | ")}. Si se omite, se interpreta como Calendario.`],
-    [`TipoServicio: ${Object.values(SERVICE_TYPES).join(" | ")}`],
-    [`Estado: ${Object.values(ACTIVITY_STATUSES).join(" | ")}`],
-    ["Las filas Pendiente deben venir sin fechas y con estado Por programar."],
-    ["Las filas Calendario deben tener fecha y no pueden usar Por programar."],
-    ["Cliente y Sede pueden quedar vacíos solamente para Administrativo."],
-    ["IncluirNoLaborables acepta Sí/No. Por defecto domingos y festivos se omiten."],
-    ["La importación no crea registros faltantes del catálogo."]
-  ];
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(example), "Programacion");
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(catalogRows), "Catalogos");
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(instructions), "Instrucciones");
-  const bytes = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
-  downloadBlob(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "plantilla_programacion_SIYS-Sync.xlsx");
-  showToast("Plantilla Excel descargada.");
-}
-
-function renderProgrammingImportPreview(preview, file) {
-  dom.programmingImportSummary.textContent = `${file.name} · ${(file.size / 1024).toFixed(1)} KB`;
-  const stats = [
-    [preview.counts.valid, "Filas válidas"],
-    [preview.counts.errors, "Filas con error"],
-    [preview.counts.duplicates, "Duplicadas"],
-    [preview.counts.omitted, "Fechas no laborables omitidas"]
-  ];
-  dom.programmingImportStats.replaceChildren(...stats.map(([count, label]) => {
-    const element = createElement("div", "import-stat");
-    element.append(createElement("strong", "", String(count)), createElement("span", "", label));
-    return element;
-  }));
-  const messages = [
-    ...preview.warnings.map((item) => item.message),
-    ...preview.rows.flatMap((row) => [
-      ...row.errors.map((message) => `Fila ${row.rowNumber}: ${message}`),
-      ...row.warnings.map((message) => `Fila ${row.rowNumber}: ${message}`)
-    ])
-  ];
-  dom.programmingImportWarnings.hidden = messages.length === 0;
-  dom.programmingImportWarnings.replaceChildren(...messages.map((message) => createElement("p", "", message)));
-  showFormErrors(dom.programmingImportErrors, preview.structuralErrors);
-  dom.includeDuplicatesLabel.hidden = preview.counts.duplicates === 0;
-  dom.includeProgrammingDuplicates.checked = false;
-  dom.applyProgrammingImportButton.disabled = preview.structuralErrors.length > 0 || preview.counts.valid === 0;
-}
-
-async function handleProgrammingFile(event) {
-  const file = event.target.files?.[0];
-  event.target.value = "";
-  if (!file) return;
-  try {
-    const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", raw: true, cellDates: true });
-    const preview = parseProgrammingWorkbook(workbook, appState.appDocument);
-    pendingProgrammingImport = preview;
-    renderProgrammingImportPreview(preview, file);
-    openDialog("programmingImportDialog");
-  } catch (error) {
-    showToast(`No se pudo analizar la programación: ${error.message}`, { type: "error", duration: 9000 });
-  }
-}
-
-function handleProgrammingImportSubmit(event) {
-  event.preventDefault();
-  if (!pendingProgrammingImport) return;
-  try {
-    const includeDuplicates = dom.includeProgrammingDuplicates.checked;
-    const count = pendingProgrammingImport.rows.filter((row) =>
-      !row.errors.length && (includeDuplicates || !row.duplicate)
-    ).length;
-    mutateWithImport(
-      "programacion",
-      { preview: pendingProgrammingImport },
-      `${count} filas de programación importadas`,
-      { includeDuplicates, auditAction: "programming_imported" }
-    );
-    pendingProgrammingImport = null;
-    closeDialog("programmingImportDialog");
-  } catch (error) {
-    showFormErrors(dom.programmingImportErrors, [error.message]);
-  }
-}
-
-async function handleRestoreFile(event) {
-  const file = event.target.files?.[0];
-  event.target.value = "";
-  if (!file) return;
-  if (file.size > 25 * 1024 * 1024) {
-    showToast("El respaldo supera el límite de 25 MB.", { type: "error" });
-    return;
-  }
-  try {
-    const raw = JSON.parse(await file.text());
-    const parsed = parseBackup(raw);
-    const restored = parsed.document;
-    pendingRestore = restored;
-    const summary = createElement("div", "detail-grid");
-    summary.append(detailItem("Archivo", file.name));
-    summary.append(detailItem("Cronograma", restored.calendarMeta.name));
-    summary.append(detailItem("Coordinador", restored.calendarMeta.coordinator || "Sin registrar"));
-    summary.append(detailItem("Revisión", String(restored.calendarMeta.revision)));
-    summary.append(detailItem("Formato", parsed.envelope ? "Respaldo versionado" : "Respaldo heredado"));
-    if (parsed.exportedAt) summary.append(detailItem("Exportado", timestampLabel(parsed.exportedAt)));
-    summary.append(detailItem("Actividades", String(restored.activities.length)));
-    summary.append(detailItem("Clientes y sedes", `${restored.catalog.clients.length} clientes · ${restored.catalog.sites.length} sedes`));
-    summary.append(detailItem("Responsables", String(restored.catalog.responsibles.length)));
-    dom.restoreSummary.replaceChildren(summary);
-    const difference = restored.calendarMeta.revision - appState.appDocument.calendarMeta.revision;
-    dom.restoreWarning.textContent = difference < 0
-      ? `Advertencia: el respaldo es ${Math.abs(difference)} revisión(es) más antiguo que el cronograma actual. La restauración reemplazará los datos.`
-      : difference === 0
-        ? "Advertencia: el respaldo tiene la misma revisión que el cronograma actual. La restauración reemplazará los datos."
-        : `El respaldo contiene ${difference} revisión(es) más nuevas. La restauración reemplazará los datos actuales.`;
-    openDialog("restoreDialog");
-  } catch (error) {
-    showToast(`No se pudo leer el respaldo: ${error.message}`, { type: "error", duration: 8000 });
-  }
-}
-
-function handleRestoreSubmit(event) {
-  event.preventDefault();
-  if (!pendingRestore) return;
-  if (!appState.hasEditControl) {
-    showToast("Esta pestaña está en modo de solo lectura.", { type: "error" });
-    return;
-  }
-  mutateWithContract("backup.restore", { document: pendingRestore }, "restauración del respaldo", {
-    toast: "Respaldo restaurado correctamente."
-  });
-  pendingRestore = null;
-  appState.selectedActivityIds.clear();
-  closeDrawer();
-  scheduleSave({ immediate: true });
-  closeDialog("restoreDialog");
-}
-
-function renderMergeJsonPreview(parsed, result, file) {
-  const summary = createElement("div", "detail-grid");
-  summary.append(detailItem("Archivo", file.name));
-  summary.append(detailItem("Origen", parsed.channel || parsed.origin || "Desconocido"));
-  summary.append(detailItem("Cronograma importado", parsed.document.calendarMeta.name));
-  summary.append(detailItem("Revisión importada", String(parsed.document.calendarMeta.revision)));
-  dom.mergeJsonSummary.replaceChildren(summary);
-
-  const stats = [
-    [result.counts.added, "Nuevos"],
-    [result.counts.updated, "Actualizados"],
-    [result.counts.skipped, "Sin cambios"],
-    [result.counts.conflicts, "Conflictos"]
-  ];
-  dom.mergeJsonStats.replaceChildren(...stats.map(([value, label]) => {
-    const stat = createElement("div", "import-stat");
-    stat.append(createElement("strong", "", String(value)), createElement("span", "", label));
-    return stat;
-  }));
-
-  const messages = [...result.warnings];
-  if (parsed.channel && parsed.channel !== RUNTIME_CHANNEL) {
-    messages.unshift(`El respaldo proviene del canal ${parsed.channel} y se añadirá al canal ${RUNTIME_CHANNEL}.`);
-  }
-  dom.mergeJsonWarnings.hidden = messages.length === 0;
-  dom.mergeJsonWarnings.replaceChildren(...messages.map((message) => createElement("p", "", message)));
-  dom.applyMergeJsonButton.disabled = result.counts.added + result.counts.updated === 0;
-}
-
-async function handleMergeJsonFile(event) {
-  const file = event.target.files?.[0];
-  event.target.value = "";
-  if (!file) return;
-  if (file.size > 25 * 1024 * 1024) {
-    showToast("El archivo supera el límite de 25 MB.", { type: "error" });
-    return;
-  }
-  try {
-    const parsed = parseBackup(JSON.parse(await file.text()));
-    const result = mergeBackupDocument(appState.appDocument, parsed.document);
-    pendingMerge = { parsed, result };
-    renderMergeJsonPreview(parsed, result, file);
-    openDialog("mergeJsonDialog");
-  } catch (error) {
-    pendingMerge = null;
-    showToast(`No se pudo preparar la combinación: ${error.message}`, { type: "error", duration: 9000 });
-  }
-}
-
-function handleMergeJsonSubmit(event) {
-  event.preventDefault();
-  if (!pendingMerge) return;
-  const { parsed, result } = pendingMerge;
-  try {
-    mutateWithContract("backup.merge", { document: parsed.document }, `${result.counts.added} registros añadidos y ${result.counts.updated} actualizados desde JSON`);
-    pendingMerge = null;
-    closeDialog("mergeJsonDialog");
-  } catch (error) {
-    showToast(`La combinación no se aplicó: ${error.message}`, { type: "error" });
-  }
-}
-
-function renderImportPreview(preview, parsed, file) {
-  const fileSummary = createElement("div");
-  fileSummary.append(createElement("strong", "", file.name));
-  fileSummary.append(createElement("p", "field-note", `${(file.size / 1024).toFixed(1)} KB · sólo lectura · ${parsed.fileMetadata?.sha256 ? `SHA-256 ${parsed.fileMetadata.sha256.slice(0, 12)}…` : "hash no disponible"}`));
-  dom.importFileSummary.replaceChildren(fileSummary);
-
-  const entityNames = {
-    cities: "Ciudades",
-    clients: "Clientes",
-    sites: "Sedes",
-    responsibles: "Responsables"
-  };
-  const statFragment = document.createDocumentFragment();
-  let totalNew = 0;
-  let totalUpdated = 0;
-  let totalUnchanged = 0;
-  let totalMissing = 0;
-  for (const key of Object.keys(entityNames)) {
-    const diff = preview.diffs?.[key] ?? {};
-    totalNew += diff.newItems?.length ?? 0;
-    totalUpdated += diff.updated?.length ?? 0;
-    totalUnchanged += diff.unchanged?.length ?? 0;
-    totalMissing += diff.missing?.length ?? 0;
-  }
-  const stats = [
-    [totalNew, "Nuevos"],
-    [totalUpdated, "Actualizados"],
-    [totalUnchanged, "Sin cambios"],
-    [totalMissing, "Ausentes (no se borran)"]
-  ];
-  for (const [value, label] of stats) {
-    const stat = createElement("div", "import-stat");
-    stat.append(createElement("strong", "", String(value)));
-    stat.append(createElement("span", "", label));
-    statFragment.append(stat);
-  }
-  dom.importStatGrid.replaceChildren(statFragment);
-
-  const warnings = parsed.warnings ?? preview.warnings ?? [];
-  if (warnings.length) {
-    const list = createElement("ul");
-    for (const warning of warnings) {
-      list.append(createElement("li", "", typeof warning === "string" ? warning : warning.message));
-    }
-    dom.importWarnings.replaceChildren(list);
-    dom.importWarnings.hidden = false;
-  } else {
-    dom.importWarnings.hidden = true;
-    dom.importWarnings.replaceChildren();
-  }
-
-  const details = createElement("div", "detail-grid");
-  for (const [key, label] of Object.entries(entityNames)) {
-    const diff = preview.diffs?.[key] ?? {};
-    details.append(detailItem(label, [
-      `${diff.newItems?.length ?? 0} nuevos`,
-      `${diff.updated?.length ?? 0} actualizados`,
-      `${diff.unchanged?.length ?? 0} sin cambios`,
-      `${diff.missing?.length ?? 0} ausentes`
-    ].join(" · ")));
-  }
-  if (parsed.equipmentHints?.length) {
-    details.append(detailItem(
-      "Pistas de equipos",
-      `${preview.equipmentHints?.exact ?? 0} coincidencias exactas de ${parsed.equipmentHints.length} subsidiarias. No se asignará ninguna persona automáticamente.`
-    ));
-  }
-  dom.importDetails.replaceChildren(details);
-}
-
-async function handleBaseFile(event) {
-  const file = event.target.files?.[0];
-  event.target.value = "";
-  if (!file) return;
-  if (!/\.(xlsx|xls)$/i.test(file.name)) {
-    showToast("Selecciona un archivo Excel .xlsx o .xls.", { type: "error" });
-    return;
-  }
-  try {
-    setSaveIndicator("saving", "Leyendo Excel…");
-    const arrayBuffer = await file.arrayBuffer();
-    const hash = await sha256Hex(arrayBuffer.slice(0));
-    const workbook = XLSX.read(arrayBuffer, {
-      type: "array",
-      raw: false,
-      cellDates: false,
-      cellFormula: false,
-      dense: false
-    });
-    const metadata = {
-      fileName: file.name,
-      fileSize: file.size,
-      lastModified: file.lastModified ? new Date(file.lastModified).toISOString() : null,
-      sha256: hash,
-      importedAt: new Date().toISOString()
-    };
-    const parsed = parseBaseWorkbook(workbook, metadata);
-    const preview = buildImportPreview(appState.appDocument, parsed);
-    pendingImport = { parsed, preview };
-    renderImportPreview(preview, parsed, file);
-    setSaveIndicator("saved", "Guardado");
-    openDialog("importDialog");
-  } catch (error) {
-    setSaveIndicator(
-      appState.storageAvailable ? "saved" : "error",
-      appState.storageAvailable ? (CLOUD_MODE ? "Guardado en Supabase" : "Guardado") : (CLOUD_MODE ? "Sin conexión con Supabase" : "Sin guardado local")
-    );
-    showToast(`No se pudo importar el Excel: ${error.message}`, { type: "error", duration: 9000 });
-  }
-}
-
-function handleImportSubmit(event) {
-  event.preventDefault();
-  if (!pendingImport) return;
-  try {
-    mutateWithImport(
-      "base-operativa",
-      { parsed: pendingImport.parsed },
-      "Base Operativa importada",
-      { auditAction: "base_imported" }
-    );
-    pendingImport = null;
-    closeDialog("importDialog");
-  } catch (error) {
-    showToast(`La importación no se aplicó: ${error.message}`, { type: "error" });
-  }
-}
-
 function changeVisibleMonth(delta) {
   const { year, month } = currentMonthParts();
   const date = new Date(Date.UTC(year, month - 1 + delta, 1));
@@ -95251,12 +95614,6 @@ function changeVisibleMonth(delta) {
 
 function renderHolidayDialogIfOpen() {
   if (dom.holidayDialog.open) renderHolidayDialog();
-}
-
-function updateFilter(name, value) {
-  appState.appDocument.settings.filters[name] = value;
-  renderCalendar();
-  scheduleSave();
 }
 
 function initializeStaticOptions() {
@@ -95279,24 +95636,8 @@ function initializeStaticOptions() {
 }
 
 function bindCloudEvents() {
-  dom.cloudAuthForm?.addEventListener("submit", handleCloudAuthSubmit);
-  dom.cloudCalendarSelect?.addEventListener("change", (event) => {
-    handleCloudCalendarChange(event).catch((error) => showToast(error.message, { type: "error" }));
-  });
-  dom.refreshCloudCalendarsButton?.addEventListener("click", () => {
-    refreshCloudCalendars({ notify: true }).catch((error) => showToast(error.message, { type: "error" }));
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) refreshCloudCalendars().catch(() => {});
-  });
-  window.addEventListener("focus", () => refreshCloudCalendars().catch(() => {}));
-  dom.cloudAuthModeButton?.addEventListener("click", () => {
-    setCloudAuthMode(cloudAuthMode === "sign-up" ? "sign-in" : "sign-up");
-    showFormErrors(dom.cloudAuthErrors, []);
-  });
-  dom.cloudSignOutButton?.addEventListener("click", () => {
-    handleCloudSignOut().catch((error) => showToast(`No se pudo cerrar sesión: ${error.message}`, { type: "error" }));
-  });
+  bindCloudSessionEvents();
+  bindCloudCalendarEvents();
 }
 
 function bindPrimaryActionEvents() {
@@ -95588,8 +95929,8 @@ function bindGlobalInteractionEvents() {
   });
   window.addEventListener("pagehide", (event) => {
     if (event.persisted) return;
-    if (editLockTimer) clearInterval(editLockTimer);
-    if (cloudCalendarRefreshTimer) clearInterval(cloudCalendarRefreshTimer);
+    stopEditLockHeartbeat();
+    stopCloudCalendarRefresh();
     releaseEditLock().catch(() => {});
     editChannel?.close();
   });
