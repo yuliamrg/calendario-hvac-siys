@@ -90,6 +90,7 @@ import {
   layoutExportActivityRow
 } from "./ui/export-layout.js";
 import { createMutationController } from "./ui/mutation-controller.js";
+import { createEditLock } from "./features/edit-lock.js";
 import { createCloudCalendars } from "./features/cloud-calendars.js";
 import { createCloudSession } from "./features/cloud-session.js";
 import { createThemePreferences } from "./features/theme-preferences.js";
@@ -160,19 +161,11 @@ let mutationController = null;
 let forcedRangeDates = new Set();
 let seriesRangeForcedDates = new Set();
 let responsibleRenderTimer = null;
-let editLockTimer = null;
 let cloudMigrationNotice = "";
-const tabId = crypto.randomUUID();
-const EDIT_LOCK_KEY = "edit-lock";
-const EDIT_LOCK_HEARTBEAT_MS = 5000;
-const EDIT_LOCK_STALE_MS = 15000;
 const UI_PREFERENCES_KEY = `siys-sync-ui:${RUNTIME_CHANNEL}`;
 const uiPreferences = createJsonPreferences(localStorage, UI_PREFERENCES_KEY);
 const systemThemeQuery = window.matchMedia?.("(prefers-color-scheme: dark)") ?? null;
 const compactLayoutQuery = window.matchMedia?.("(max-width: 899px)") ?? null;
-const editChannel = "BroadcastChannel" in window
-  ? new BroadcastChannel(`calendario-hvac-siys-edit-lock-${RUNTIME_CHANNEL}`)
-  : null;
 const saveExitGuard = createBeforeUnloadGuard(window);
 const saveQueue = createSaveQueue({
   getSnapshot: () => clone(appState.appDocument),
@@ -210,6 +203,27 @@ const {
 });
 
 const { waitForCloudAuthentication, bindCloudSessionEvents } = createCloudSession({ showToast });
+
+const {
+  tabId,
+  editChannel,
+  claimEditLock,
+  releaseEditLock,
+  setEditControl,
+  initializeEditLock,
+  stopEditLockHeartbeat
+} = createEditLock({
+  RUNTIME_CHANNEL,
+  CLOUD_MODE,
+  localDocumentStore,
+  readStoredDocument,
+  readStoredRecord,
+  closeDrawer,
+  renderAll,
+  renderAccessMode,
+  renderSelectionBar,
+  showToast
+});
 
 const {
   renderCloudCalendarSwitcher,
@@ -297,23 +311,6 @@ function readStoredRecord(key) {
   return localDocumentStore.readRecord(appState.database, key);
 }
 
-function claimEditLock({ force = false } = {}) {
-  return localDocumentStore.claimLock(appState.database, {
-    key: EDIT_LOCK_KEY,
-    ownerId: tabId,
-    staleAfterMs: EDIT_LOCK_STALE_MS,
-    force
-  });
-}
-
-async function releaseEditLock() {
-  if (!appState.database || !appState.hasEditControl) return;
-  await localDocumentStore.releaseLock(appState.database, {
-    key: EDIT_LOCK_KEY,
-    ownerId: tabId
-  });
-}
-
 function renderAccessMode() {
   applyViewState();
   dom.accessBanner.hidden = appState.hasEditControl || (!appState.storageAvailable && !CLOUD_MODE);
@@ -327,59 +324,6 @@ function renderAccessMode() {
   for (const id of guardedIds) {
     if (dom[id]) dom[id].disabled = !appState.hasEditControl;
   }
-}
-
-function setEditControl(value, message = "") {
-  appState.hasEditControl = Boolean(value);
-  if (!appState.hasEditControl) {
-    appState.selectedActivityIds.clear();
-    dom.accessBannerText.textContent = message || "Otra pestaña está editando este cronograma.";
-  }
-  renderAccessMode();
-  renderSelectionBar();
-}
-
-async function heartbeatEditLock() {
-  if (!appState.database || !appState.storageAvailable) return;
-  if (appState.hasEditControl) {
-    const claimed = await claimEditLock();
-    if (!claimed) setEditControl(false, "Otra pestaña tomó el control de edición.");
-    return;
-  }
-  const current = await readStoredRecord(EDIT_LOCK_KEY);
-  const age = current?.heartbeatAt ? Date.now() - new Date(current.heartbeatAt).getTime() : Infinity;
-  if (!current || age > EDIT_LOCK_STALE_MS) {
-    const claimed = await claimEditLock();
-    if (claimed) {
-      setEditControl(true);
-      showToast("Esta pestaña recuperó el control de edición.");
-    }
-  }
-}
-
-async function initializeEditLock() {
-  if (CLOUD_MODE || !appState.database || !appState.storageAvailable) return;
-  setEditControl(await claimEditLock());
-  editLockTimer = window.setInterval(() => {
-    heartbeatEditLock().catch(() => {});
-  }, EDIT_LOCK_HEARTBEAT_MS);
-  editChannel?.addEventListener("message", (event) => {
-    if (event.data?.type === "control-taken" && event.data.ownerId !== tabId) {
-      setEditControl(false, "Otra pestaña tomó el control de edición.");
-    }
-    if (event.data?.type === "data-reset" && event.data.ownerId !== tabId) {
-      readStoredDocument("current")
-        .then((stored) => {
-          appState.appDocument = stored ? sanitizeDocument(stored) : createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
-          appState.selectedActivityIds.clear();
-          appState.activeDrawer = null;
-          closeDrawer();
-          renderAll();
-          showToast("Los datos fueron reiniciados desde otra pestaña.", { duration: 8000 });
-        })
-        .catch(() => {});
-    }
-  });
 }
 
 function writeStoredDocument(documentSnapshot) {
@@ -4298,7 +4242,7 @@ function bindGlobalInteractionEvents() {
   });
   window.addEventListener("pagehide", (event) => {
     if (event.persisted) return;
-    if (editLockTimer) clearInterval(editLockTimer);
+    stopEditLockHeartbeat();
     stopCloudCalendarRefresh();
     releaseEditLock().catch(() => {});
     editChannel?.close();
