@@ -1,6 +1,6 @@
 # Plan maestro de implementaciones frontend de Calendary
 
-Estado: REGISTRO HISTÓRICO DE IMPLEMENTACIÓN; PENDIENTE DE MERGE Y RELEASE
+Estado: REGISTRO HISTÓRICO DE IMPLEMENTACIÓN; INTEGRADO EN `main` (las releases posteriores, hasta Web `0.19.1`, ya lo incluyen). Las casillas sin marcar son criterios no ejecutados y requieren un plan nuevo
 Responsable: agente maestro Codex
 Canales incluidos: local únicamente
 Canales excluidos hasta autorización posterior: beta, stable, GitHub, publicación y tags.

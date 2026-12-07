@@ -49,7 +49,8 @@ correspondientes, con su propia investigación y confirmación.
 
 ## Ruta canónica de respaldos
 
-Para este equipo, todos los respaldos de cronogramas se guardan en:
+Como ejemplo, en el equipo de coordinación todos los respaldos de cronogramas
+se guardan en (la ruta depende del usuario de Windows de cada equipo):
 
 ```powershell
 $backupRoot = 'C:\Users\CoordServicio\OneDrive - Siys\cronogramas\Respaldo'
@@ -62,7 +63,7 @@ Reglas de la carpeta:
 - El resultado restaurado se descarga nuevamente en la misma carpeta.
 - Los archivos `.tmp`, incompletos o con tamaño todavía cambiante no se usan.
 - La CLI no debe incrustar esta ruta en el contrato; la ruta es una convención
-  operativa de este equipo. Cuando se usa la CLI, el respaldo entra por
+  operativa del equipo de coordinación. Cuando se usa la CLI, el respaldo entra por
   `--backup-file` y la modificación se persiste en el calendario cloud
   seleccionado con `--source cloud`.
 

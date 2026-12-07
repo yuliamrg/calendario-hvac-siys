@@ -1,5 +1,35 @@
 # Historial de cambios
 
+## [Unreleased]
+
+Cambios ya integrados en `main` que no tienen versión asignada. Web continúa
+en `0.19.1`; Calendary CLI continúa en `0.18.0-beta.1` hasta que se publique
+su siguiente versión. Platform `0.0.0`, Schema 4, Contract 1 y backup format 1
+no cambian.
+
+### CLI
+
+- Agrega `cloud export-backup`, una operación de solo lectura que exige
+  `--channel stable|beta` y una selección inequívoca del calendario
+  (`--calendar-id` o `--mine`), lee el documento con GET y escribe un respaldo
+  JSON compatible con el importador de Base Operativa (`71ecd43`).
+- El archivo conserva la envoltura `calendario-hvac-siys-backup` y añade un
+  objeto `capture`, separado del documento, con canal, `calendarId`, revisiones,
+  hash, momento de observación, versión del extractor y advertencias.
+- No modifica el calendario, su revisión, `lastBackupAt` ni la auditoría, y no
+  sobrescribe un destino existente (`OUTPUT_EXISTS`).
+- Fija con pruebas el contrato de entorno limpio de la CLI y documenta que lee
+  únicamente `process.env`, sin cargar `.env` ni configuración implícita
+  (`8ef11ff`).
+
+### Documentación
+
+- Refresca el mapa de documentación y los estados de los planes históricos
+  frente al código actual, corrige referencias del README y documenta en
+  `docs/design/` un prototipo visual de referencia (no es especificación
+  funcional). La imagen se conserva localmente: la auditoría no admite PNG
+  versionados.
+
 ## [0.19.1] - 2026-10-06
 
 ### Promoción de Web a estable

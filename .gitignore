@@ -37,3 +37,6 @@ programacion-importar*.xlsx
 
 # Standalone CLI release staging and archives
 releases/
+
+# Local design references (images are not versioned; see docs/design/README.md)
+docs/design/*.png
