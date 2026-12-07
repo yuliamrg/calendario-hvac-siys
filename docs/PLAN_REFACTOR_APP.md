@@ -34,7 +34,7 @@ Web sigue en `0.19.1`.
 | --- | --- |
 | 1. Preparación (hecho) | Build protegido contra `dist/` sin Supabase; tests/auditoría sobre todos los módulos web; frontera `web/features`; `ui/dom-refs.js`; `ui/app-state.js`; `ui/dialogs.js` |
 | 2. Periféricos (hecho) | `features/`: tema y preferencias, sesión y cronogramas cloud, bloqueo de edición, filtros, exportaciones, importación, respaldo y restauración |
-| 3. Núcleo | festivos, catálogo, Pendiente, selección y operaciones masivas, vista de calendario y agenda móvil, drag & drop, acciones de fecha, cajón y diálogo de actividad |
+| 3. Núcleo (hecho) | festivos, catálogo, Pendiente, selección y operaciones masivas, vista de calendario y agenda móvil, drag & drop, acciones de fecha, cajón y diálogo de actividad |
 | 4. Cierre | `app.js` como composición; `ARQUITECTURA.md` y CHANGELOG |
 
 Cada paso es un commit verificado con `npm test`, `architecture:check`, `audit`,

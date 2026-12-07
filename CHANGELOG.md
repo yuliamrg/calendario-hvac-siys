@@ -36,6 +36,10 @@ no cambian.
 - Extrae a `apps/web/src/features/` tema y preferencias, sesión y
   cronogramas cloud, bloqueo de edición, filtros, exportaciones CSV/PNG,
   importación Excel y respaldo/restauración (`app.js`: 4.878 → 3.361 líneas).
+- Extrae el núcleo del calendario a `features/`: festivos y ajustes, catálogo,
+  Pendiente, selección y operaciones masivas, vista de calendario, agenda
+  móvil, arrastrar y soltar, acciones de fecha, cajón y diálogo de actividad
+  (`app.js`: 3.361 → 1.171 líneas).
 - Agrega `tests/ui_flows_browser.py`: 17 flujos de uso real en modo local,
   con `--compare-artifacts`/`--diff-artifacts` para demostrar que CSV, PNG,
   plantillas, respaldos e importaciones son idénticos byte a byte frente al
