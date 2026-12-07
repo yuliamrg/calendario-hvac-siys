@@ -64,16 +64,16 @@ def instrumented_html() -> str:
         raise AssertionError("El HTML temporal no permitió aislar la configuración cloud")
 
     old_writer = '''function writeStoredDocument(documentSnapshot) {
-  if (CLOUD_MODE) return cloudPersistence.write(documentSnapshot);
-  return localDocumentStore.writeWithRecovery(database, documentSnapshot);
+  if (CLOUD_MODE) return appState.cloudPersistence.write(documentSnapshot);
+  return localDocumentStore.writeWithRecovery(appState.database, documentSnapshot);
 }'''
     new_writer = '''function writeStoredDocument(documentSnapshot) {
   if (globalThis.__D_SAVE_HARNESS__) {
     return globalThis.__D_SAVE_HARNESS__.write(documentSnapshot, () =>
-      localDocumentStore.writeWithRecovery(database, documentSnapshot));
+      localDocumentStore.writeWithRecovery(appState.database, documentSnapshot));
   }
-  if (CLOUD_MODE) return cloudPersistence.write(documentSnapshot);
-  return localDocumentStore.writeWithRecovery(database, documentSnapshot);
+  if (CLOUD_MODE) return appState.cloudPersistence.write(documentSnapshot);
+  return localDocumentStore.writeWithRecovery(appState.database, documentSnapshot);
 }'''
     if source.count(old_writer) != 1:
         raise AssertionError("No se encontró el punto de persistencia del build generado")
@@ -81,14 +81,14 @@ def instrumented_html() -> str:
 
     old_clearer = '''function clearStoredDocuments() {
   if (CLOUD_MODE) return Promise.resolve();
-  if (!database) return Promise.resolve();
-  return localDocumentStore.clearDocuments(database);
+  if (!appState.database) return Promise.resolve();
+  return localDocumentStore.clearDocuments(appState.database);
 }'''
     new_clearer = '''function clearStoredDocuments() {
   if (globalThis.__D_SAVE_HARNESS__) globalThis.__D_SAVE_HARNESS__.clearCalls += 1;
   if (CLOUD_MODE) return Promise.resolve();
-  if (!database) return Promise.resolve();
-  return localDocumentStore.clearDocuments(database);
+  if (!appState.database) return Promise.resolve();
+  return localDocumentStore.clearDocuments(appState.database);
 }'''
     if source.count(old_clearer) != 1:
         raise AssertionError("No se encontró el punto de limpieza de datos para el test de reset")
@@ -99,7 +99,7 @@ def instrumented_html() -> str:
   const harness = globalThis.__D_SAVE_HARNESS__;
   const productionScheduleSave = scheduleSave;
   scheduleSave = function (options = {}) {
-    const waiter = {name: appDocument.calendarMeta.name, resolved: false, rejected: ""};
+    const waiter = {name: appState.appDocument.calendarMeta.name, resolved: false, rejected: ""};
     harness.waiters.push(waiter);
     const completion = productionScheduleSave(options);
     completion.then(
@@ -110,7 +110,7 @@ def instrumented_html() -> str:
   };
   harness.api = {
     edit(name, immediate = false) {
-      appDocument.calendarMeta.name = name;
+      appState.appDocument.calendarMeta.name = name;
       renderAll();
       scheduleSave({immediate});
     },
@@ -120,11 +120,11 @@ def instrumented_html() -> str:
         waiters: harness.waiters.map(({name, resolved, rejected}) => ({name, resolved, rejected})),
         writes: harness.writes.map(({name, done, failed}) => ({name, done, failed})),
         clearCalls: harness.clearCalls,
-        current: appDocument.calendarMeta.name,
+        current: appState.appDocument.calendarMeta.name,
         indicator: document.querySelector("#saveIndicatorText")?.textContent ?? "",
-        lastBackupAt: appDocument.settings.lastBackupAt,
-        storageAvailable,
-        editControl: hasEditControl,
+        lastBackupAt: appState.appDocument.settings.lastBackupAt,
+        storageAvailable: appState.storageAvailable,
+        editControl: appState.hasEditControl,
         exitGuard: saveExitGuard.isActive()
       };
     },

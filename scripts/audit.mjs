@@ -1,20 +1,39 @@
 import { execFileSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { readFile, readdir } from "node:fs/promises";
+import { relative, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const namedPath = resolve(root, "dist", "calendario-hvac-siys.html");
 const pagesPath = resolve(root, "dist", "index.html");
-const [named, pages, appSource, contractSource, cliSource, cloudSource, transportSource, packageSource] = await Promise.all([
+const [named, pages, cloudSource, transportSource, packageSource] = await Promise.all([
   readFile(namedPath, "utf8"),
   readFile(pagesPath, "utf8"),
-  readFile(resolve(root, "apps", "web", "src", "app.js"), "utf8"),
-  readFile(resolve(root, "packages", "platform", "src", "calendar-contract.js"), "utf8"),
-  readFile(resolve(root, "apps", "cli", "src", "main.js"), "utf8"),
   readFile(resolve(root, "apps", "web", "src", "cloud.js"), "utf8"),
   readFile(resolve(root, "packages", "platform", "src", "supabase", "transport.js"), "utf8"),
   readFile(resolve(root, "package.json"), "utf8")
 ]);
+
+// APIs de red prohibidas en cualquier módulo del producto. La única excepción es el
+// transporte Supabase compartido, que concentra el cliente de red autorizado
+// (fetchImpl inyectable) y se valida aparte más abajo.
+const networkSourceRoots = ["apps/web/src", "apps/cli/src", "packages/platform/src"];
+const authorizedNetworkModules = new Set(["packages/platform/src/supabase/transport.js"]);
+const listSources = async (directory) => (await Promise.all(
+  (await readdir(directory, { withFileTypes: true })).map(async (entry) => {
+    const path = resolve(directory, entry.name);
+    if (entry.isDirectory()) return listSources(path);
+    return entry.name.endsWith(".js") ? [path] : [];
+  })
+)).flat();
+const networkScanned = (await Promise.all(networkSourceRoots.map((dir) => listSources(resolve(root, dir)))))
+  .flat()
+  .map((path) => relative(root, path).replaceAll("\\", "/"))
+  .filter((path) => !authorizedNetworkModules.has(path))
+  .sort();
+const networkSources = await Promise.all(networkScanned.map(async (path) => ({
+  path,
+  source: await readFile(resolve(root, path), "utf8")
+})));
 
 const failures = [];
 if (named !== pages) failures.push("dist/index.html no coincide con el HTML descargable.");
@@ -25,7 +44,9 @@ if (/<script[^>]+src=|<link[^>]+rel=["']stylesheet["'][^>]+href=/i.test(named)) 
   failures.push("El HTML conserva recursos ejecutables externos.");
 }
 for (const api of [/\bfetch\s*\(/, /\bXMLHttpRequest\b/, /\bWebSocket\b/, /\bEventSource\b/]) {
-  if (api.test(`${appSource}\n${contractSource}\n${cliSource}`)) failures.push(`El producto contiene una API de red no autorizada: ${api}.`);
+  for (const { path, source } of networkSources) {
+    if (api.test(source)) failures.push(`El módulo ${path} contiene una API de red no autorizada: ${api}.`);
+  }
 }
 if (!/\bfetchImpl\s*\(/.test(transportSource)) failures.push("El transporte Supabase compartido no contiene su cliente de red esperado.");
 if (!/createSupabaseTransport\s*\(/.test(cloudSource)) failures.push("El adaptador Supabase no compone el transporte compartido.");
@@ -55,5 +76,6 @@ console.log(JSON.stringify({
   pagesMatchesDownload: true,
   trackedFiles: tracked.length,
   networkApis: "supabase-auth-rest",
+  networkScannedModules: networkScanned.length,
   forbiddenTracked: 0
 }, null, 2));

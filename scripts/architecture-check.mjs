@@ -27,6 +27,7 @@ export const ARCHITECTURE_RULES = Object.freeze({
     "platform/contract",
     "platform/supabase",
     "web/composition",
+    "web/features",
     "web/cloud",
     "web/import",
     "web/application",
@@ -38,6 +39,7 @@ export const ARCHITECTURE_RULES = Object.freeze({
     "platform/contract",
     "platform/supabase",
     "web/composition",
+    "web/features",
     "web/cloud",
     "web/import",
     "web/application",
@@ -48,6 +50,7 @@ export const ARCHITECTURE_RULES = Object.freeze({
   "platform/contract": Object.freeze([
     "platform/supabase",
     "web/composition",
+    "web/features",
     "web/cloud",
     "web/import",
     "web/application",
@@ -60,6 +63,7 @@ export const ARCHITECTURE_RULES = Object.freeze({
     "platform/core",
     "platform/contract",
     "web/composition",
+    "web/features",
     "web/cloud",
     "web/import",
     "web/application",
@@ -68,8 +72,13 @@ export const ARCHITECTURE_RULES = Object.freeze({
     "cli"
   ]),
   "web/composition": Object.freeze(["cli"]),
+  // Casos de uso por funcionalidad de la Web: pueden usar platform, cloud, persistence,
+  // application, import y ui, pero nunca la composición (app.js) ni la CLI.
+  // Sólo la composición puede importar web/features (las demás capas lo prohíben arriba).
+  "web/features": Object.freeze(["web/composition", "cli"]),
   "web/cloud": Object.freeze([
     "web/composition",
+    "web/features",
     "web/import",
     "web/application",
     "web/persistence",
@@ -81,6 +90,7 @@ export const ARCHITECTURE_RULES = Object.freeze({
     "platform/supabase",
     "web/cloud",
     "web/composition",
+    "web/features",
     "web/persistence",
     "web/ui",
     "cli"
@@ -90,6 +100,7 @@ export const ARCHITECTURE_RULES = Object.freeze({
     "platform/supabase",
     "web/cloud",
     "web/composition",
+    "web/features",
     "web/import",
     "web/persistence",
     "web/ui",
@@ -101,6 +112,7 @@ export const ARCHITECTURE_RULES = Object.freeze({
     "platform/supabase",
     "web/cloud",
     "web/composition",
+    "web/features",
     "web/import",
     "web/application",
     "web/ui",
@@ -112,11 +124,13 @@ export const ARCHITECTURE_RULES = Object.freeze({
     "platform/supabase",
     "web/cloud",
     "web/composition",
+    "web/features",
     "web/persistence",
     "cli"
   ]),
   cli: Object.freeze([
     "web/composition",
+    "web/features",
     "web/cloud",
     "web/import",
     "web/application",
@@ -178,6 +192,7 @@ export function classifyModule(modulePath) {
     if (relativePath.startsWith("persistence/")) return "web/persistence";
     if (relativePath.startsWith("application/")) return "web/application";
     if (relativePath.startsWith("ui/")) return "web/ui";
+    if (relativePath.startsWith("features/")) return "web/features";
     return null;
   }
   if (workspace.id === "cli") return "cli";

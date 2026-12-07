@@ -367,3 +367,67 @@ test("el bin CLI rechaza Web, persistencia browser y versión Web", async () => 
     assert.ok(report.violations.some((item) => item.type === "forbidden-import" && item.importer === importer));
   }
 });
+
+test("classifyModule reconoce la capa web/features", () => {
+  assert.equal(classifyModule("apps/web/src/features/filters/filter-dialog.js"), "web/features");
+});
+
+test("web/features puede importar ui, application, import, persistence, cloud y platform", async () => {
+  const actual = await checkArchitecture();
+  const importer = "apps/web/src/features/synthetic-feature.js";
+  const targets = [
+    "apps/web/src/ui/presentation.js",
+    "apps/web/src/application/calendar-commands.js",
+    "apps/web/src/import/xlsx-table.js",
+    "apps/web/src/persistence/json-preferences.js",
+    "apps/web/src/cloud.js",
+    "packages/platform/src/domain/dates.js",
+    "packages/platform/src/core.js",
+    "packages/platform/src/calendar-contract.js",
+    "packages/platform/src/supabase/transport.js"
+  ];
+  const graph = clonedGraph(actual);
+  graph.set(importer, targets.map((target) => ({ specifier: `./${target}`, projectPath: target })));
+  const report = validateArchitectureGraph({ ...actual, graph, modules: [...actual.modules, importer] });
+  assert.deepEqual(report.violations, [], formatArchitectureReport(report));
+});
+
+test("la frontera web/features sólo admite importadores de composición", async () => {
+  const actual = await checkArchitecture();
+  const feature = "apps/web/src/features/synthetic-feature.js";
+  const cases = [
+    { importer: feature, target: "apps/web/src/app.js", targetBoundary: "web/composition" },
+    { importer: feature, target: "apps/cli/src/main.js", targetBoundary: "cli" },
+    { importer: "apps/web/src/ui/presentation.js", target: feature, targetBoundary: "web/features" },
+    { importer: "apps/web/src/application/calendar-commands.js", target: feature, targetBoundary: "web/features" },
+    { importer: "apps/web/src/import/xlsx-table.js", target: feature, targetBoundary: "web/features" },
+    { importer: "apps/web/src/persistence/json-preferences.js", target: feature, targetBoundary: "web/features" },
+    { importer: "apps/web/src/cloud.js", target: feature, targetBoundary: "web/features" },
+    { importer: "packages/platform/src/domain/dates.js", target: feature, targetBoundary: "web/features" },
+    { importer: "apps/cli/src/main.js", target: feature, targetBoundary: "web/features" }
+  ];
+  for (const testCase of cases) {
+    const graph = clonedGraph(actual);
+    graph.set(testCase.importer, [
+      ...(actual.graph.get(testCase.importer) ?? []),
+      { specifier: `./${testCase.target}`, projectPath: testCase.target }
+    ]);
+    const report = validateArchitectureGraph({ ...actual, graph, modules: [...actual.modules, feature] });
+    assert.ok(
+      report.violations.some((item) => (
+        item.type === "forbidden-import"
+        && item.importer === testCase.importer
+        && item.dependencyBoundary === testCase.targetBoundary
+      )),
+      `${testCase.importer} no debe importar ${testCase.target}`
+    );
+  }
+  // La composición sí puede importar features.
+  const graph = clonedGraph(actual);
+  graph.set("apps/web/src/app.js", [
+    ...(actual.graph.get("apps/web/src/app.js") ?? []),
+    { specifier: `./${feature}`, projectPath: feature }
+  ]);
+  const report = validateArchitectureGraph({ ...actual, graph, modules: [...actual.modules, feature] });
+  assert.deepEqual(report.violations, [], formatArchitectureReport(report));
+});

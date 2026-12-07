@@ -68,11 +68,18 @@ El comando `npm run build` ejecuta `scripts/build.mjs` y:
 4. escribe dos HTML autocontenidos e idénticos:
    `dist/calendario-hvac-siys.html` y `dist/index.html`.
 
-Sin `SIYS_SUPABASE_URL` y
-`SIYS_SUPABASE_PUBLISHABLE_KEY`, la configuración embebida deja Supabase
-desactivado. El workflow de Pages suministra esas variables para sus builds;
-sólo se admite la clave publishable en el frontend, nunca una `service_role` ni
-una contraseña de Postgres.
+Si faltan `SIYS_SUPABASE_URL` o `SIYS_SUPABASE_PUBLISHABLE_KEY`, el build
+**falla** con un error que nombra ambas variables: así no se sobrescribe
+`dist/` (el HTML certificado) con una configuración Supabase desactivada. El
+workflow de Pages y CI suministran esas variables; sólo se admite la clave
+publishable en el frontend, nunca una `service_role` ni una contraseña de
+Postgres.
+
+Para una compilación local sin nube hay que pedirla explícitamente con
+`npm run build -- --allow-no-cloud` (o `SIYS_BUILD_ALLOW_NO_CLOUD=1`). En ese
+caso el resultado se escribe en `dist-nocloud/` (ignorado por Git) y `dist/`
+no se toca. Para reconstruir `dist/` localmente defina ambas variables con la
+configuración pública certificada.
 
 Los archivos de `dist/` son salidas generadas y no se editan manualmente. La
 rama de release regenera ambos HTML desde las fuentes después de actualizar la

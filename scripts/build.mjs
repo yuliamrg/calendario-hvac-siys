@@ -51,6 +51,9 @@ export const applicationModulePaths = Object.freeze([
   "packages/platform/src/supabase/transport.js",
   "apps/web/src/cloud.js",
   "apps/web/src/persistence/save-queue.js",
+  "apps/web/src/ui/dom-refs.js",
+  "apps/web/src/ui/app-state.js",
+  "apps/web/src/ui/dialogs.js",
   "apps/web/src/app.js"
 ]);
 
@@ -68,8 +71,7 @@ const paths = {
   notice: resolve(root, WORKSPACES.web.directory, "vendor", "NOTICE.txt"),
   brandIcon: resolve(root, webSourceRoot, "assets", "siys-sync-icon.svg"),
   outputDir: resolve(root, "dist"),
-  output: resolve(root, "dist", "calendario-hvac-siys.html"),
-  pagesOutput: resolve(root, "dist", "index.html")
+  noCloudOutputDir: resolve(root, "dist-nocloud")
 };
 
 const staticModuleImportPattern = /(?:^|[\n;])\s*(?:import|export)\s+(?:(?:[\s\S]*?)\s+from\s+)?["']([^"']+)["']\s*;?/gm;
@@ -191,7 +193,28 @@ export async function assertApplicationModuleManifest(options = {}) {
   return report;
 }
 
-export async function build() {
+export const readSupabaseConfig = (env = process.env) => {
+  const url = env.SIYS_SUPABASE_URL?.trim() ?? "";
+  const publishableKey = env.SIYS_SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
+  return { enabled: Boolean(url && publishableKey), url, publishableKey };
+};
+
+export const allowNoCloudRequested = (argv = process.argv.slice(2), env = process.env) =>
+  argv.includes("--allow-no-cloud") || env.SIYS_BUILD_ALLOW_NO_CLOUD === "1";
+
+export async function build({ allowNoCloud = allowNoCloudRequested() } = {}) {
+  const supabaseConfig = readSupabaseConfig();
+  if (!supabaseConfig.enabled && !allowNoCloud) {
+    throw new Error(
+      "Build cancelado: faltan SIYS_SUPABASE_URL y/o SIYS_SUPABASE_PUBLISHABLE_KEY, "
+      + "y construir sin ellas sobrescribiría dist/ con un HTML sin nube (no certificado). "
+      + "Defina ambas variables o, para una compilación local sin nube, use --allow-no-cloud "
+      + "(o SIYS_BUILD_ALLOW_NO_CLOUD=1); el resultado se escribe en dist-nocloud/, nunca en dist/."
+    );
+  }
+  const outputDir = supabaseConfig.enabled ? paths.outputDir : paths.noCloudOutputDir;
+  const output = resolve(outputDir, "calendario-hvac-siys.html");
+  const pagesOutput = resolve(outputDir, "index.html");
   await assertApplicationModuleManifest();
 
   const [template, styles, applicationModules, vendor, threeModule, license, notice, brandIcon] = await Promise.all([
@@ -271,12 +294,6 @@ ${source.replace(/ +\t/g, "\t")}
     throw new Error(`El bundle de la aplicación no es JavaScript válido:\n${syntaxCheck.stderr.trim()}`);
   }
 
-  const supabaseConfig = {
-    enabled: Boolean(process.env.SIYS_SUPABASE_URL?.trim() && process.env.SIYS_SUPABASE_PUBLISHABLE_KEY?.trim()),
-    url: process.env.SIYS_SUPABASE_URL?.trim() ?? "",
-    publishableKey: process.env.SIYS_SUPABASE_PUBLISHABLE_KEY?.trim() ?? ""
-  };
-
   const slottedTemplate = template
     .replace("/*__APP_CSS__*/", slots.css)
     .replace("/*__SHEETJS__*/", slots.vendor)
@@ -305,22 +322,28 @@ ${source.replace(/ +\t/g, "\t")}
 
   // Preserve the certified LF composition even with core.autocrlf=true.
   const outputHtml = html.replaceAll("\r\n", "\n");
-  await mkdir(paths.outputDir, { recursive: true });
+  await mkdir(outputDir, { recursive: true });
   await Promise.all([
-    writeFile(paths.output, outputHtml, "utf8"),
-    writeFile(paths.pagesOutput, outputHtml, "utf8")
+    writeFile(output, outputHtml, "utf8"),
+    writeFile(pagesOutput, outputHtml, "utf8")
   ]);
 
   const size = Buffer.byteLength(outputHtml);
   console.log(JSON.stringify({
     status: "ok",
-    output: paths.output,
-    pagesOutput: paths.pagesOutput,
+    output,
+    pagesOutput,
+    cloudEnabled: supabaseConfig.enabled,
     bytes: size,
     selfContained: true
   }, null, 2));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  await build();
+  try {
+    await build();
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }

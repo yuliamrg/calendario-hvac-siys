@@ -40,3 +40,6 @@ releases/
 
 # Local design references (images are not versioned; see docs/design/README.md)
 docs/design/*.png
+
+# Compilación local sin nube (opt-in, ver docs/BUILD_RELEASE.md)
+dist-nocloud/

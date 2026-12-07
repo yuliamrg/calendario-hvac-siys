@@ -39,6 +39,8 @@ no sustituyen las fuentes del código actual.
   publicada, más los cambios sin versión en `[Unreleased]`.
 - [Referencias de diseño](design/README.md): prototipo visual exploratorio,
   sólo como referencia (no es especificación funcional).
+- [Plan de refactor de app.js](PLAN_REFACTOR_APP.md): plan vigente de la
+  modularización de la Web (en curso).
 - Planes históricos, sólo como contexto:
   [Refuerzo de arquitectura](PLAN-REFUERZO-ARQUITECTURA.md),
   [Implementaciones frontend](PLAN_IMPLEMENTACIONES_FRONTEND.md) y

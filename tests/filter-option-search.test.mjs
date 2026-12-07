@@ -8,9 +8,10 @@ import {
   filterOptionMatches,
   filterOptionsBySearch
 } from "../apps/web/src/ui/filter-options.js";
+import { readWebSources } from "./support/web-sources.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const appSource = readFileSync(resolve(root, "apps", "web", "src", "app.js"), "utf8");
+const appSource = readWebSources();
 const styles = readFileSync(resolve(root, "apps", "web", "src", "styles.css"), "utf8");
 
 const OPTIONS = [
@@ -77,7 +78,7 @@ test("las búsquedas del diálogo son temporales y ajenas a la búsqueda global"
     appSource,
     /dom\.globalSearch\.addEventListener\("input", \(\) => updateFilter\("query", dom\.globalSearch\.value\)\)/
   );
-  assert.match(appSource, /dom\.globalSearch\.value = appDocument\.settings\.filters\.query \?\? ""/);
+  assert.match(appSource, /dom\.globalSearch\.value = appState\.appDocument\.settings\.filters\.query \?\? ""/);
 });
 
 test("el diálogo indica 'Sin coincidencias' cuando la búsqueda no deja opciones", () => {
