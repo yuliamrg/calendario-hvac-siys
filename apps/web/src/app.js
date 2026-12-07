@@ -6,18 +6,9 @@ import {
   SERVICE_TYPES,
   SCHEMA_VERSION,
   activityMatchesFilters,
-  assignQuarantineDate,
-  applyBulkEdit,
-  applyStatus,
-  buildMonthlyCsv,
   compareActivityOrder,
   createDefaultDocument,
-  createQuarantineActivity,
-  importDiff,
   isQuarantineActivity,
-  makeId,
-  moveActivities,
-  moveActivityToQuarantine,
   normalizeText,
   parseISODate,
   runtimeChannelForLocation,
@@ -103,7 +94,6 @@ const localDocumentStore = createIndexedDocumentStore({
 });
 
 appState.appDocument = createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
-let drawerReturnFocus = null;
 let mutationController = null;
 let cloudMigrationNotice = "";
 const UI_PREFERENCES_KEY = `siys-sync-ui:${RUNTIME_CHANNEL}`;
@@ -189,7 +179,6 @@ const {
 
 const {
   renderFilters,
-  filterDefinitions,
   openFilterDialog,
   clearAllFilters,
   handleFilterSubmit,

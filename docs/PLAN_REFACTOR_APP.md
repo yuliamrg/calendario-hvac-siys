@@ -1,6 +1,19 @@
 # Plan de refactor de `apps/web/src/app.js`
 
-Estado: EN CURSO (Fase 1 del plan de mejora, aprobada el 2026-12-06).
+Estado: COMPLETADO (Fase 1 del plan de mejora, aprobada el 2026-12-06).
+
+## Resultados
+
+- `apps/web/src/app.js`: 4.878 → 1.171 líneas, ahora raíz de composición.
+- Extraídos `ui/dom-refs.js`, `ui/app-state.js`, `ui/dialogs.js` y 18 módulos
+  `features/*.js` con el patrón `createXxx(ctx)`; capa `web/features` en la
+  guardia de arquitectura.
+- PR #71 (preparación), #72 (módulos periféricos), #73 (núcleo del calendario) y
+  PR 4 (cierre: eliminación de imports sin uso y de código muerto en `app.js`,
+  documentación en [ARQUITECTURA](ARQUITECTURA.md#estructura-de-appswebsrc)).
+- Sin cambios de comportamiento: los 26 artefactos de `tests/ui_flows_browser.py`
+  (CSV, PNG, xlsx, JSON) son idénticos al HTML previo al refactor; Web conserva
+  `0.19.1`.
 
 ## Objetivo
 
@@ -35,7 +48,7 @@ Web sigue en `0.19.1`.
 | 1. Preparación (hecho) | Build protegido contra `dist/` sin Supabase; tests/auditoría sobre todos los módulos web; frontera `web/features`; `ui/dom-refs.js`; `ui/app-state.js`; `ui/dialogs.js` |
 | 2. Periféricos (hecho) | `features/`: tema y preferencias, sesión y cronogramas cloud, bloqueo de edición, filtros, exportaciones, importación, respaldo y restauración |
 | 3. Núcleo (hecho) | festivos, catálogo, Pendiente, selección y operaciones masivas, vista de calendario y agenda móvil, drag & drop, acciones de fecha, cajón y diálogo de actividad |
-| 4. Cierre | `app.js` como composición; `ARQUITECTURA.md` y CHANGELOG |
+| 4. Cierre (hecho) | Limpieza de imports y código muerto; `app.js` como composición; `ARQUITECTURA.md` y CHANGELOG |
 
 Cada paso es un commit verificado con `npm test`, `architecture:check`, `audit`,
 `version:check`, `test:cli`, build certificado y las pruebas de navegador

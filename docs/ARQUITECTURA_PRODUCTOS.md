@@ -38,7 +38,8 @@ de Web ni de CLI, y Web y CLI no se importan entre sí.
 ## SIYS Sync Web
 
 - Workspace `apps/web`, paquete privado `@siys-sync/web`; entrada
-  `apps/web/src/app.js`.
+  `apps/web/src/app.js`, raíz de composición que cablea los módulos de
+  `apps/web/src/features/` y `ui/` (ver [ARQUITECTURA](ARQUITECTURA.md#estructura-de-appswebsrc)).
 - Distribución actual: HTML autocontenido generado por `scripts/build.mjs`.
 - Hosting público: GitHub Pages. Beta se construye desde `main`; stable
   desde el tag señalado por `stable-version.txt`.
