@@ -1,6 +1,9 @@
 # Plan de Refuerzo Arquitectónico
 
-> Estado: implementado localmente en el `main` pendiente de merge. Este
+> Estado: completado e integrado en `main` (histórico). La capa `application`
+> y sus guardas (`scripts/architecture-check.mjs`, `tests/architecture.test.mjs`)
+> llegaron en los commits de agosto de 2026 (`54b914c`, `284d950`, `e680ac2`,
+> `fc15445`) y ya forman parte de las releases publicadas. Este
 > documento conserva el razonamiento y los criterios de aceptación; no es una
 > instrucción para crear nuevamente la capa `application`.
 

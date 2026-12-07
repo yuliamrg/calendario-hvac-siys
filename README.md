@@ -36,7 +36,10 @@ node bin/calendary.js --help
 
 El ZIP incluye Platform y no requiere clonar ni instalar workspaces. La
 primera publicación se realizó con `cli-v0.18.0-beta.1`; su GitHub Release se
-conserva sin cambios en esta promoción de Web. Consulte [CLI](docs/CLI.md) y
+conserva sin cambios en esta promoción de Web. `main` ya incluye cambios de CLI
+sin publicar (`cloud export-backup`, de solo lectura), pendientes de la
+siguiente versión de la CLI; constan en `[Unreleased]` de
+[CHANGELOG.md](CHANGELOG.md). Consulte [CLI](docs/CLI.md) y
 [build y release](docs/BUILD_RELEASE.md).
 
 `document.appVersion` es metadato legado opaco; la compatibilidad del documento
@@ -159,8 +162,10 @@ personalizados y no importa cédulas, NIT, correos ni contactos.
 
 ## Persistencia cloud y copias de seguridad
 
-El proyecto Supabase de esta rama es `calendario-hvac-siys-dev`
-(`toxeasjfwxbniuuwfimz`). La migración se aplica con:
+El proyecto Supabase `toxeasjfwxbniuuwfimz` es compartido por los canales stable
+y beta: los builds de GitHub Pages apuntan a él. Su nombre en Supabase,
+`calendario-hvac-siys-dev`, es un nombre heredado y no indica un entorno
+separado de desarrollo. La migración se aplica con:
 
 ```powershell
 npx supabase link --project-ref toxeasjfwxbniuuwfimz
@@ -212,8 +217,9 @@ automáticamente.
 
 Para trasladar un respaldo entre la interfaz y una CLI, use siempre el
 procedimiento de [Operación de respaldos JSON](docs/OPERACION_RESPALDOS_JSON.md).
-En este equipo la carpeta canónica es
-`C:\Users\CoordServicio\OneDrive - Siys\cronogramas\Respaldo`. El respaldo
+Como ejemplo, la carpeta canónica del equipo de coordinación es
+`C:\Users\CoordServicio\OneDrive - Siys\cronogramas\Respaldo` (la ruta
+depende del usuario de Windows de cada equipo). El respaldo
 original no se sobrescribe: se descarga uno nuevo, se genera un archivo
 modificado con nombre distinto y se verifica un respaldo final en el mismo
 canal y perfil del navegador.
@@ -298,3 +304,4 @@ Documentación:
 - [Operación de respaldos JSON](docs/OPERACION_RESPALDOS_JSON.md)
 - [Historial de cambios](CHANGELOG.md)
 - [Distribución y GitHub Pages](docs/DISTRIBUCION.md)
+- [Referencias de diseño](docs/design/README.md)

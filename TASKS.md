@@ -1,7 +1,9 @@
-# Plan de ejecución
+# Plan de ejecución (registro histórico)
 
-Este archivo se actualiza al cerrar cada bloque con pruebas verificables. Las
-versiones se construyen de forma acumulativa sobre `v0.1.0`.
+Este archivo es un registro histórico de las fases iniciales (`v0.2.0` a
+`v0.4.0`). Ya no se actualiza. El estado vigente está en
+[CHANGELOG.md](CHANGELOG.md) (cambios por versión y `[Unreleased]`) y en el mapa
+[docs/README.md](docs/README.md) (documentación por audiencia).
 
 ## Fase 1 — Operación y persistencia (`v0.2.0`)
 

@@ -36,7 +36,13 @@ no sustituyen las fuentes del código actual.
 - [CLI](CLI.md): comandos locales y cloud (lectura y mutaciones).
 - [Pruebas CLI](PRUEBAS_CLI.md): smoke, e2e y cobertura del contrato.
 - [Historial de cambios](../CHANGELOG.md): cambios agrupados por versión
-  publicada.
+  publicada, más los cambios sin versión en `[Unreleased]`.
+- [Referencias de diseño](design/README.md): prototipo visual exploratorio,
+  sólo como referencia (no es especificación funcional).
+- Planes históricos, sólo como contexto:
+  [Refuerzo de arquitectura](PLAN-REFUERZO-ARQUITECTURA.md),
+  [Implementaciones frontend](PLAN_IMPLEMENTACIONES_FRONTEND.md) y
+  [Reforzamiento del sistema](PLAN_REFORZAMIENTO_SISTEMA.md).
 
 ## Fuentes de autoridad
 

@@ -1,6 +1,6 @@
 # Plan maestro de reforzamiento del sistema
 
-Estado: IMPLEMENTADO LOCALMENTE; PENDIENTE DE MERGE Y RELEASE
+Estado: COMPLETADO E INTEGRADO EN `main` (HISTÓRICO). Su documentación base (`05f22b5`, 2026-08-19) está en `main` y las releases posteriores, hasta Web `0.19.1`, ya la incluyen; no queda un merge pendiente
 Orquestador: Codex maestro
 Máximo de tareas paralelas: 3
 Alcance: documentación, consistencia arquitectónica y mantenibilidad local.
