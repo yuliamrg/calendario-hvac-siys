@@ -56,6 +56,7 @@ export const applicationModulePaths = Object.freeze([
   "apps/web/src/ui/dialogs.js",
   "apps/web/src/features/theme-preferences.js",
   "apps/web/src/features/cloud-session.js",
+  "apps/web/src/features/cloud-calendars.js",
   "apps/web/src/app.js"
 ]);
 
