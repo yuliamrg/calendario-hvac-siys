@@ -22,6 +22,20 @@ no cambian.
   únicamente `process.env`, sin cargar `.env` ni configuración implícita
   (`8ef11ff`).
 
+### Interno (sin cambios visibles)
+
+- Inicia la modularización de `apps/web/src/app.js` según
+  [el plan de refactor](docs/PLAN_REFACTOR_APP.md): extrae `ui/dom-refs.js`,
+  `ui/app-state.js` (estado transversal) y `ui/dialogs.js`; declara la capa
+  `web/features` en la guardia de arquitectura.
+- `npm run build` falla si faltan `SIYS_SUPABASE_URL` y
+  `SIYS_SUPABASE_PUBLISHABLE_KEY`, en lugar de sobrescribir `dist/` con un HTML
+  sin nube; `--allow-no-cloud` escribe en `dist-nocloud/`.
+- Las pruebas de texto y la auditoría de APIs de red cubren todos los módulos
+  web, CLI y Platform.
+- El HTML de `dist/` cambia sólo por el reordenamiento del bundle; Web
+  conserva `0.19.1`.
+
 ### Documentación
 
 - Refresca el mapa de documentación y los estados de los planes históricos
