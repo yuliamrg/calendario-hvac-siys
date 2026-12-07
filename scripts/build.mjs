@@ -60,6 +60,7 @@ export const applicationModulePaths = Object.freeze([
   "apps/web/src/features/edit-lock.js",
   "apps/web/src/features/exports.js",
   "apps/web/src/features/filters.js",
+  "apps/web/src/features/import-ui.js",
   "apps/web/src/app.js"
 ]);
 
