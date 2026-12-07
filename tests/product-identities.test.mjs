@@ -9,6 +9,7 @@ import { CONTRACT_VERSION, executeCalendarOperation } from "../packages/platform
 import { WEB_VERSION } from "../apps/web/src/ui/web-version.js";
 import { CLI_VERSION } from "../apps/cli/src/version.js";
 import { applicationModulePaths, discoverApplicationModules } from "../scripts/build.mjs";
+import { readWebSources } from "./support/web-sources.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const CLI_BIN = "apps/cli/bin/calendary.js";
@@ -103,7 +104,7 @@ test("restore uses backup legacy metadata; merge retains current metadata, inclu
 });
 
 test("Web wiring uses its identity only for new documents, UI and explicit backup export; manifest excludes CLI", async () => {
-  const app = await readFile(resolve(root, "apps", "web", "src", "app.js"), "utf8");
+  const app = readWebSources();
   assert.match(app, /createDefaultDocument\(undefined, undefined, \{ appVersion: WEB_VERSION \}\)/);
   assert.match(app, /exporterVersion: WEB_VERSION/);
   assert.match(app, /versionLabel\.textContent = `Versión \$\{WEB_VERSION\}/);

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readWebSources } from "./support/web-sources.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const stylePaths = [
@@ -75,7 +76,7 @@ test("el manual documenta persistencia, filtros, plantilla y restauración", () 
 
 test("la interfaz usa lenguaje operativo, tema del sistema inicial y menús móviles explícitos", () => {
   const template = readFileSync(resolve(root, "apps", "web", "src", "index.template.html"), "utf8");
-  const app = readFileSync(resolve(root, "apps", "web", "src", "app.js"), "utf8");
+  const app = readWebSources();
   const css = readStyles();
   for (const label of [
     "Gestionar",
@@ -135,7 +136,7 @@ test("la interfaz usa lenguaje operativo, tema del sistema inicial y menús móv
 
 test("la actividad conserva un solo buscador de responsables y unifica la ampliacion", () => {
   const template = readFileSync(resolve(root, "apps", "web", "src", "index.template.html"), "utf8");
-  const app = readFileSync(resolve(root, "apps", "web", "src", "app.js"), "utf8");
+  const app = readWebSources();
   assert.equal((template.match(/id="responsibleSearch"/g) ?? []).length, 1);
   assert.doesNotMatch(template, /activityResponsibleText|activityResponsibleType|responsibleSuggestions/);
   assert.doesNotMatch(template, /Ampliar a rango/);
@@ -146,7 +147,7 @@ test("la actividad conserva un solo buscador de responsables y unifica la amplia
 });
 
 test("los formularios tienen un solo dueño de scroll y suspenden la animación pesada", () => {
-  const app = readFileSync(resolve(root, "apps", "web", "src", "app.js"), "utf8");
+  const app = readWebSources();
   const motion = readFileSync(resolve(root, "apps", "web", "src", "ui", "three-motion.js"), "utf8");
   const css = readStyles();
   assert.match(css, /dialog:has\(> form\)\[open\]\s*\{[\s\S]*?overflow:\s*hidden/);
@@ -161,7 +162,7 @@ test("los formularios tienen un solo dueño de scroll y suspenden la animación 
 
 test("la lista cloud de cronogramas tiene refresco y la provisión es idempotente", () => {
   const template = readFileSync(resolve(root, "apps", "web", "src", "index.template.html"), "utf8");
-  const app = readFileSync(resolve(root, "apps", "web", "src", "app.js"), "utf8");
+  const app = readWebSources();
   const migration = readFileSync(
     resolve(root, "supabase", "migrations", "20260813160000_provision_user_calendars.sql"),
     "utf8"
@@ -254,7 +255,7 @@ test("la versión de release está sincronizada entre package, lock, Web y punte
 
 test("el contrato visual promovido se aplica a beta y estable", () => {
   const css = readStyles();
-  const app = readFileSync(resolve(root, "apps", "web", "src", "app.js"), "utf8");
+  const app = readWebSources();
   assert.match(css, /html\[data-channel="beta"\],[\s\S]*html\[data-channel="stable"\]/);
   assert.match(app, /document\.documentElement\.dataset\.channel = RUNTIME_CHANNEL/);
   assert.match(app, /\["beta", "stable", "local"\]\.includes\(RUNTIME_CHANNEL\)/);

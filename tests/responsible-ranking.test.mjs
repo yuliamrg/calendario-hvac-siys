@@ -8,6 +8,7 @@ import {
   responsibleCoverageScore,
   sortResponsiblesByCoverage,
 } from "../packages/platform/src/domain/responsible-ranking.js";
+import { readWebSources } from "./support/web-sources.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 
@@ -187,7 +188,7 @@ test("la integración Web reutiliza un índice por orden en vez de reconstruirlo
 });
 
 test("la Web construye un único índice reutilizable y no vuelve a responsibleCoverageScore por comparador", async () => {
-  const app = await readFile(resolve(root, "apps", "web", "src", "app.js"), "utf8");
+  const app = readWebSources();
   assert.match(app, /createResponsibleCoverageIndex\(appDocument\.catalog\.responsibles\)/);
   assert.match(app, /sortResponsiblesByCoverage\(/);
   assert.doesNotMatch(app, /responsibleCoverageScore/);

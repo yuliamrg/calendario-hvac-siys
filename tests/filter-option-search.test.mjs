@@ -8,9 +8,10 @@ import {
   filterOptionMatches,
   filterOptionsBySearch
 } from "../apps/web/src/ui/filter-options.js";
+import { readWebSources } from "./support/web-sources.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const appSource = readFileSync(resolve(root, "apps", "web", "src", "app.js"), "utf8");
+const appSource = readWebSources();
 const styles = readFileSync(resolve(root, "apps", "web", "src", "styles.css"), "utf8");
 
 const OPTIONS = [
