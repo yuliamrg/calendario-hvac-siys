@@ -71,6 +71,7 @@ export const applicationModulePaths = Object.freeze([
   "apps/web/src/features/drag-drop.js",
   "apps/web/src/features/date-actions.js",
   "apps/web/src/features/activity-drawer.js",
+  "apps/web/src/features/activity-dialog.js",
   "apps/web/src/app.js"
 ]);
 
