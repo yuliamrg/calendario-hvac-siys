@@ -93,6 +93,7 @@ import {
 import { createMutationController } from "./ui/mutation-controller.js";
 import { filterOptionsBySearch } from "./ui/filter-options.js";
 import { dom } from "./ui/dom-refs.js";
+import { appState } from "./ui/app-state.js";
 import {
   deriveViewClasses,
   applyViewClasses
@@ -129,13 +130,8 @@ const localDocumentStore = createIndexedDocumentStore({
   browserWindow: window
 });
 
-let appDocument = createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
-let database = null;
-let selectedActivityIds = new Set();
-let catalogTab = "sites";
-let activeDrawer = null;
+appState.appDocument = createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
 let drawerReturnFocus = null;
-let calendarFocusDate = null;
 let pendingImport = null;
 let pendingRestore = null;
 let pendingMerge = null;
@@ -146,15 +142,11 @@ let pendingTouchActivityId = null;
 let pendingSeriesRangeActivityId = null;
 let pendingQuarantineActivityId = null;
 let pendingQuarantineAssignId = null;
-let mobileAgendaDate = null;
 let mutationController = null;
 let forcedRangeDates = new Set();
 let seriesRangeForcedDates = new Set();
 let responsibleRenderTimer = null;
-let storageAvailable = true;
-let hasEditControl = false;
 let editLockTimer = null;
-let cloudPersistence = null;
 let cloudCalendarRefreshTimer = null;
 let cloudCalendarRefreshInFlight = null;
 let cloudCalendarSwitching = false;
@@ -175,9 +167,9 @@ const editChannel = "BroadcastChannel" in window
   : null;
 const saveExitGuard = createBeforeUnloadGuard(window);
 const saveQueue = createSaveQueue({
-  getSnapshot: () => clone(appDocument),
+  getSnapshot: () => clone(appState.appDocument),
   persist: (snapshot) => writeStoredDocument(snapshot),
-  canSave: () => storageAvailable && hasEditControl,
+  canSave: () => appState.storageAvailable && appState.hasEditControl,
   onSaving: () => setSaveIndicator("saving", "Guardando…"),
   onSaved: (_state, generation, latestGeneration) => {
     if (generation === latestGeneration) {
@@ -200,7 +192,7 @@ function readViewState() {
     catalogMobileOpen: document.body.classList.contains("catalog-mobile-open"),
     motionEnabled: prefs.motion === true,
     prefersReducedMotion: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true,
-    hasEditControl
+    hasEditControl: appState.hasEditControl
   };
 }
 
@@ -315,20 +307,20 @@ function updateNormalizationPreview() {
   const counts = { activities: 0, catalog: 0, meta: 0 };
   const changed = (value, maxLength) => normalizationCandidate(value, maxLength) !== value;
   if (dom.normalizeActivities.checked) {
-    counts.activities = appDocument.activities.reduce((total, activity) => total + Number(
+    counts.activities = appState.appDocument.activities.reduce((total, activity) => total + Number(
       changed(activity.city, 120) || changed(activity.observations, 5000)
     ), 0);
   }
   if (dom.normalizeMeta.checked) {
-    counts.meta = [appDocument.calendarMeta.name, appDocument.calendarMeta.coordinator]
+    counts.meta = [appState.appDocument.calendarMeta.name, appState.appDocument.calendarMeta.coordinator]
       .reduce((total, value) => total + Number(changed(value, 160)), 0);
   }
   if (dom.normalizeCatalog.checked) {
     const values = [
-      ...appDocument.catalog.cities.flatMap((item) => [item.name]),
-      ...appDocument.catalog.clients.flatMap((item) => [item.name]),
-      ...appDocument.catalog.sites.flatMap((item) => [item.name, item.city, item.zone, item.shoppingCenter, item.address, item.entryConditions]),
-      ...appDocument.catalog.responsibles.flatMap((item) => [item.name, item.company, item.baseCity, item.group, ...(item.coverage ?? [])])
+      ...appState.appDocument.catalog.cities.flatMap((item) => [item.name]),
+      ...appState.appDocument.catalog.clients.flatMap((item) => [item.name]),
+      ...appState.appDocument.catalog.sites.flatMap((item) => [item.name, item.city, item.zone, item.shoppingCenter, item.address, item.entryConditions]),
+      ...appState.appDocument.catalog.responsibles.flatMap((item) => [item.name, item.company, item.baseCity, item.group, ...(item.coverage ?? [])])
     ];
     counts.catalog = values.reduce((total, value) => total + Number(changed(value, 240)), 0);
   }
@@ -336,7 +328,7 @@ function updateNormalizationPreview() {
 }
 
 function openNormalizeTextDialog() {
-  if (!hasEditControl) {
+  if (!appState.hasEditControl) {
     showToast("Este cronograma está disponible únicamente en modo de solo lectura.", { type: "error" });
     return;
   }
@@ -368,15 +360,15 @@ function handleNormalizeTextSubmit(event) {
 }
 
 function currentMonthParts() {
-  const [year, month] = appDocument.settings.currentDate.split("-").map(Number);
+  const [year, month] = appState.appDocument.settings.currentDate.split("-").map(Number);
   return { year, month };
 }
 
 function lookupMaps() {
   return {
-    clients: new Map(appDocument.catalog.clients.map((item) => [item.id, item])),
-    sites: new Map(appDocument.catalog.sites.map((item) => [item.id, item])),
-    responsibles: new Map(appDocument.catalog.responsibles.map((item) => [item.id, item]))
+    clients: new Map(appState.appDocument.catalog.clients.map((item) => [item.id, item])),
+    sites: new Map(appState.appDocument.catalog.sites.map((item) => [item.id, item])),
+    responsibles: new Map(appState.appDocument.catalog.responsibles.map((item) => [item.id, item]))
   };
 }
 
@@ -418,7 +410,7 @@ function waitForCloudAuthentication() {
 
 async function handleCloudAuthSubmit(event) {
   event.preventDefault();
-  if (!cloudPersistence) return;
+  if (!appState.cloudPersistence) return;
   const email = dom.cloudAuthEmail.value.trim();
   const password = dom.cloudAuthPassword.value;
   const displayName = dom.cloudAuthDisplayName.value.trim();
@@ -430,8 +422,8 @@ async function handleCloudAuthSubmit(event) {
   showFormErrors(dom.cloudAuthErrors, []);
   try {
     const result = cloudAuthMode === "sign-up"
-      ? await cloudPersistence.signUp(email, password, displayName)
-      : { session: await cloudPersistence.signIn(email, password) };
+      ? await appState.cloudPersistence.signUp(email, password, displayName)
+      : { session: await appState.cloudPersistence.signIn(email, password) };
     if (!result.session) {
       setCloudAuthMode("sign-in");
       showFormErrors(dom.cloudAuthErrors, [
@@ -452,8 +444,8 @@ async function handleCloudAuthSubmit(event) {
 }
 
 async function handleCloudSignOut() {
-  if (!cloudPersistence || !window.confirm("¿Cerrar sesión de Supabase en este equipo?")) return;
-  await cloudPersistence.signOut();
+  if (!appState.cloudPersistence || !window.confirm("¿Cerrar sesión de Supabase en este equipo?")) return;
+  await appState.cloudPersistence.signOut();
   window.location.reload();
 }
 
@@ -492,18 +484,18 @@ async function readLegacyStableDocument() {
 function readStoredDocument(key) {
   if (CLOUD_MODE) {
     if (key !== "current") return Promise.resolve(null);
-    return cloudPersistence.read().then((record) => record?.document ?? null);
+    return appState.cloudPersistence.read().then((record) => record?.document ?? null);
   }
-  return localDocumentStore.readDocument(database, key);
+  return localDocumentStore.readDocument(appState.database, key);
 }
 
 function readStoredRecord(key) {
   if (CLOUD_MODE) return Promise.resolve(null);
-  return localDocumentStore.readRecord(database, key);
+  return localDocumentStore.readRecord(appState.database, key);
 }
 
 function claimEditLock({ force = false } = {}) {
-  return localDocumentStore.claimLock(database, {
+  return localDocumentStore.claimLock(appState.database, {
     key: EDIT_LOCK_KEY,
     ownerId: tabId,
     staleAfterMs: EDIT_LOCK_STALE_MS,
@@ -512,8 +504,8 @@ function claimEditLock({ force = false } = {}) {
 }
 
 async function releaseEditLock() {
-  if (!database || !hasEditControl) return;
-  await localDocumentStore.releaseLock(database, {
+  if (!appState.database || !appState.hasEditControl) return;
+  await localDocumentStore.releaseLock(appState.database, {
     key: EDIT_LOCK_KEY,
     ownerId: tabId
   });
@@ -521,8 +513,8 @@ async function releaseEditLock() {
 
 function renderAccessMode() {
   applyViewState();
-  dom.accessBanner.hidden = hasEditControl || (!storageAvailable && !CLOUD_MODE);
-  dom.takeControlButton.hidden = CLOUD_MODE || hasEditControl || !storageAvailable;
+  dom.accessBanner.hidden = appState.hasEditControl || (!appState.storageAvailable && !CLOUD_MODE);
+  dom.takeControlButton.hidden = CLOUD_MODE || appState.hasEditControl || !appState.storageAvailable;
   const guardedIds = [
     "newActivityButton", "importBaseButton", "newCatalogButton", "holidayButton",
     "bulkMoveButton", "bulkStatusButton", "bulkEditButton", "bulkDeleteButton",
@@ -530,14 +522,14 @@ function renderAccessMode() {
     "newQuarantineButton"
   ];
   for (const id of guardedIds) {
-    if (dom[id]) dom[id].disabled = !hasEditControl;
+    if (dom[id]) dom[id].disabled = !appState.hasEditControl;
   }
 }
 
 function cloudCalendarLabel(calendar) {
   const name = safeText(calendar.name || "Cronograma HVAC", 160);
   const coordinator = safeText(calendar.coordinator || "", 160);
-  const userId = cloudPersistence?.getUser()?.id;
+  const userId = appState.cloudPersistence?.getUser()?.id;
   const isOwner = calendar.created_by === userId;
   const owner = isOwner
     ? "Mi cronograma"
@@ -549,12 +541,12 @@ function cloudCalendarLabel(calendar) {
 
 function renderCloudCalendarSwitcher() {
   if (!dom.cloudCalendarSwitcher || !dom.cloudCalendarSelect) return;
-  if (!CLOUD_MODE || !cloudPersistence) {
+  if (!CLOUD_MODE || !appState.cloudPersistence) {
     dom.cloudCalendarSwitcher.hidden = true;
     return;
   }
-  const calendars = cloudPersistence.getCalendars();
-  const current = cloudPersistence.getCalendar();
+  const calendars = appState.cloudPersistence.getCalendars();
+  const current = appState.cloudPersistence.getCalendar();
   setChildren(
     dom.cloudCalendarSelect,
     ...calendars.map((calendar) => option(calendar.id, cloudCalendarLabel(calendar)))
@@ -570,11 +562,11 @@ function renderCloudCalendarSwitcher() {
 }
 
 async function refreshCloudCalendars({ notify = false } = {}) {
-  if (!CLOUD_MODE || !cloudPersistence || cloudCalendarSwitching) return cloudPersistence?.getCalendars() ?? [];
+  if (!CLOUD_MODE || !appState.cloudPersistence || cloudCalendarSwitching) return appState.cloudPersistence?.getCalendars() ?? [];
   if (cloudCalendarRefreshInFlight) return cloudCalendarRefreshInFlight;
   cloudCalendarRefreshInFlight = (async () => {
     try {
-      const calendars = await cloudPersistence.loadCalendars();
+      const calendars = await appState.cloudPersistence.loadCalendars();
       renderCloudCalendarSwitcher();
       if (notify) showToast(`${calendars.length} cronogramas disponibles en este canal.`);
       return calendars;
@@ -585,7 +577,7 @@ async function refreshCloudCalendars({ notify = false } = {}) {
           duration: 9000
         });
       }
-      return cloudPersistence.getCalendars();
+      return appState.cloudPersistence.getCalendars();
     } finally {
       cloudCalendarRefreshInFlight = null;
       renderCloudCalendarSwitcher();
@@ -596,7 +588,7 @@ async function refreshCloudCalendars({ notify = false } = {}) {
 }
 
 function startCloudCalendarRefresh() {
-  if (!CLOUD_MODE || !cloudPersistence) return;
+  if (!CLOUD_MODE || !appState.cloudPersistence) return;
   if (cloudCalendarRefreshTimer) clearInterval(cloudCalendarRefreshTimer);
   cloudCalendarRefreshTimer = window.setInterval(() => {
     if (!document.hidden && !cloudCalendarSwitching) refreshCloudCalendars().catch(() => {});
@@ -604,9 +596,9 @@ function startCloudCalendarRefresh() {
 }
 
 async function handleCloudCalendarChange(event) {
-  if (!cloudPersistence || !event.target.value) return;
-  const previousCalendarId = cloudPersistence.getCalendar()?.id ?? "";
-  const previousDocument = clone(appDocument);
+  if (!appState.cloudPersistence || !event.target.value) return;
+  const previousCalendarId = appState.cloudPersistence.getCalendar()?.id ?? "";
+  const previousDocument = clone(appState.appDocument);
   const nextCalendarId = event.target.value;
   if (!nextCalendarId || nextCalendarId === previousCalendarId) return;
   cloudCalendarSwitching = true;
@@ -614,35 +606,35 @@ async function handleCloudCalendarChange(event) {
   event.target.disabled = true;
   try {
     await flushSave();
-    await cloudPersistence.selectCalendar(nextCalendarId);
-    const current = await cloudPersistence.read();
-    appDocument = current?.document ? sanitizeDocument(current.document) : createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
-    selectedActivityIds.clear();
+    await appState.cloudPersistence.selectCalendar(nextCalendarId);
+    const current = await appState.cloudPersistence.read();
+    appState.appDocument = current?.document ? sanitizeDocument(current.document) : createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
+    appState.selectedActivityIds.clear();
     mutationController.clearUndo();
-    activeDrawer = null;
+    appState.activeDrawer = null;
     closeDrawer();
-    storageAvailable = true;
-    const canEdit = cloudPersistence.canEdit();
+    appState.storageAvailable = true;
+    const canEdit = appState.cloudPersistence.canEdit();
     setEditControl(
       canEdit,
       canEdit
         ? ""
-        : `Este cronograma pertenece a ${cloudPersistence.getCalendar()?.ownerName || "otro usuario"} y está disponible en solo lectura.`
+        : `Este cronograma pertenece a ${appState.cloudPersistence.getCalendar()?.ownerName || "otro usuario"} y está disponible en solo lectura.`
     );
     renderAll();
     await renderStorageStatus();
     setSaveIndicator("saved", "Guardado en Supabase");
     showToast(canEdit ? "Se abrió tu cronograma." : "Se abrió el cronograma en modo de solo lectura.");
   } catch (error) {
-    if (previousCalendarId && cloudPersistence.getCalendar()?.id !== previousCalendarId) {
+    if (previousCalendarId && appState.cloudPersistence.getCalendar()?.id !== previousCalendarId) {
       try {
-        await cloudPersistence.selectCalendar(previousCalendarId);
-        await cloudPersistence.read();
+        await appState.cloudPersistence.selectCalendar(previousCalendarId);
+        await appState.cloudPersistence.read();
       } catch {
         // Keep the original application document and report the switch error.
       }
     }
-    appDocument = previousDocument;
+    appState.appDocument = previousDocument;
     event.target.value = previousCalendarId;
     showToast(`No se pudo abrir el cronograma: ${error.message}`, { type: "error", duration: 9000 });
   } finally {
@@ -652,9 +644,9 @@ async function handleCloudCalendarChange(event) {
 }
 
 function setEditControl(value, message = "") {
-  hasEditControl = Boolean(value);
-  if (!hasEditControl) {
-    selectedActivityIds.clear();
+  appState.hasEditControl = Boolean(value);
+  if (!appState.hasEditControl) {
+    appState.selectedActivityIds.clear();
     dom.accessBannerText.textContent = message || "Otra pestaña está editando este cronograma.";
   }
   renderAccessMode();
@@ -662,8 +654,8 @@ function setEditControl(value, message = "") {
 }
 
 async function heartbeatEditLock() {
-  if (!database || !storageAvailable) return;
-  if (hasEditControl) {
+  if (!appState.database || !appState.storageAvailable) return;
+  if (appState.hasEditControl) {
     const claimed = await claimEditLock();
     if (!claimed) setEditControl(false, "Otra pestaña tomó el control de edición.");
     return;
@@ -680,7 +672,7 @@ async function heartbeatEditLock() {
 }
 
 async function initializeEditLock() {
-  if (CLOUD_MODE || !database || !storageAvailable) return;
+  if (CLOUD_MODE || !appState.database || !appState.storageAvailable) return;
   setEditControl(await claimEditLock());
   editLockTimer = window.setInterval(() => {
     heartbeatEditLock().catch(() => {});
@@ -692,9 +684,9 @@ async function initializeEditLock() {
     if (event.data?.type === "data-reset" && event.data.ownerId !== tabId) {
       readStoredDocument("current")
         .then((stored) => {
-          appDocument = stored ? sanitizeDocument(stored) : createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
-          selectedActivityIds.clear();
-          activeDrawer = null;
+          appState.appDocument = stored ? sanitizeDocument(stored) : createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
+          appState.selectedActivityIds.clear();
+          appState.activeDrawer = null;
           closeDrawer();
           renderAll();
           showToast("Los datos fueron reiniciados desde otra pestaña.", { duration: 8000 });
@@ -705,19 +697,19 @@ async function initializeEditLock() {
 }
 
 function writeStoredDocument(documentSnapshot) {
-  if (CLOUD_MODE) return cloudPersistence.write(documentSnapshot);
-  return localDocumentStore.writeWithRecovery(database, documentSnapshot);
+  if (CLOUD_MODE) return appState.cloudPersistence.write(documentSnapshot);
+  return localDocumentStore.writeWithRecovery(appState.database, documentSnapshot);
 }
 
 function replaceCurrentDocument(documentSnapshot) {
-  if (CLOUD_MODE) return cloudPersistence.write(documentSnapshot);
-  return localDocumentStore.replaceCurrent(database, documentSnapshot);
+  if (CLOUD_MODE) return appState.cloudPersistence.write(documentSnapshot);
+  return localDocumentStore.replaceCurrent(appState.database, documentSnapshot);
 }
 
 function clearStoredDocuments() {
   if (CLOUD_MODE) return Promise.resolve();
-  if (!database) return Promise.resolve();
-  return localDocumentStore.clearDocuments(database);
+  if (!appState.database) return Promise.resolve();
+  return localDocumentStore.clearDocuments(appState.database);
 }
 
 function scheduleSave(options = {}) {
@@ -739,9 +731,9 @@ function flushSave() {
 async function handleSaveError(error) {
   if (CLOUD_MODE && error instanceof SupabaseCloudConflictError) {
     try {
-      const latest = await cloudPersistence.read();
+      const latest = await appState.cloudPersistence.read();
       if (latest?.document) {
-        appDocument = sanitizeDocument(latest.document);
+        appState.appDocument = sanitizeDocument(latest.document);
         renderAll();
         setSaveIndicator("error", "Se requiere recargar");
         showToast("Otro dispositivo guardó cambios. Se cargó la versión más reciente; revisa antes de editar de nuevo.", {
@@ -759,7 +751,7 @@ async function handleSaveError(error) {
     return;
   }
 
-  storageAvailable = false;
+  appState.storageAvailable = false;
   setSaveIndicator("error", CLOUD_MODE ? "Sin conexión con Supabase" : "Sin guardado local");
   showToast(`${CLOUD_MODE ? "No se pudo guardar en Supabase" : "No se pudo guardar en el navegador"}: ${error.message}`, {
     type: "error",
@@ -768,14 +760,14 @@ async function handleSaveError(error) {
 }
 
 function appendAudit(action, detail) {
-  appDocument.audit ??= [];
-  appDocument.audit.push({
+  appState.appDocument.audit ??= [];
+  appState.appDocument.audit.push({
     at: new Date().toISOString(),
     action: safeText(action, 80),
     detail: safeText(detail, 500)
   });
-  if (appDocument.audit.length > 500) {
-    appDocument.audit.splice(0, appDocument.audit.length - 500);
+  if (appState.appDocument.audit.length > 500) {
+    appState.appDocument.audit.splice(0, appState.appDocument.audit.length - 500);
   }
 }
 
@@ -829,9 +821,9 @@ function importAdapter(workingDocument, payload, options = {}) {
 }
 
 mutationController = createMutationController({
-  getDocument: () => appDocument,
-  setDocument: (documentSnapshot) => { appDocument = documentSnapshot; },
-  canEdit: () => hasEditControl,
+  getDocument: () => appState.appDocument,
+  setDocument: (documentSnapshot) => { appState.appDocument = documentSnapshot; },
+  canEdit: () => appState.hasEditControl,
   cloneDocument: clone,
   executeOperation: executeCalendarOperation,
   appendAudit,
@@ -841,8 +833,8 @@ mutationController = createMutationController({
   scheduleSave,
   notify: showToast,
   afterUndo: () => {
-    selectedActivityIds.clear();
-    activeDrawer = null;
+    appState.selectedActivityIds.clear();
+    appState.activeDrawer = null;
     closeDrawer();
   },
   importAdapter
@@ -936,7 +928,7 @@ function closeDrawer({ restoreFocus = true } = {}) {
   dom.detailDrawer.setAttribute("aria-hidden", "true");
   if (dom.detailDrawer.open) dom.detailDrawer.close();
   updateMotionSuspension();
-  activeDrawer = null;
+  appState.activeDrawer = null;
   drawerReturnFocus = null;
   if (focusTarget && document.activeElement !== focusTarget) {
     window.requestAnimationFrame(() => focusTarget.focus({ preventScroll: true }));
@@ -984,7 +976,7 @@ function openMobileMonthPicker() {
 function openDayExportDialog() {
   closeAllActionMenus();
   closeMobileMore();
-  dom.dayExportDate.value = mobileAgendaDate || appDocument.settings.currentDate || todayInBogota();
+  dom.dayExportDate.value = appState.mobileAgendaDate || appState.appDocument.settings.currentDate || todayInBogota();
   showFormErrors(dom.dayExportErrors, []);
   openDialog("dayExportDialog");
   window.requestAnimationFrame(() => dom.dayExportDate.focus());
@@ -1030,7 +1022,7 @@ function activitySearchText(activity, maps = lookupMaps()) {
   ].filter(Boolean).join(" "));
 }
 
-function matchesActivityFilters(activity, maps, filters = appDocument.settings.filters) {
+function matchesActivityFilters(activity, maps, filters = appState.appDocument.settings.filters) {
   return activityMatchesFilters(activity, filters, maps);
 }
 
@@ -1071,34 +1063,34 @@ function statusIconElement(status) {
 }
 
 function renderFilters() {
-  dom.globalSearch.value = appDocument.settings.filters.query ?? "";
+  dom.globalSearch.value = appState.appDocument.settings.filters.query ?? "";
   const definitions = filterDefinitions();
   const chips = document.createDocumentFragment();
   let count = 0;
   for (const definition of definitions) {
-    const selected = normalizeFilterArray(appDocument.settings.filters[definition.key]);
+    const selected = normalizeFilterArray(appState.appDocument.settings.filters[definition.key]);
     count += selected.length;
     for (const value of selected) {
       const label = definition.options.find((item) => item.value === value)?.label ?? value;
       const chip = createElement("button", "filter-chip", `${definition.singular}: ${label} ×`);
       chip.type = "button";
       chip.addEventListener("click", () => {
-        appDocument.settings.filters[definition.key] = selected.filter((item) => item !== value);
+        appState.appDocument.settings.filters[definition.key] = selected.filter((item) => item !== value);
         renderAll();
         scheduleSave();
       });
       chips.append(chip);
     }
   }
-  const dateFrom = appDocument.settings.filters.dateFrom;
-  const dateTo = appDocument.settings.filters.dateTo;
+  const dateFrom = appState.appDocument.settings.filters.dateFrom;
+  const dateTo = appState.appDocument.settings.filters.dateTo;
   if (dateFrom || dateTo) {
     count += 1;
     const chip = createElement("button", "filter-chip", `Fecha: ${dateFrom || "…"} → ${dateTo || "…"} ×`);
     chip.type = "button";
     chip.addEventListener("click", () => {
-      appDocument.settings.filters.dateFrom = null;
-      appDocument.settings.filters.dateTo = null;
+      appState.appDocument.settings.filters.dateFrom = null;
+      appState.appDocument.settings.filters.dateTo = null;
       renderAll();
       scheduleSave();
     });
@@ -1106,31 +1098,31 @@ function renderFilters() {
   }
   dom.filterChips.replaceChildren(chips);
   dom.filterCount.textContent = String(count);
-  dom.clearFiltersButton.hidden = count === 0 && !appDocument.settings.filters.query;
+  dom.clearFiltersButton.hidden = count === 0 && !appState.appDocument.settings.filters.query;
 }
 
 function filterDefinitions() {
   const uniqueCities = [...new Set([
-    ...appDocument.catalog.cities.map((item) => item.name),
-    ...appDocument.catalog.sites.map((item) => item.city),
-    ...appDocument.activities.map((item) => item.city)
+    ...appState.appDocument.catalog.cities.map((item) => item.name),
+    ...appState.appDocument.catalog.sites.map((item) => item.city),
+    ...appState.appDocument.activities.map((item) => item.city)
   ].filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
   return [
     { key: "cities", title: "Ciudades", singular: "Ciudad", options: uniqueCities.map((value) => ({ value, label: value })) },
     {
       key: "clients", title: "Clientes", singular: "Cliente",
       searchLabel: "Buscar cliente", searchPlaceholder: "Buscar cliente...",
-      options: appDocument.catalog.clients.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))
+      options: appState.appDocument.catalog.clients.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))
     },
     {
       key: "sites", title: "Sedes", singular: "Sede",
       searchLabel: "Buscar sede", searchPlaceholder: "Buscar sede...",
-      options: appDocument.catalog.sites.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))
+      options: appState.appDocument.catalog.sites.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))
     },
     {
       key: "responsibles", title: "Responsables", singular: "Responsable",
       searchLabel: "Buscar responsable", searchPlaceholder: "Buscar responsable...",
-      options: appDocument.catalog.responsibles.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))
+      options: appState.appDocument.catalog.responsibles.filter((item) => item.active !== false).map((item) => ({ value: item.id, label: item.name }))
     },
     {
       key: "serviceTypes", title: "Tipos de servicio", singular: "Servicio",
@@ -1153,7 +1145,7 @@ function filterDefinitions() {
 function filterOptionMatchCounts(definition, maps) {
   const counts = new Map(definition.options.map((item) => [item.value, 0]));
   const filters = {
-    ...clone(appDocument.settings.filters),
+    ...clone(appState.appDocument.settings.filters),
     [definition.key]: []
   };
   const scalarFields = {
@@ -1164,7 +1156,7 @@ function filterOptionMatchCounts(definition, maps) {
     statuses: "status"
   };
 
-  for (const activity of appDocument.activities) {
+  for (const activity of appState.appDocument.activities) {
     if (!matchesActivityFilters(activity, maps, filters)) continue;
     let values;
     if (definition.key === "responsibles") {
@@ -1188,7 +1180,7 @@ function renderFilterDialog() {
     const matchCounts = filterOptionMatchCounts(definition, maps);
     const section = createElement("fieldset", "filter-group");
     section.append(createElement("legend", "", definition.title));
-    const selected = new Set(normalizeFilterArray(appDocument.settings.filters[definition.key]));
+    const selected = new Set(normalizeFilterArray(appState.appDocument.settings.filters[definition.key]));
     const rows = new Map();
     let searchInput = null;
     let emptyNote = null;
@@ -1232,8 +1224,8 @@ function renderFilterDialog() {
     fragment.append(section);
   }
   dom.filterGrid.replaceChildren(fragment);
-  dom.filterDateFrom.value = appDocument.settings.filters.dateFrom ?? "";
-  dom.filterDateTo.value = appDocument.settings.filters.dateTo ?? "";
+  dom.filterDateFrom.value = appState.appDocument.settings.filters.dateFrom ?? "";
+  dom.filterDateTo.value = appState.appDocument.settings.filters.dateTo ?? "";
   dom.filterDateError.hidden = true;
   dom.filterDateError.textContent = "";
 }
@@ -1244,8 +1236,8 @@ function openFilterDialog() {
 }
 
 function clearAllFilters({ close = false } = {}) {
-  appDocument.settings.filters = {
-    ...appDocument.settings.filters,
+  appState.appDocument.settings.filters = {
+    ...appState.appDocument.settings.filters,
     query: "",
     cities: [],
     clients: [],
@@ -1278,29 +1270,29 @@ function handleFilterSubmit(event) {
     return;
   }
   for (const definition of filterDefinitions()) {
-    appDocument.settings.filters[definition.key] = [
+    appState.appDocument.settings.filters[definition.key] = [
       ...dom.filterGrid.querySelectorAll(`input[name="filter-${definition.key}"]:checked`)
     ].map((input) => input.value);
   }
-  appDocument.settings.filters.dateFrom = dateFrom;
-  appDocument.settings.filters.dateTo = dateTo;
+  appState.appDocument.settings.filters.dateFrom = dateFrom;
+  appState.appDocument.settings.filters.dateTo = dateTo;
   closeDialog("filterDialog");
   renderAll();
   scheduleSave();
 }
 
 function renderBackupReminder() {
-  const hasData = appDocument.activities.length > 0;
+  const hasData = appState.appDocument.activities.length > 0;
   if (!hasData) {
     dom.backupBanner.hidden = true;
     return;
   }
-  const lastBackup = appDocument.settings.lastBackupAt
-    ? new Date(appDocument.settings.lastBackupAt)
+  const lastBackup = appState.appDocument.settings.lastBackupAt
+    ? new Date(appState.appDocument.settings.lastBackupAt)
     : null;
   const ageDays = lastBackup ? (Date.now() - lastBackup.getTime()) / 86400000 : Infinity;
-  const threshold = Number(appDocument.settings.backupReminderDays) || 7;
-  dom.backupBanner.hidden = ageDays < threshold || appDocument.settings.backupReminderDismissed === todayInBogota();
+  const threshold = Number(appState.appDocument.settings.backupReminderDays) || 7;
+  dom.backupBanner.hidden = ageDays < threshold || appState.appDocument.settings.backupReminderDismissed === todayInBogota();
   dom.backupBannerText.textContent = lastBackup
     ? `El último respaldo fue el ${timestampLabel(lastBackup.toISOString())}.`
     : "Aún no has descargado un respaldo de tus actividades.";
@@ -1308,8 +1300,8 @@ function renderBackupReminder() {
 
 async function renderStorageStatus() {
   if (CLOUD_MODE) {
-    const user = cloudPersistence?.getUser();
-    const role = cloudPersistence?.canEdit() ? " · edición propia" : " · solo lectura";
+    const user = appState.cloudPersistence?.getUser();
+    const role = appState.cloudPersistence?.canEdit() ? " · edición propia" : " · solo lectura";
     dom.storageStatusTitle.textContent = "Datos guardados en Supabase";
     dom.storageStatusText.textContent = user?.email
       ? `Base compartida · ${user.email}${role}`
@@ -1358,12 +1350,12 @@ async function requestStoragePersistence() {
 }
 
 function openCalendarSettingsDialog() {
-  dom.calendarName.value = appDocument.calendarMeta.name;
-  dom.calendarCoordinator.value = appDocument.calendarMeta.coordinator;
+  dom.calendarName.value = appState.appDocument.calendarMeta.name;
+  dom.calendarCoordinator.value = appState.appDocument.calendarMeta.coordinator;
   const summary = createElement("div", "detail-grid");
-  summary.append(detailItem("Revisión", String(appDocument.calendarMeta.revision)));
-  summary.append(detailItem("Creado", timestampLabel(appDocument.calendarMeta.createdAt)));
-  summary.append(detailItem("Última modificación", timestampLabel(appDocument.calendarMeta.updatedAt)));
+  summary.append(detailItem("Revisión", String(appState.appDocument.calendarMeta.revision)));
+  summary.append(detailItem("Creado", timestampLabel(appState.appDocument.calendarMeta.createdAt)));
+  summary.append(detailItem("Última modificación", timestampLabel(appState.appDocument.calendarMeta.updatedAt)));
   dom.calendarMetaSummary.replaceChildren(summary);
   showFormErrors(dom.calendarSettingsErrors, []);
   openDialog("calendarSettingsDialog");
@@ -1386,8 +1378,8 @@ function handleCalendarSettingsSubmit(event) {
 }
 
 function renderSelectionBar() {
-  const count = selectedActivityIds.size;
-  dom.selectionBar.hidden = count === 0 || !hasEditControl;
+  const count = appState.selectedActivityIds.size;
+  dom.selectionBar.hidden = count === 0 || !appState.hasEditControl;
   dom.selectionCount.textContent = String(count);
 }
 
@@ -1397,7 +1389,7 @@ function refreshSelectionUi() {
 }
 
 function clearActivitySelection() {
-  selectedActivityIds.clear();
+  appState.selectedActivityIds.clear();
   refreshSelectionUi();
 }
 
@@ -1412,9 +1404,9 @@ function runtimeMode() {
 }
 
 function updateCatalogSemantics() {
-  const activeTab = catalogTab === "sites"
+  const activeTab = appState.catalogTab === "sites"
     ? dom.sitesTab
-    : catalogTab === "responsibles"
+    : appState.catalogTab === "responsibles"
       ? dom.responsiblesTab
       : dom.quarantineTab;
   dom.catalogList.setAttribute("aria-labelledby", activeTab.id);
@@ -1436,10 +1428,10 @@ function applyDesignContract() {
 }
 
 function renderCalendarIdentity() {
-  const coordinator = appDocument.calendarMeta.coordinator;
+  const coordinator = appState.appDocument.calendarMeta.coordinator;
   dom.calendarIdentity.textContent = coordinator
-    ? `${appDocument.calendarMeta.name} · ${coordinator}`
-    : appDocument.calendarMeta.name;
+    ? `${appState.appDocument.calendarMeta.name} · ${coordinator}`
+    : appState.appDocument.calendarMeta.name;
   dom.runtimeModeLabel.textContent = CLOUD_MODE
     ? "Los datos se guardan en la base compartida de Supabase. Descarga copias JSON como respaldo adicional."
     : "Los datos se guardan en este navegador. Descarga una copia para conservarlos.";
@@ -1454,8 +1446,8 @@ function renderAll() {
   renderBackupReminder();
   renderAccessMode();
   renderCloudCalendarSwitcher();
-  if (activeDrawer?.type === "activity") renderActivityDrawer(activeDrawer.id);
-  if (activeDrawer?.type === "day") renderDayDrawer(activeDrawer.date);
+  if (appState.activeDrawer?.type === "activity") renderActivityDrawer(appState.activeDrawer.id);
+  if (appState.activeDrawer?.type === "day") renderDayDrawer(appState.activeDrawer.date);
 }
 
 function updateCatalogPanelState() {
@@ -1464,27 +1456,27 @@ function updateCatalogPanelState() {
     ["responsibles", dom.responsiblesTab],
     ["quarantine", dom.quarantineTab]
   ]) {
-    const selected = catalogTab === tabName;
+    const selected = appState.catalogTab === tabName;
     tabElement.classList.toggle("active", selected);
     tabElement.setAttribute("aria-selected", String(selected));
   }
-  const quarantineCount = appDocument.activities.filter((activity) => isQuarantineActivity(activity)).length;
+  const quarantineCount = appState.appDocument.activities.filter((activity) => isQuarantineActivity(activity)).length;
   dom.quarantineCount.textContent = String(quarantineCount);
   updateCatalogSemantics();
-  dom.catalogList.classList.toggle("pending-drop-zone", catalogTab === "quarantine");
-  dom.dragHint.textContent = catalogTab === "sites"
+  dom.catalogList.classList.toggle("pending-drop-zone", appState.catalogTab === "quarantine");
+  dom.dragHint.textContent = appState.catalogTab === "sites"
     ? "Arrastra un cliente o una sede hasta un día."
-    : catalogTab === "responsibles"
+    : appState.catalogTab === "responsibles"
       ? "Los colores distinguen nómina y contratistas."
       : "Arrastra una tarjeta del calendario hasta la zona Pendiente o un pendiente hasta una fecha.";
-  dom.newQuarantineButton.hidden = catalogTab !== "quarantine";
-  dom.newCatalogButton.hidden = catalogTab === "quarantine";
+  dom.newQuarantineButton.hidden = appState.catalogTab !== "quarantine";
+  dom.newCatalogButton.hidden = appState.catalogTab === "quarantine";
 }
 
 function renderQuarantineCatalog(query) {
   const fragment = document.createDocumentFragment();
   const maps = lookupMaps();
-  const items = appDocument.activities
+  const items = appState.appDocument.activities
     .filter((activity) => isQuarantineActivity(activity))
     .filter((activity) => matchesActivityFilters(activity, maps))
     .filter((activity) => !query || activitySearchText(activity, maps).includes(query))
@@ -1495,7 +1487,7 @@ function renderQuarantineCatalog(query) {
     const card = buildActivityCard(activity, maps, { quarantine: true });
     const assign = createElement("button", "button small quarantine-assign", "Asignar fecha");
     assign.type = "button";
-    assign.disabled = !hasEditControl;
+    assign.disabled = !appState.hasEditControl;
     assign.addEventListener("click", (event) => {
       event.stopPropagation();
       openQuarantineAssignDialog(activity.id);
@@ -1518,11 +1510,11 @@ function renderQuarantineCatalog(query) {
 }
 
 function appendSiteCatalog(fragment, query) {
-  const activeClients = appDocument.catalog.clients
+  const activeClients = appState.appDocument.catalog.clients
     .filter((client) => client.active !== false)
     .sort((left, right) => left.name.localeCompare(right.name, "es"));
   for (const client of activeClients) {
-    const clientSites = appDocument.catalog.sites
+    const clientSites = appState.appDocument.catalog.sites
       .filter((site) => site.clientId === client.id && site.active !== false)
       .filter((site) => !query || normalizeText(client.name + " " + site.name + " " + site.city).includes(query))
       .sort((left, right) => left.name.localeCompare(right.name, "es"));
@@ -1530,7 +1522,7 @@ function appendSiteCatalog(fragment, query) {
 
     const group = createElement("section", "catalog-client-group");
     const clientRow = createElement("div", "catalog-client");
-    clientRow.draggable = hasEditControl;
+    clientRow.draggable = appState.hasEditControl;
     clientRow.dataset.dragType = "client";
     clientRow.dataset.clientId = client.id;
     clientRow.title = "Arrastrar cliente al calendario";
@@ -1538,7 +1530,7 @@ function appendSiteCatalog(fragment, query) {
     clientRow.append(createElement("span", "", client.name));
     const editClient = createElement("button", "mini-edit", "✎");
     editClient.type = "button";
-    editClient.disabled = !hasEditControl;
+    editClient.disabled = !appState.hasEditControl;
     editClient.title = "Editar " + client.name;
     editClient.setAttribute("aria-label", "Editar cliente " + client.name);
     editClient.addEventListener("click", (event) => {
@@ -1551,7 +1543,7 @@ function appendSiteCatalog(fragment, query) {
 
     for (const site of clientSites) {
       const row = createElement("div", "catalog-site");
-      row.draggable = hasEditControl;
+      row.draggable = appState.hasEditControl;
       row.dataset.dragType = "site";
       row.dataset.siteId = site.id;
       row.title = "Arrastrar sede al calendario";
@@ -1562,7 +1554,7 @@ function appendSiteCatalog(fragment, query) {
       row.append(main);
       const edit = createElement("button", "mini-edit", "✎");
       edit.type = "button";
-      edit.disabled = !hasEditControl;
+      edit.disabled = !appState.hasEditControl;
       edit.title = "Editar " + site.name;
       edit.setAttribute("aria-label", "Editar sede " + site.name);
       edit.addEventListener("click", (event) => {
@@ -1578,7 +1570,7 @@ function appendSiteCatalog(fragment, query) {
 }
 
 function appendResponsibleCatalog(fragment, query) {
-  const responsibles = appDocument.catalog.responsibles
+  const responsibles = appState.appDocument.catalog.responsibles
     .filter((item) => item.active !== false)
     .filter((item) => !query || normalizeText(
       item.name + " " + item.company + " " + item.baseCity + " " + item.group
@@ -1614,7 +1606,7 @@ function appendResponsibleCatalog(fragment, query) {
 function renderCatalog() {
   updateCatalogPanelState();
   const query = normalizeText(dom.catalogSearch.value);
-  if (catalogTab === "quarantine") {
+  if (appState.catalogTab === "quarantine") {
     renderQuarantineCatalog(query);
     return;
   }
@@ -1623,7 +1615,7 @@ function renderCatalog() {
   dom.emptyCatalog.querySelector("strong").textContent = "Aún no hay catálogo";
   dom.emptyCatalog.querySelector("p").textContent = "Importa la Base Operativa o crea tus primeros registros manualmente.";
   const fragment = document.createDocumentFragment();
-  if (catalogTab === "sites") appendSiteCatalog(fragment, query);
+  if (appState.catalogTab === "sites") appendSiteCatalog(fragment, query);
   else appendResponsibleCatalog(fragment, query);
 
   dom.catalogList.replaceChildren(fragment);
@@ -1657,7 +1649,7 @@ function clearPlanningBucketDropState() {
 }
 
 function handlePlanningBucketDragOver(event) {
-  if (!hasEditControl || catalogTab !== "quarantine") return;
+  if (!appState.hasEditControl || appState.catalogTab !== "quarantine") return;
   const payload = dragPayloadFromEvent(event);
   if (payload?.type !== "activity") return;
   event.preventDefault();
@@ -1672,7 +1664,7 @@ function handlePlanningBucketDragLeave(event) {
 function handlePlanningBucketDrop(event) {
   event.preventDefault();
   clearPlanningBucketDropState();
-  if (!hasEditControl || catalogTab !== "quarantine") return;
+  if (!appState.hasEditControl || appState.catalogTab !== "quarantine") return;
   const payload = dragPayloadFromEvent(event);
   dragContext = null;
   if (payload?.type !== "activity") return;
@@ -1680,7 +1672,7 @@ function handlePlanningBucketDrop(event) {
     showToast("Pendiente se maneja una tarjeta a la vez.", { type: "error" });
     return;
   }
-  const activity = appDocument.activities.find((item) => item.id === payload.anchorId);
+  const activity = appState.appDocument.activities.find((item) => item.id === payload.anchorId);
   if (!activity || isQuarantineActivity(activity)) return;
   openQuarantineDialog(activity.id);
 }
@@ -1689,8 +1681,8 @@ function appendActivityCardSelection(card, activity, quarantine) {
   const checkbox = document.createElement("input");
   checkbox.type = "checkbox";
   checkbox.className = "activity-select";
-  checkbox.checked = selectedActivityIds.has(activity.id);
-  checkbox.disabled = !hasEditControl || quarantine;
+  checkbox.checked = appState.selectedActivityIds.has(activity.id);
+  checkbox.disabled = !appState.hasEditControl || quarantine;
   checkbox.hidden = quarantine;
   checkbox.title = quarantine ? "Las operaciones Pendiente son individuales" : "Seleccionar tarjeta";
   checkbox.setAttribute("aria-label", "Seleccionar tarjeta");
@@ -1710,12 +1702,12 @@ function bindActivityCardInteractions(card, activity) {
     renderActivityDrawer(activity.id);
   });
   card.addEventListener("dragstart", (event) => {
-    if (!hasEditControl) {
+    if (!appState.hasEditControl) {
       event.preventDefault();
       return;
     }
-    const ids = selectedActivityIds.has(activity.id) && selectedActivityIds.size > 1
-      ? [...selectedActivityIds]
+    const ids = appState.selectedActivityIds.has(activity.id) && appState.selectedActivityIds.size > 1
+      ? [...appState.selectedActivityIds]
       : [activity.id];
     const payload = { type: "activity", activityIds: ids, anchorId: activity.id };
     dragContext = payload;
@@ -1755,7 +1747,7 @@ function buildActivityCard(activity, maps, { quarantine = false } = {}) {
     quarantine ? PLANNING_BUCKETS.quarantine : ""
   ].filter(Boolean).join(" · ");
   const card = createElement("article", `activity-card ${presentation.responsibles.visualVariant} ${activity.status.replaceAll("_", "-")}${quarantine ? " quarantine-card" : ""}`);
-  card.draggable = hasEditControl;
+  card.draggable = appState.hasEditControl;
   card.dataset.activityId = activity.id;
   card.dataset.serviceCode = serviceCode;
   card.dataset.responsibleCount = String(presentation.responsibles.count);
@@ -1764,7 +1756,7 @@ function buildActivityCard(activity, maps, { quarantine = false } = {}) {
     "aria-label",
     presentation.accessibleLabel
   );
-  if (selectedActivityIds.has(activity.id)) card.classList.add("selected");
+  if (appState.selectedActivityIds.has(activity.id)) card.classList.add("selected");
 
   appendActivityCardSelection(card, activity, quarantine);
 
@@ -1799,7 +1791,7 @@ function buildActivityCard(activity, maps, { quarantine = false } = {}) {
     renderActivityDrawer(activity.id);
   });
   flags.append(openDetail);
-  if (!quarantine && hasEditControl && activity.status !== "completed" && activity.status !== "cancelled") {
+  if (!quarantine && appState.hasEditControl && activity.status !== "completed" && activity.status !== "cancelled") {
     const complete = createElement("button", "quick-complete", "✓");
     complete.type = "button";
     complete.title = "Marcar como terminada";
@@ -1817,8 +1809,8 @@ function buildActivityCard(activity, maps, { quarantine = false } = {}) {
 }
 
 function selectMobileAgendaDate(date) {
-  mobileAgendaDate = date;
-  appDocument.settings.currentDate = date;
+  appState.mobileAgendaDate = date;
+  appState.appDocument.settings.currentDate = date;
   if (dom.mobileMonthDialog.open) closeMobileMonthPicker({ restoreFocus: false });
   renderCalendar();
   scheduleSave();
@@ -1826,19 +1818,19 @@ function selectMobileAgendaDate(date) {
 
 function changeMobileAgendaDay(delta) {
   selectMobileAgendaDate(addDaysISO(
-    mobileAgendaDate || appDocument.settings.currentDate || todayInBogota(),
+    appState.mobileAgendaDate || appState.appDocument.settings.currentDate || todayInBogota(),
     delta
   ));
 }
 
 function renderMobileAgenda(date, items, maps, holiday) {
-  mobileAgendaDate = date;
+  appState.mobileAgendaDate = date;
   dom.mobileAgendaTitle.textContent = formatDisplayDate(date, { weekday: "long" });
   dom.mobileAgendaMeta.textContent = [
     holiday?.name,
     `${items.length} actividad${items.length === 1 ? "" : "es"} visible${items.length === 1 ? "" : "s"}`
   ].filter(Boolean).join(" · ");
-  dom.mobileAgendaAddButton.disabled = !hasEditControl;
+  dom.mobileAgendaAddButton.disabled = !appState.hasEditControl;
   dom.mobileAgendaExportButton.disabled = !date;
   dom.mobileAgendaExportButton.title = date
     ? `Descargar imagen de ${formatDisplayDate(date)}`
@@ -1924,7 +1916,7 @@ function buildDayNumberButton(date, preferredFocusDate, gridDates) {
   number.setAttribute("aria-label", number.title);
   number.tabIndex = date === preferredFocusDate ? 0 : -1;
   number.addEventListener("focus", () => {
-    calendarFocusDate = date;
+    appState.calendarFocusDate = date;
   });
   number.addEventListener("click", () => {
     if (compactLayoutQuery?.matches) selectMobileAgendaDate(date);
@@ -1944,7 +1936,7 @@ function buildDayNumberButton(date, preferredFocusDate, gridDates) {
     event.preventDefault();
     const targetDate = addDaysISO(date, offsets[event.key]);
     if (!gridDates.includes(targetDate)) return;
-    calendarFocusDate = targetDate;
+    appState.calendarFocusDate = targetDate;
     number.tabIndex = -1;
     const target = dom.calendarGrid.querySelector(`[data-date="${targetDate}"] .day-number`);
     if (target) {
@@ -1959,7 +1951,7 @@ function bindDayCardReorder(cardContainer, date, activitiesByDate) {
   const canReorderPayload = (payload) => {
     const itemsForDate = activitiesByDate.get(date) ?? [];
     const anchor = payload?.type === "activity"
-      ? appDocument.activities.find((activity) => activity.id === payload.anchorId)
+      ? appState.appDocument.activities.find((activity) => activity.id === payload.anchorId)
       : null;
     if (!anchor || hasActiveActivityFilters() || isQuarantineActivity(anchor) || anchor.date !== date) {
       return false;
@@ -2007,7 +1999,7 @@ function bindCalendarCellInteractions(cell, date, holidays) {
       selectMobileAgendaDate(date);
       return;
     }
-    if (!hasEditControl) return;
+    if (!appState.hasEditControl) return;
     openActivityDialog({ date });
   });
 }
@@ -2075,10 +2067,10 @@ function renderCalendar() {
   dom.mobileMonthTitle.textContent = dom.monthTitle.textContent;
   const gridDates = monthGridDates(year, month);
   const years = [...new Set(gridDates.map((date) => Number(date.slice(0, 4))))];
-  const holidays = holidayMapForYears(years, appDocument.holidayOverrides);
+  const holidays = holidayMapForYears(years, appState.appDocument.holidayOverrides);
   const maps = lookupMaps();
   const activitiesByDate = new Map();
-  for (const activity of appDocument.activities) {
+  for (const activity of appState.appDocument.activities) {
     if (isQuarantineActivity(activity) || !activity.date) continue;
     if (!matchesActivityFilters(activity, maps)) continue;
     const items = activitiesByDate.get(activity.date) ?? [];
@@ -2089,16 +2081,16 @@ function renderCalendar() {
 
   const today = todayInBogota();
   const fragment = document.createDocumentFragment();
-  const preferredFocusDate = gridDates.includes(calendarFocusDate)
-    ? calendarFocusDate
-    : gridDates.includes(appDocument.settings.currentDate)
-      ? appDocument.settings.currentDate
+  const preferredFocusDate = gridDates.includes(appState.calendarFocusDate)
+    ? appState.calendarFocusDate
+    : gridDates.includes(appState.appDocument.settings.currentDate)
+      ? appState.appDocument.settings.currentDate
       : gridDates.find((date) => Number(date.slice(5, 7)) === month) ?? gridDates[0];
-  calendarFocusDate = preferredFocusDate;
-  const agendaDate = gridDates.includes(mobileAgendaDate)
-    ? mobileAgendaDate
-    : gridDates.includes(appDocument.settings.currentDate)
-      ? appDocument.settings.currentDate
+  appState.calendarFocusDate = preferredFocusDate;
+  const agendaDate = gridDates.includes(appState.mobileAgendaDate)
+    ? appState.mobileAgendaDate
+    : gridDates.includes(appState.appDocument.settings.currentDate)
+      ? appState.appDocument.settings.currentDate
       : preferredFocusDate;
   for (const date of gridDates) {
     fragment.append(buildCalendarDayCell({
@@ -2133,7 +2125,7 @@ function renderQuarantineAssignWarning() {
     dom.quarantineAssignWarning.replaceChildren();
     return;
   }
-  const holidays = holidayMapForYears([Number(date.slice(0, 4))], appDocument.holidayOverrides);
+  const holidays = holidayMapForYears([Number(date.slice(0, 4))], appState.appDocument.holidayOverrides);
   const validation = validatePlanningDate(date, holidays);
   dom.quarantineAssignWarning.hidden = validation.valid;
   dom.quarantineAssignWarning.replaceChildren();
@@ -2155,20 +2147,20 @@ function parseISODateSafely(value) {
 }
 
 function openQuarantineAssignDialog(activityId, date = null) {
-  const activity = appDocument.activities.find((item) => item.id === activityId);
-  if (!activity || !isQuarantineActivity(activity) || !hasEditControl) return;
+  const activity = appState.appDocument.activities.find((item) => item.id === activityId);
+  if (!activity || !isQuarantineActivity(activity) || !appState.hasEditControl) return;
   pendingQuarantineAssignId = activityId;
   const maps = lookupMaps();
   const client = maps.clients.get(activity.clientId);
   dom.quarantineAssignSummary.textContent = `${client?.name ?? SERVICE_TYPES[activity.serviceType] ?? "Actividad"}. Elige una fecha laborable para devolverla al calendario.`;
-  dom.quarantineAssignDate.value = date || appDocument.settings.currentDate || todayInBogota();
+  dom.quarantineAssignDate.value = date || appState.appDocument.settings.currentDate || todayInBogota();
   showFormErrors(dom.quarantineAssignErrors, []);
   renderQuarantineAssignWarning();
   openDialog("quarantineAssignDialog");
 }
 
 function applyQuarantineAssignment(activityId, date) {
-  const holidays = holidayMapForYears([Number(date.slice(0, 4))], appDocument.holidayOverrides);
+  const holidays = holidayMapForYears([Number(date.slice(0, 4))], appState.appDocument.holidayOverrides);
   const validation = validatePlanningDate(date, holidays);
   if (!validation.valid && !window.confirm(`${validation.reason}\n\n¿Asignar de todos modos?`)) return false;
   mutateWithContract("activity.assign-date", {
@@ -2181,7 +2173,7 @@ function applyQuarantineAssignment(activityId, date) {
 
 function handleCalendarDrop(event, date, holidayMap) {
   event.preventDefault();
-  if (!hasEditControl) return;
+  if (!appState.hasEditControl) return;
   event.currentTarget.classList.remove("drag-over");
   let payload = dragContext;
   if (!payload) {
@@ -2197,12 +2189,12 @@ function handleCalendarDrop(event, date, holidayMap) {
     return;
   }
   if (payload.type === "site") {
-    const site = appDocument.catalog.sites.find((item) => item.id === payload.siteId);
+    const site = appState.appDocument.catalog.sites.find((item) => item.id === payload.siteId);
     openActivityDialog({ date, clientId: site?.clientId, siteId: payload.siteId });
     return;
   }
   if (payload.type === "activity") {
-    const anchor = appDocument.activities.find((item) => item.id === payload.anchorId);
+    const anchor = appState.appDocument.activities.find((item) => item.id === payload.anchorId);
     if (!anchor) return;
     if (isQuarantineActivity(anchor)) {
       if (payload.activityIds.length !== 1) {
@@ -2227,14 +2219,14 @@ function handleCalendarDrop(event, date, holidayMap) {
 }
 
 function hasActiveActivityFilters() {
-  const filters = appDocument.settings.filters ?? {};
+  const filters = appState.appDocument.settings.filters ?? {};
   return Boolean(filters.query?.trim()) || [
     "cities", "clients", "sites", "responsibles", "serviceTypes", "statuses", "planningBuckets"
   ].some((key) => Array.isArray(filters[key]) && filters[key].length) || Boolean(filters.dateFrom || filters.dateTo);
 }
 
 function calendarActivitiesForDate(date, maps = lookupMaps()) {
-  return appDocument.activities
+  return appState.appDocument.activities
     .filter((activity) => !isQuarantineActivity(activity) && activity.date === date)
     .sort(compareActivityOrder);
 }
@@ -2250,7 +2242,7 @@ function sameDayReorderPayload(payload, targetActivity) {
   if (!payload || payload.type !== "activity" || !payload.activityIds?.length || hasActiveActivityFilters()) return false;
   if (payload.activityIds.includes(targetActivity.id)) return false;
   const selected = payload.activityIds
-    .map((id) => appDocument.activities.find((activity) => activity.id === id))
+    .map((id) => appState.appDocument.activities.find((activity) => activity.id === id))
     .filter(Boolean);
   return selected.length === payload.activityIds.length && selected.every((activity) => (
     !isQuarantineActivity(activity) && activity.date && activity.date === targetActivity.date
@@ -2281,8 +2273,8 @@ function handleActivityCardDragLeave(event) {
 
 function applyActivityReorder(payload, targetId, position) {
   if (!payload?.activityIds?.length) return;
-  const target = targetId ? appDocument.activities.find((activity) => activity.id === targetId) : null;
-  const anchor = appDocument.activities.find((activity) => activity.id === payload.anchorId);
+  const target = targetId ? appState.appDocument.activities.find((activity) => activity.id === targetId) : null;
+  const anchor = appState.appDocument.activities.find((activity) => activity.id === payload.anchorId);
   const targetDate = target?.date ?? anchor?.date;
   if (!targetDate) return;
   try {
@@ -2353,8 +2345,8 @@ function applyPendingDrop(action) {
 }
 
 function openSeriesRangeDialog(activityId, { fromDate = null, toDate = null } = {}) {
-  const activity = appDocument.activities.find((item) => item.id === activityId);
-  if (!activity || !hasEditControl || isQuarantineActivity(activity)) return;
+  const activity = appState.appDocument.activities.find((item) => item.id === activityId);
+  if (!activity || !appState.hasEditControl || isQuarantineActivity(activity)) return;
   pendingSeriesRangeActivityId = activityId;
   seriesRangeForcedDates = new Set();
   const start = fromDate || activity.date;
@@ -2371,7 +2363,7 @@ function openSeriesRangeDialog(activityId, { fromDate = null, toDate = null } = 
 }
 
 function updateSeriesRangePreview() {
-  const activity = appDocument.activities.find((item) => item.id === pendingSeriesRangeActivityId);
+  const activity = appState.appDocument.activities.find((item) => item.id === pendingSeriesRangeActivityId);
   const fromDate = dom.seriesRangeFrom.value;
   const toDate = dom.seriesRangeTo.value;
   const endDate = toDate || fromDate;
@@ -2383,13 +2375,13 @@ function updateSeriesRangePreview() {
     dom.seriesRangePreview.replaceChildren();
     return;
   }
-  const holidays = holidayMapForRange(fromDate, endDate, appDocument.holidayOverrides);
+  const holidays = holidayMapForRange(fromDate, endDate, appState.appDocument.holidayOverrides);
   const generated = generateSeriesDates(fromDate, endDate, holidays, {
     includeAllNonWorking: !isRange || dom.seriesRangeIncludeNonWorking.checked,
     forceIncludeDates: isRange ? [...seriesRangeForcedDates] : []
   });
   const existing = new Set(
-    appDocument.activities
+    appState.appDocument.activities
       .filter((item) => item.seriesId && item.seriesId === activity.seriesId)
       .map((item) => item.date)
   );
@@ -2464,13 +2456,13 @@ function applySeriesRangeAction(mode) {
 }
 
 function updateActivityDateActionWarning() {
-  const activity = appDocument.activities.find((item) => item.id === pendingTouchActivityId);
+  const activity = appState.appDocument.activities.find((item) => item.id === pendingTouchActivityId);
   const date = dom.activityDateActionDate.value;
   if (!activity || !date) return;
   const sameDate = activity.date === date;
   dom.touchMoveButton.disabled = sameDate;
   dom.touchExtendButton.disabled = sameDate;
-  const holidays = holidayMapForYears([Number(date.slice(0, 4))], appDocument.holidayOverrides);
+  const holidays = holidayMapForYears([Number(date.slice(0, 4))], appState.appDocument.holidayOverrides);
   const holiday = holidays.get(date);
   if (sameDate) {
     dom.activityDateActionWarning.textContent = "La fecha elegida ya pertenece a esta tarjeta. Puedes duplicarla, pero mover o ampliar no haría cambios.";
@@ -2486,8 +2478,8 @@ function updateActivityDateActionWarning() {
 }
 
 function openActivityDateActionDialog(activityId) {
-  const activity = appDocument.activities.find((item) => item.id === activityId);
-  if (!activity || !hasEditControl) return;
+  const activity = appState.appDocument.activities.find((item) => item.id === activityId);
+  if (!activity || !appState.hasEditControl) return;
   pendingTouchActivityId = activityId;
   dom.activityDateActionSummary.textContent = `Actividad del ${formatDisplayDate(activity.date)}. Elige otra fecha y luego Mover, Duplicar o Ampliar.`;
   dom.activityDateActionDate.value = addDaysISO(activity.date, 1);
@@ -2496,10 +2488,10 @@ function openActivityDateActionDialog(activityId) {
 }
 
 function applyTouchDateAction(action) {
-  const activity = appDocument.activities.find((item) => item.id === pendingTouchActivityId);
+  const activity = appState.appDocument.activities.find((item) => item.id === pendingTouchActivityId);
   const date = dom.activityDateActionDate.value;
   if (!activity || !date) return;
-  const holidayMap = holidayMapForYears([Number(date.slice(0, 4))], appDocument.holidayOverrides);
+  const holidayMap = holidayMapForYears([Number(date.slice(0, 4))], appState.appDocument.holidayOverrides);
   pendingDrop = {
     type: "activity",
     activityIds: [activity.id],
@@ -2513,10 +2505,10 @@ function applyTouchDateAction(action) {
 }
 
 function toggleActivitySelection(activityId, force) {
-  if (!hasEditControl) return;
-  const shouldSelect = force ?? !selectedActivityIds.has(activityId);
-  if (shouldSelect) selectedActivityIds.add(activityId);
-  else selectedActivityIds.delete(activityId);
+  if (!appState.hasEditControl) return;
+  const shouldSelect = force ?? !appState.selectedActivityIds.has(activityId);
+  if (shouldSelect) appState.selectedActivityIds.add(activityId);
+  else appState.selectedActivityIds.delete(activityId);
   renderCalendar();
   renderSelectionBar();
 }
@@ -2538,8 +2530,8 @@ function detailItem(label, content, { wide = false } = {}) {
 }
 
 function openQuarantineDialog(activityId) {
-  const activity = appDocument.activities.find((item) => item.id === activityId);
-  if (!activity || isQuarantineActivity(activity) || !hasEditControl) return;
+  const activity = appState.appDocument.activities.find((item) => item.id === activityId);
+  if (!activity || isQuarantineActivity(activity) || !appState.hasEditControl) return;
   pendingQuarantineActivityId = activityId;
   const maps = lookupMaps();
   const client = maps.clients.get(activity.clientId);
@@ -2554,7 +2546,7 @@ function openQuarantineDialog(activityId) {
 
 function handleQuarantineSubmit(event) {
   event.preventDefault();
-  const activity = appDocument.activities.find((item) => item.id === pendingQuarantineActivityId);
+  const activity = appState.appDocument.activities.find((item) => item.id === pendingQuarantineActivityId);
   if (!activity) return;
   const scope = dom.quarantineForm.querySelector('input[name="quarantineScope"]:checked')?.value ?? "single";
   if (scope === "series" && !window.confirm("Toda la actividad se convertirá en un solo Pendiente y las demás fechas se eliminarán. ¿Continuar?")) {
@@ -2597,31 +2589,31 @@ function appendActivityDrawerActions(body, activity, activityId) {
   const actions = createElement("div", "detail-actions");
   const edit = createElement("button", "button small", "Editar tarjeta");
   edit.type = "button";
-  edit.disabled = !hasEditControl;
+  edit.disabled = !appState.hasEditControl;
   edit.addEventListener("click", () => openActivityDialog({ activityId }));
   const quarantineActivity = isQuarantineActivity(activity);
   const organizeLabel = quarantineActivity ? "Asignar fecha" : "Mover · Duplicar · Ampliar";
   const organize = createElement("button", "button small", organizeLabel);
   organize.type = "button";
-  organize.disabled = !hasEditControl;
+  organize.disabled = !appState.hasEditControl;
   organize.addEventListener("click", () => quarantineActivity
     ? openQuarantineAssignDialog(activityId)
     : openActivityDateActionDialog(activityId));
   if (!quarantineActivity && ["scheduled", "confirmed"].includes(activity.status)) {
     const quarantine = createElement("button", "button small", "Enviar a Pendiente");
     quarantine.type = "button";
-    quarantine.disabled = !hasEditControl;
+    quarantine.disabled = !appState.hasEditControl;
     quarantine.addEventListener("click", () => openQuarantineDialog(activityId));
     actions.append(quarantine);
   }
   const remove = createElement("button", "button small ghost", "Eliminar");
   remove.type = "button";
-  remove.disabled = !hasEditControl;
+  remove.disabled = !appState.hasEditControl;
   remove.addEventListener("click", () => deleteActivity(activityId));
   actions.append(edit, organize, remove);
   body.append(actions);
 
-  if (!quarantineActivity && activity.date && hasEditControl) {
+  if (!quarantineActivity && activity.date && appState.hasEditControl) {
     const order = calendarActivitiesForDate(activity.date);
     const index = order.findIndex((item) => item.id === activity.id);
     const orderActions = createElement("div", "detail-actions reorder-actions");
@@ -2655,7 +2647,7 @@ function appendActivityStatusEditor(body, activity, activityId) {
   const statusSelect = document.createElement("select");
   statusSelect.id = "drawerStatusSelect";
   statusSelect.setAttribute("aria-label", "Nuevo estado de la actividad");
-  statusSelect.disabled = !hasEditControl;
+  statusSelect.disabled = !appState.hasEditControl;
   for (const [value, label] of Object.entries(ACTIVITY_STATUSES)) {
     if (value !== "to_schedule") statusSelect.append(option(value, label));
   }
@@ -2670,13 +2662,13 @@ function appendActivityStatusEditor(body, activity, activityId) {
     input.name = "drawerStatusScope";
     input.value = value;
     input.checked = value === "single";
-    input.disabled = !hasEditControl;
+    input.disabled = !appState.hasEditControl;
     labelElement.append(input, createElement("span", "", label));
     scopeRow.append(labelElement);
   }
   const apply = createElement("button", "button primary small", "Aplicar estado");
   apply.type = "button";
-  apply.disabled = !hasEditControl;
+  apply.disabled = !appState.hasEditControl;
   apply.addEventListener("click", () => {
     const scope = scopeRow.querySelector("input:checked")?.value ?? "single";
     updateActivityStatus(activityId, statusSelect.value, scope);
@@ -2686,12 +2678,12 @@ function appendActivityStatusEditor(body, activity, activityId) {
 }
 
 function renderActivityDrawer(activityId) {
-  const activity = appDocument.activities.find((item) => item.id === activityId);
+  const activity = appState.appDocument.activities.find((item) => item.id === activityId);
   if (!activity) {
     closeDrawer();
     return;
   }
-  activeDrawer = { type: "activity", id: activityId };
+  appState.activeDrawer = { type: "activity", id: activityId };
   const maps = lookupMaps();
   const client = maps.clients.get(activity.clientId);
   const site = maps.sites.get(activity.siteId);
@@ -2771,7 +2763,7 @@ function renderActivityDrawer(activityId) {
   appendActivityStatusEditor(body, activity, activityId);
 
   if (activity.seriesId) {
-    const seriesItems = appDocument.activities
+    const seriesItems = appState.appDocument.activities
       .filter((item) => item.seriesId === activity.seriesId)
       .sort((a, b) => compareISODate(a.date, b.date));
     body.append(detailItem(
@@ -2793,14 +2785,14 @@ function renderActivityDrawer(activityId) {
 }
 
 function renderDayDrawer(date) {
-  activeDrawer = { type: "day", date };
+  appState.activeDrawer = { type: "day", date };
   dom.drawerEyebrow.textContent = "Agenda del día";
   dom.drawerTitle.textContent = formatDisplayDate(date, { weekday: "long" });
   const maps = lookupMaps();
   const allItems = calendarActivitiesForDate(date, maps);
   const items = allItems.filter((activity) => matchesActivityFilters(activity, maps));
   const body = createElement("div", "detail-grid day-detail-grid");
-  const reorderEnabled = hasEditControl && !hasActiveActivityFilters() && items.length > 1;
+  const reorderEnabled = appState.hasEditControl && !hasActiveActivityFilters() && items.length > 1;
   if (!items.length) {
     body.append(createElement(
       "p",
@@ -2808,7 +2800,7 @@ function renderDayDrawer(date) {
       allItems.length ? "No hay actividades visibles con los filtros activos." : "No hay actividades programadas."
     ));
   }
-  if (items.length > 1 && hasEditControl) {
+  if (items.length > 1 && appState.hasEditControl) {
     body.append(createElement(
       "p",
       "field-note day-reorder-hint",
@@ -2830,7 +2822,7 @@ function renderDayDrawer(date) {
   });
   const add = createElement("button", "button primary", "Nueva actividad en esta fecha");
   add.type = "button";
-  add.disabled = !hasEditControl;
+  add.disabled = !appState.hasEditControl;
   add.addEventListener("click", () => openActivityDialog({ date }));
   dayActions.append(exportButton, add);
   body.append(dayActions);
@@ -2839,7 +2831,7 @@ function renderDayDrawer(date) {
 }
 
 function moveActivityWithinDay(activityId, direction) {
-  const activity = appDocument.activities.find((item) => item.id === activityId);
+  const activity = appState.appDocument.activities.find((item) => item.id === activityId);
   if (!activity?.date || isQuarantineActivity(activity)) return;
   const items = calendarActivitiesForDate(activity.date);
   const index = items.findIndex((item) => item.id === activityId);
@@ -2857,7 +2849,7 @@ function moveActivityWithinDay(activityId, direction) {
 
 function updateActivityStatus(activityId, status, scope) {
   try {
-    const count = activityIdsForScope(appDocument, activityId, scope).length;
+    const count = activityIdsForScope(appState.appDocument, activityId, scope).length;
     mutateWithContract("activity.status", { activityId, status, scope }, `Estado actualizado en ${count} tarjeta${count === 1 ? "" : "s"}`);
   } catch (error) {
     showToast(error.message, { type: "error" });
@@ -2865,21 +2857,21 @@ function updateActivityStatus(activityId, status, scope) {
 }
 
 function deleteActivity(activityId) {
-  if (!hasEditControl) {
+  if (!appState.hasEditControl) {
     showToast("Este cronograma está disponible únicamente en modo de solo lectura.", { type: "error" });
     return;
   }
-  const activity = appDocument.activities.find((item) => item.id === activityId);
+  const activity = appState.appDocument.activities.find((item) => item.id === activityId);
   if (!activity) return;
   if (!window.confirm("¿Eliminar esta tarjeta? Las demás fechas de la actividad multidía no se modificarán.")) return;
   mutateWithContract("activity.delete", { activityIds: [activityId] }, "Tarjeta eliminada");
-  selectedActivityIds.delete(activityId);
+  appState.selectedActivityIds.delete(activityId);
   refreshSelectionUi();
   closeDrawer();
 }
 
 function populateActivitySelects({ clientId = "", siteId = "", responsibleIds = [] } = {}) {
-  const clients = appDocument.catalog.clients
+  const clients = appState.appDocument.catalog.clients
     .filter((item) => item.active !== false || item.id === clientId)
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
   setChildren(
@@ -2897,9 +2889,9 @@ function populateActivitySelects({ clientId = "", siteId = "", responsibleIds = 
   setChildren(
     dom.citySuggestions,
     ...[...new Set([
-      ...appDocument.catalog.cities.map((item) => item.name),
-      ...appDocument.catalog.sites.map((item) => item.city),
-      ...appDocument.catalog.responsibles.map((item) => item.baseCity)
+      ...appState.appDocument.catalog.cities.map((item) => item.name),
+      ...appState.appDocument.catalog.sites.map((item) => item.city),
+      ...appState.appDocument.catalog.responsibles.map((item) => item.baseCity)
     ].filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, "es"))
       .map((city) => option(city, city))
@@ -2908,7 +2900,7 @@ function populateActivitySelects({ clientId = "", siteId = "", responsibleIds = 
 }
 
 function populateSiteSelect(clientId, selectedSiteId = "") {
-  const sites = appDocument.catalog.sites
+  const sites = appState.appDocument.catalog.sites
     .filter((site) => (!clientId || site.clientId === clientId))
     .filter((site) => site.active !== false || site.id === selectedSiteId)
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
@@ -2930,9 +2922,9 @@ function renderResponsiblePicker(selectedIds = null) {
   );
   const city = dom.activityCity.value;
   const query = normalizeText(dom.responsibleSearch?.value || "");
-  const coverageIndex = createResponsibleCoverageIndex(appDocument.catalog.responsibles);
+  const coverageIndex = createResponsibleCoverageIndex(appState.appDocument.catalog.responsibles);
   const active = sortResponsiblesByCoverage(
-    appDocument.catalog.responsibles
+    appState.appDocument.catalog.responsibles
       .filter((item) => item.active !== false || checked.has(item.id))
       .filter((item) => {
         if (!query) return true;
@@ -2992,10 +2984,10 @@ function scheduleResponsiblePickerRender() {
 }
 
 function syncActivityLocationFromSite() {
-  const site = appDocument.catalog.sites.find((item) => item.id === dom.activitySite.value);
+  const site = appState.appDocument.catalog.sites.find((item) => item.id === dom.activitySite.value);
   if (site) {
     dom.activityClient.value = site.clientId || dom.activityClient.value;
-    dom.activityClientText.value = appDocument.catalog.clients.find((item) => item.id === site.clientId)?.name ?? dom.activityClientText.value;
+    dom.activityClientText.value = appState.appDocument.catalog.clients.find((item) => item.id === site.clientId)?.name ?? dom.activityClientText.value;
     dom.activitySiteText.value = site.name;
     dom.activityCity.value = site.city || dom.activityCity.value;
   }
@@ -3004,7 +2996,7 @@ function syncActivityLocationFromSite() {
 
 function resolveActivityClientText() {
   const value = safeText(dom.activityClientText.value, 160);
-  const client = appDocument.catalog.clients.find((item) => normalizeText(item.name) === normalizeText(value));
+  const client = appState.appDocument.catalog.clients.find((item) => normalizeText(item.name) === normalizeText(value));
   dom.activityClient.value = client?.id ?? "";
   populateSiteSelect(client?.id ?? "", "");
   renderResponsiblePicker();
@@ -3013,7 +3005,7 @@ function resolveActivityClientText() {
 function resolveActivitySiteText() {
   const value = safeText(dom.activitySiteText.value, 160);
   const clientId = dom.activityClient.value || null;
-  const site = appDocument.catalog.sites.find((item) => (
+  const site = appState.appDocument.catalog.sites.find((item) => (
     normalizeText(item.name) === normalizeText(value) && (!clientId || item.clientId === clientId)
   ));
   dom.activitySite.value = site?.id ?? "";
@@ -3049,7 +3041,7 @@ function setActivityFormMode(mode, planningBucket = "calendar") {
 }
 
 function openActivityDialog({ date = todayInBogota(), clientId = "", siteId = "", activityId = "", duplicateId = "", planningBucket = "calendar" } = {}) {
-  if (!hasEditControl) {
+  if (!appState.hasEditControl) {
     showToast("Este cronograma está disponible únicamente en modo de solo lectura.", { type: "error" });
     return;
   }
@@ -3057,9 +3049,9 @@ function openActivityDialog({ date = todayInBogota(), clientId = "", siteId = ""
   showFormErrors(dom.activityFormErrors, []);
   forcedRangeDates = new Set();
   const source = activityId
-    ? appDocument.activities.find((item) => item.id === activityId)
+    ? appState.appDocument.activities.find((item) => item.id === activityId)
     : duplicateId
-      ? appDocument.activities.find((item) => item.id === duplicateId)
+      ? appState.appDocument.activities.find((item) => item.id === duplicateId)
       : null;
   const mode = activityId ? "edit" : "create";
   const bucket = source?.planningBucket ?? planningBucket;
@@ -3079,8 +3071,8 @@ function openActivityDialog({ date = todayInBogota(), clientId = "", siteId = ""
     siteId: resolvedSite,
     responsibleIds: source?.responsibleIds ?? []
   });
-  dom.activityClientText.value = appDocument.catalog.clients.find((item) => item.id === resolvedClient)?.name ?? "";
-  dom.activitySiteText.value = appDocument.catalog.sites.find((item) => item.id === resolvedSite)?.name ?? "";
+  dom.activityClientText.value = appState.appDocument.catalog.clients.find((item) => item.id === resolvedClient)?.name ?? "";
+  dom.activitySiteText.value = appState.appDocument.catalog.sites.find((item) => item.id === resolvedSite)?.name ?? "";
   const linked = Boolean(source?.seriesId);
   dom.activityEditScopePanel.hidden = !(mode === "edit" && linked);
   dom.activityEditScope.value = "single";
@@ -3108,7 +3100,7 @@ function updateRangePreview() {
     dom.rangePreview.replaceChildren();
     return;
   }
-  const holidays = holidayMapForRange(startDate, endDate, appDocument.holidayOverrides);
+  const holidays = holidayMapForRange(startDate, endDate, appState.appDocument.holidayOverrides);
   const result = generateSeriesDates(startDate, endDate, holidays, {
     includeAllNonWorking: dom.includeNonWorking.checked,
     forceIncludeDates: [...forcedRangeDates]
@@ -3142,8 +3134,8 @@ function activityInputFromForm() {
   const responsibleIds = [...dom.responsiblePicker.querySelectorAll("input:checked")].map((input) => input.value);
   const clientName = safeText(dom.activityClientText.value, 160) || null;
   const siteName = safeText(dom.activitySiteText.value, 160) || null;
-  const client = appDocument.catalog.clients.find((item) => normalizeText(item.name) === normalizeText(clientName));
-  const site = appDocument.catalog.sites.find((item) => (
+  const client = appState.appDocument.catalog.clients.find((item) => normalizeText(item.name) === normalizeText(clientName));
+  const site = appState.appDocument.catalog.sites.find((item) => (
     normalizeText(item.name) === normalizeText(siteName) && (!client?.id || item.clientId === client.id)
   ));
   return {
@@ -3193,7 +3185,7 @@ function handleActivitySubmit(event) {
   }
   if (dom.activityDialog.dataset.mode === "edit") {
     const activityId = dom.activityId.value;
-    const existing = appDocument.activities.find((item) => item.id === activityId);
+    const existing = appState.appDocument.activities.find((item) => item.id === activityId);
     if (!existing) {
       showFormErrors(dom.activityFormErrors, ["La actividad ya no existe."]);
       return;
@@ -3237,7 +3229,7 @@ function populateCatalogClientSelect(selected = "") {
   setChildren(
     dom.catalogSiteClient,
     option("", "Selecciona un cliente"),
-    ...appDocument.catalog.clients
+    ...appState.appDocument.catalog.clients
       .filter((item) => item.active !== false || item.id === selected)
       .sort((a, b) => a.name.localeCompare(b.name, "es"))
       .map((item) => option(item.id, item.name))
@@ -3260,9 +3252,9 @@ function openCatalogDialog(type = "client", itemId = "") {
   setCatalogFieldVisibility(type);
   showFormErrors(dom.catalogFormErrors, []);
   let item = null;
-  if (type === "client") item = appDocument.catalog.clients.find((candidate) => candidate.id === itemId);
-  if (type === "site") item = appDocument.catalog.sites.find((candidate) => candidate.id === itemId);
-  if (type === "responsible") item = appDocument.catalog.responsibles.find((candidate) => candidate.id === itemId);
+  if (type === "client") item = appState.appDocument.catalog.clients.find((candidate) => candidate.id === itemId);
+  if (type === "site") item = appState.appDocument.catalog.sites.find((candidate) => candidate.id === itemId);
+  if (type === "responsible") item = appState.appDocument.catalog.responsibles.find((candidate) => candidate.id === itemId);
   dom.catalogDialogTitle.textContent = item ? "Editar registro" : "Nuevo registro";
 
   if (type === "client") {
@@ -3349,7 +3341,7 @@ function handleCatalogSubmit(event) {
 function renderHolidayDialog() {
   const { year } = currentMonthParts();
   dom.holidayYearTitle.textContent = `Festivos calculados de ${year}`;
-  const holidays = colombianHolidays(year, appDocument.holidayOverrides);
+  const holidays = colombianHolidays(year, appState.appDocument.holidayOverrides);
   const holidayFragment = document.createDocumentFragment();
   for (const holiday of holidays.filter((item) => item.occurrences.length)) {
     const row = createElement("div", "holiday-row");
@@ -3371,7 +3363,7 @@ function renderHolidayDialog() {
   dom.holidayList.replaceChildren(holidayFragment);
 
   const overrideFragment = document.createDocumentFragment();
-  const overrides = [...appDocument.holidayOverrides].sort((a, b) => compareISODate(a.date, b.date));
+  const overrides = [...appState.appDocument.holidayOverrides].sort((a, b) => compareISODate(a.date, b.date));
   for (const override of overrides) {
     const row = createElement("div", "override-row");
     row.append(createElement("time", "", override.date));
@@ -3408,7 +3400,7 @@ function handleHolidaySubmit(event) {
     reason: safeText(dom.overrideReason.value, 500),
   };
   const errors = validateHolidayOverride({ ...override, id: "preview" });
-  if (appDocument.holidayOverrides.some((item) => item.active !== false && item.date === override.date)) {
+  if (appState.appDocument.holidayOverrides.some((item) => item.active !== false && item.date === override.date)) {
     errors.push("Ya existe una excepción activa para esta fecha.");
   }
   if (errors.length) {
@@ -3424,8 +3416,8 @@ function handleHolidaySubmit(event) {
 }
 
 function openBulkMoveDialog() {
-  const activities = [...selectedActivityIds]
-    .map((id) => appDocument.activities.find((item) => item.id === id))
+  const activities = [...appState.selectedActivityIds]
+    .map((id) => appState.appDocument.activities.find((item) => item.id === id))
     .filter(Boolean)
     .sort((a, b) => compareISODate(a.date, b.date));
   if (!activities.length) return;
@@ -3441,7 +3433,7 @@ function updateBulkMoveWarning() {
     dom.bulkMoveWarning.hidden = true;
     return;
   }
-  const holidays = holidayMapForRange(target, target, appDocument.holidayOverrides);
+  const holidays = holidayMapForRange(target, target, appState.appDocument.holidayOverrides);
   const holiday = holidays.get(target);
   const nonWorking = isNonWorkingDate(target, holidays);
   if (nonWorking) {
@@ -3456,8 +3448,8 @@ function updateBulkMoveWarning() {
 
 function handleBulkMoveSubmit(event) {
   event.preventDefault();
-  const activities = [...selectedActivityIds]
-    .map((id) => appDocument.activities.find((item) => item.id === id))
+  const activities = [...appState.selectedActivityIds]
+    .map((id) => appState.appDocument.activities.find((item) => item.id === id))
     .filter(Boolean)
     .sort((a, b) => compareISODate(a.date, b.date));
   if (!activities.length) return;
@@ -3478,8 +3470,8 @@ function handleBulkMoveSubmit(event) {
 }
 
 function openBulkStatusDialog() {
-  if (!selectedActivityIds.size) return;
-  dom.bulkStatusSummary.textContent = `${selectedActivityIds.size} tarjetas seleccionadas. El cambio sólo afectará esas tarjetas.`;
+  if (!appState.selectedActivityIds.size) return;
+  dom.bulkStatusSummary.textContent = `${appState.selectedActivityIds.size} tarjetas seleccionadas. El cambio sólo afectará esas tarjetas.`;
   setChildren(
     dom.bulkStatusValue,
     ...Object.entries(ACTIVITY_STATUSES)
@@ -3492,7 +3484,7 @@ function openBulkStatusDialog() {
 function handleBulkStatusSubmit(event) {
   event.preventDefault();
   const status = dom.bulkStatusValue.value;
-  const activities = appDocument.activities.filter((item) => selectedActivityIds.has(item.id));
+  const activities = appState.appDocument.activities.filter((item) => appState.selectedActivityIds.has(item.id));
   if (status === "confirmed" && activities.some((item) => !item.responsibleIds.length)) {
     showToast("No se puede confirmar una selección que contiene tarjetas sin responsables.", { type: "error" });
     return;
@@ -3508,7 +3500,7 @@ function handleBulkStatusSubmit(event) {
 }
 
 function selectedActivities() {
-  return appDocument.activities.filter((activity) => selectedActivityIds.has(activity.id));
+  return appState.appDocument.activities.filter((activity) => appState.selectedActivityIds.has(activity.id));
 }
 
 function renderBulkEditControls() {
@@ -3542,7 +3534,7 @@ function renderBulkEditControls() {
   } else if (field === "responsibleIds") {
     dom.bulkResponsiblePicker.hidden = false;
     const fragment = document.createDocumentFragment();
-    for (const responsible of appDocument.catalog.responsibles
+    for (const responsible of appState.appDocument.catalog.responsibles
       .filter((item) => item.active !== false)
       .sort((a, b) => a.name.localeCompare(b.name, "es"))) {
       const label = createElement("label", "check-row");
@@ -3565,8 +3557,8 @@ function renderBulkEditControls() {
 }
 
 function openBulkEditDialog() {
-  if (!selectedActivityIds.size) return;
-  dom.bulkEditSummary.textContent = `${selectedActivityIds.size} tarjetas seleccionadas. La operación será atómica: si una tarjeta no es válida, no cambiará ninguna.`;
+  if (!appState.selectedActivityIds.size) return;
+  dom.bulkEditSummary.textContent = `${appState.selectedActivityIds.size} tarjetas seleccionadas. La operación será atómica: si una tarjeta no es válida, no cambiará ninguna.`;
   dom.bulkEditField.value = "serviceType";
   dom.bulkEditText.value = "";
   dom.bulkEditTextarea.value = "";
@@ -3579,7 +3571,7 @@ function handleBulkEditSubmit(event) {
   event.preventDefault();
   const field = dom.bulkEditField.value;
   const mode = dom.bulkEditMode.value || "replace";
-  const ids = [...selectedActivityIds];
+  const ids = [...appState.selectedActivityIds];
   let value = dom.bulkEditSelect.value;
   if (field === "responsibleIds") {
     value = [...dom.bulkResponsiblePicker.querySelectorAll("input:checked")].map((input) => input.value);
@@ -3611,10 +3603,10 @@ function deleteSelectedActivities() {
 }
 
 async function createBackup() {
-  appDocument.settings.lastBackupAt = new Date().toISOString();
+  appState.appDocument.settings.lastBackupAt = new Date().toISOString();
   appendAudit("backup_created", "Respaldo JSON descargado");
   renderBackupReminder();
-  const backupSnapshot = clone(appDocument);
+  const backupSnapshot = clone(appState.appDocument);
   let persistenceFailed = false;
   try {
     await scheduleSave({ immediate: true });
@@ -3650,7 +3642,7 @@ function openResetDataDialog() {
 
 async function handleResetDataSubmit(event) {
   event.preventDefault();
-  if (!hasEditControl) {
+  if (!appState.hasEditControl) {
     showFormErrors(dom.resetDataErrors, ["Este cronograma está disponible únicamente en modo de solo lectura."]);
     return;
   }
@@ -3662,23 +3654,23 @@ async function handleResetDataSubmit(event) {
     await createBackup();
     await flushSave();
     await clearStoredDocuments();
-    appDocument = createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
+    appState.appDocument = createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
     mutationController.clearUndo();
-    selectedActivityIds.clear();
-    activeDrawer = null;
+    appState.selectedActivityIds.clear();
+    appState.activeDrawer = null;
     if (dom.resetPreferences.checked) {
       uiPreferences.clear();
       applyCatalogPreference();
       applyThemePreference();
     }
-    if (storageAvailable) await replaceCurrentDocument(clone(appDocument));
+    if (appState.storageAvailable) await replaceCurrentDocument(clone(appState.appDocument));
     editChannel?.postMessage({ type: "data-reset", ownerId: tabId });
     closeDialog("resetDataDialog");
     closeDrawer();
     renderAll();
     setSaveIndicator(
-      storageAvailable ? "saved" : "error",
-      storageAvailable ? (CLOUD_MODE ? "Guardado en Supabase" : "Guardado") : (CLOUD_MODE ? "Sin conexión con Supabase" : "Sin guardado local")
+      appState.storageAvailable ? "saved" : "error",
+      appState.storageAvailable ? (CLOUD_MODE ? "Guardado en Supabase" : "Guardado") : (CLOUD_MODE ? "Sin conexión con Supabase" : "Sin guardado local")
     );
     showToast("Los datos persistentes se reiniciaron. El respaldo quedó en Descargas.", { duration: 8500 });
   } catch (error) {
@@ -3688,12 +3680,12 @@ async function handleResetDataSubmit(event) {
 
 function exportCurrentMonthCsv() {
   const { year, month } = currentMonthParts();
-  const csv = executeCalendarOperation(appDocument, {
+  const csv = executeCalendarOperation(appState.appDocument, {
     operation: "calendar.export-csv",
     payload: { year, month }
   }).result.content;
   const fileMonth = `${year}-${String(month).padStart(2, "0")}`;
-  const identity = normalizeKey(appDocument.calendarMeta.name) || "cronograma";
+  const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
   downloadBlob(csv, "text/csv;charset=utf-8", `${fileMonth}_programacion_${identity}.csv`);
   appendAudit("csv_exported", `Mes exportado: ${fileMonth}`);
   scheduleSave();
@@ -3701,8 +3693,8 @@ function exportCurrentMonthCsv() {
 }
 
 function exportQuarantineCsv() {
-  const csv = buildQuarantineCsv(appDocument);
-  const identity = normalizeKey(appDocument.calendarMeta.name) || "cronograma";
+  const csv = buildQuarantineCsv(appState.appDocument);
+  const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
   downloadBlob(csv, "text/csv;charset=utf-8", `pendientes_${identity}.csv`);
   appendAudit("quarantine_csv_exported", "Listado de pendientes descargado");
   scheduleSave();
@@ -3835,13 +3827,13 @@ async function exportActivityListImage({
 
 async function exportQuarantineImage() {
   const maps = lookupMaps();
-  const pending = appDocument.activities
+  const pending = appState.appDocument.activities
     .filter((activity) => isQuarantineActivity(activity) && matchesActivityFilters(activity, maps))
     .sort((a, b) => (a.updatedAt ?? "").localeCompare(b.updatedAt ?? "") || a.id.localeCompare(b.id));
-  const identity = normalizeKey(appDocument.calendarMeta.name) || "cronograma";
+  const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
   await exportActivityListImage({
     title: "Pendientes de programación",
-    subtitle: appDocument.calendarMeta.coordinator || "Sin coordinador registrado",
+    subtitle: appState.appDocument.calendarMeta.coordinator || "Sin coordinador registrado",
     activities: pending,
     fileName: `pendientes_${identity}.png`,
     emptyMessage: "No hay pendientes visibles con los filtros actuales.",
@@ -3856,10 +3848,10 @@ async function exportDayImage(date) {
   const maps = lookupMaps();
   const activities = calendarActivitiesForDate(date, maps)
     .filter((activity) => matchesActivityFilters(activity, maps));
-  const identity = normalizeKey(appDocument.calendarMeta.name) || "cronograma";
+  const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
   await exportActivityListImage({
     title: "Actividades del día",
-    subtitle: `${formatDisplayDate(date, { weekday: "long" })} · ${appDocument.calendarMeta.coordinator || "Sin coordinador registrado"}`,
+    subtitle: `${formatDisplayDate(date, { weekday: "long" })} · ${appState.appDocument.calendarMeta.coordinator || "Sin coordinador registrado"}`,
     activities,
     fileName: `${date}_actividades_${identity}.png`,
     emptyMessage: "No hay actividades visibles con los filtros actuales.",
@@ -3901,7 +3893,7 @@ async function exportCurrentMonthImage() {
       };
   const dates = monthGridDates(year, month);
   const maps = lookupMaps();
-  const filtered = appDocument.activities.filter((activity) =>
+  const filtered = appState.appDocument.activities.filter((activity) =>
     dates.includes(activity.date) && matchesActivityFilters(activity, maps)
   );
   const byDate = new Map();
@@ -3937,11 +3929,11 @@ async function exportCurrentMonthImage() {
   context.fillRect(0, 0, logicalWidth, logicalHeight);
   context.fillStyle = palette.header;
   context.fillRect(0, 0, logicalWidth, 112);
-  canvasText(context, appDocument.calendarMeta.name, 34, 48, 1050, { font: "30px Arial", color: palette.headerText, bold: true });
-  canvasText(context, appDocument.calendarMeta.coordinator || "Sin coordinador registrado", 34, 82, 1050, { font: "18px Arial", color: palette.headerSubtle });
+  canvasText(context, appState.appDocument.calendarMeta.name, 34, 48, 1050, { font: "30px Arial", color: palette.headerText, bold: true });
+  canvasText(context, appState.appDocument.calendarMeta.coordinator || "Sin coordinador registrado", 34, 82, 1050, { font: "18px Arial", color: palette.headerSubtle });
   canvasText(context, formatMonthTitle(year, month), 1250, 60, 390, { font: "28px Arial", color: palette.headerText, bold: true });
   const filterLabels = [...dom.filterChips.querySelectorAll(".filter-chip")].map((chip) => chip.textContent.replace(/ ×$/, ""));
-  if (appDocument.settings.filters.query) filterLabels.unshift(`Búsqueda: ${appDocument.settings.filters.query}`);
+  if (appState.appDocument.settings.filters.query) filterLabels.unshift(`Búsqueda: ${appState.appDocument.settings.filters.query}`);
   canvasText(context, filterLabels.length ? `Filtros: ${filterLabels.join(" · ")}` : "Vista completa", 34, 142, 1250, { font: "17px Arial", color: palette.meta });
   canvasText(context, `Generado ${timestampLabel(new Date().toISOString())}`, 1290, 142, 350, { font: "15px Arial", color: palette.meta });
 
@@ -3952,7 +3944,7 @@ async function exportCurrentMonthImage() {
   weekdays.forEach((label, index) => {
     canvasText(context, label, index * columnWidth + 14, headerHeight + 31, columnWidth - 28, { font: "18px Arial", color: palette.text, bold: true });
   });
-  const holidayMap = holidayMapForYears([...new Set(dates.map((date) => Number(date.slice(0, 4))))], appDocument.holidayOverrides);
+  const holidayMap = holidayMapForYears([...new Set(dates.map((date) => Number(date.slice(0, 4))))], appState.appDocument.holidayOverrides);
   let y = headerHeight + weekdayHeight;
   for (let week = 0; week < 6; week += 1) {
     const height = weekHeights[week];
@@ -4004,7 +3996,7 @@ async function exportCurrentMonthImage() {
     canvas.toBlob((value) => value ? resolve(value) : reject(new Error("El navegador no generó la imagen.")), "image/png")
   );
   const fileMonth = `${year}-${String(month).padStart(2, "0")}`;
-  const identity = normalizeKey(appDocument.calendarMeta.name) || "cronograma";
+  const identity = normalizeKey(appState.appDocument.calendarMeta.name) || "cronograma";
   downloadBlob(blob, "image/png", `${fileMonth}_cronograma_${identity}.png`);
   appendAudit("png_exported", `Vista filtrada exportada: ${fileMonth}`);
   scheduleSave();
@@ -4062,11 +4054,11 @@ function downloadProgrammingTemplate() {
   ];
   const catalogRows = [
     ["Tipo", "Cliente", "Sede", "Ciudad", "Responsable", "Clasificación"],
-    ...appDocument.catalog.sites.map((site) => {
-      const client = appDocument.catalog.clients.find((item) => item.id === site.clientId);
+    ...appState.appDocument.catalog.sites.map((site) => {
+      const client = appState.appDocument.catalog.clients.find((item) => item.id === site.clientId);
       return ["Sede", client?.name ?? "", site.name, site.city ?? "", "", ""];
     }),
-    ...appDocument.catalog.responsibles.map((responsible) => [
+    ...appState.appDocument.catalog.responsibles.map((responsible) => [
       "Responsable", "", "", responsible.baseCity ?? "", responsible.name,
       RESPONSIBLE_TYPES[responsible.responsibleType] ?? responsible.responsibleType
     ])
@@ -4127,7 +4119,7 @@ async function handleProgrammingFile(event) {
   if (!file) return;
   try {
     const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", raw: true, cellDates: true });
-    const preview = parseProgrammingWorkbook(workbook, appDocument);
+    const preview = parseProgrammingWorkbook(workbook, appState.appDocument);
     pendingProgrammingImport = preview;
     renderProgrammingImportPreview(preview, file);
     openDialog("programmingImportDialog");
@@ -4181,7 +4173,7 @@ async function handleRestoreFile(event) {
     summary.append(detailItem("Clientes y sedes", `${restored.catalog.clients.length} clientes · ${restored.catalog.sites.length} sedes`));
     summary.append(detailItem("Responsables", String(restored.catalog.responsibles.length)));
     dom.restoreSummary.replaceChildren(summary);
-    const difference = restored.calendarMeta.revision - appDocument.calendarMeta.revision;
+    const difference = restored.calendarMeta.revision - appState.appDocument.calendarMeta.revision;
     dom.restoreWarning.textContent = difference < 0
       ? `Advertencia: el respaldo es ${Math.abs(difference)} revisión(es) más antiguo que el cronograma actual. La restauración reemplazará los datos.`
       : difference === 0
@@ -4196,7 +4188,7 @@ async function handleRestoreFile(event) {
 function handleRestoreSubmit(event) {
   event.preventDefault();
   if (!pendingRestore) return;
-  if (!hasEditControl) {
+  if (!appState.hasEditControl) {
     showToast("Esta pestaña está en modo de solo lectura.", { type: "error" });
     return;
   }
@@ -4204,7 +4196,7 @@ function handleRestoreSubmit(event) {
     toast: "Respaldo restaurado correctamente."
   });
   pendingRestore = null;
-  selectedActivityIds.clear();
+  appState.selectedActivityIds.clear();
   closeDrawer();
   scheduleSave({ immediate: true });
   closeDialog("restoreDialog");
@@ -4249,7 +4241,7 @@ async function handleMergeJsonFile(event) {
   }
   try {
     const parsed = parseBackup(JSON.parse(await file.text()));
-    const result = mergeBackupDocument(appDocument, parsed.document);
+    const result = mergeBackupDocument(appState.appDocument, parsed.document);
     pendingMerge = { parsed, result };
     renderMergeJsonPreview(parsed, result, file);
     openDialog("mergeJsonDialog");
@@ -4369,15 +4361,15 @@ async function handleBaseFile(event) {
       importedAt: new Date().toISOString()
     };
     const parsed = parseBaseWorkbook(workbook, metadata);
-    const preview = buildImportPreview(appDocument, parsed);
+    const preview = buildImportPreview(appState.appDocument, parsed);
     pendingImport = { parsed, preview };
     renderImportPreview(preview, parsed, file);
     setSaveIndicator("saved", "Guardado");
     openDialog("importDialog");
   } catch (error) {
     setSaveIndicator(
-      storageAvailable ? "saved" : "error",
-      storageAvailable ? (CLOUD_MODE ? "Guardado en Supabase" : "Guardado") : (CLOUD_MODE ? "Sin conexión con Supabase" : "Sin guardado local")
+      appState.storageAvailable ? "saved" : "error",
+      appState.storageAvailable ? (CLOUD_MODE ? "Guardado en Supabase" : "Guardado") : (CLOUD_MODE ? "Sin conexión con Supabase" : "Sin guardado local")
     );
     showToast(`No se pudo importar el Excel: ${error.message}`, { type: "error", duration: 9000 });
   }
@@ -4403,8 +4395,8 @@ function handleImportSubmit(event) {
 function changeVisibleMonth(delta) {
   const { year, month } = currentMonthParts();
   const date = new Date(Date.UTC(year, month - 1 + delta, 1));
-  appDocument.settings.currentDate = toISODate(date);
-  mobileAgendaDate = appDocument.settings.currentDate;
+  appState.appDocument.settings.currentDate = toISODate(date);
+  appState.mobileAgendaDate = appState.appDocument.settings.currentDate;
   renderCalendar();
   renderHolidayDialogIfOpen();
   scheduleSave();
@@ -4415,7 +4407,7 @@ function renderHolidayDialogIfOpen() {
 }
 
 function updateFilter(name, value) {
-  appDocument.settings.filters[name] = value;
+  appState.appDocument.settings.filters[name] = value;
   renderCalendar();
   scheduleSave();
 }
@@ -4462,7 +4454,7 @@ function bindCloudEvents() {
 
 function bindPrimaryActionEvents() {
   dom.newActivityButton.addEventListener("click", () => openActivityDialog({
-    date: appDocument.settings.currentDate || todayInBogota()
+    date: appState.appDocument.settings.currentDate || todayInBogota()
   }));
   dom.newQuarantineButton.addEventListener("click", () => openActivityDialog({
     planningBucket: "quarantine"
@@ -4483,10 +4475,10 @@ function bindPrimaryActionEvents() {
     dom.toggleCatalogButton.focus();
   });
   dom.mobileAgendaAddButton.addEventListener("click", () => openActivityDialog({
-    date: mobileAgendaDate || appDocument.settings.currentDate || todayInBogota()
+    date: appState.mobileAgendaDate || appState.appDocument.settings.currentDate || todayInBogota()
   }));
   dom.mobileAgendaExportButton.addEventListener("click", () => {
-    exportDayImage(mobileAgendaDate || appDocument.settings.currentDate || todayInBogota())
+    exportDayImage(appState.mobileAgendaDate || appState.appDocument.settings.currentDate || todayInBogota())
       .catch((error) => showToast(error.message, { type: "error" }));
   });
   dom.emptyImportButton.addEventListener("click", () => dom.baseFileInput.click());
@@ -4559,7 +4551,7 @@ function bindPrimaryActionEvents() {
       const claimed = await claimEditLock({ force: true });
       if (!claimed) throw new Error("No se pudo reservar la edición.");
       const stored = await readStoredDocument("current");
-      if (stored) appDocument = sanitizeDocument(stored);
+      if (stored) appState.appDocument = sanitizeDocument(stored);
       setEditControl(true);
       editChannel?.postMessage({ type: "control-taken", ownerId: tabId });
       renderAll();
@@ -4574,8 +4566,8 @@ function bindCalendarAndCatalogEvents() {
   dom.previousMonthButton.addEventListener("click", () => changeVisibleMonth(-1));
   dom.nextMonthButton.addEventListener("click", () => changeVisibleMonth(1));
   dom.todayButton.addEventListener("click", () => {
-    appDocument.settings.currentDate = todayInBogota();
-    mobileAgendaDate = appDocument.settings.currentDate;
+    appState.appDocument.settings.currentDate = todayInBogota();
+    appState.mobileAgendaDate = appState.appDocument.settings.currentDate;
     renderCalendar();
     scheduleSave();
   });
@@ -4586,35 +4578,35 @@ function bindCalendarAndCatalogEvents() {
   dom.clearFiltersDialogButton.addEventListener("click", () => clearAllFilters({ close: true }));
   dom.catalogSearch.addEventListener("input", renderCatalog);
   dom.sitesTab.addEventListener("click", () => {
-    catalogTab = "sites";
+    appState.catalogTab = "sites";
     renderCatalog();
   });
   dom.responsiblesTab.addEventListener("click", () => {
-    catalogTab = "responsibles";
+    appState.catalogTab = "responsibles";
     renderCatalog();
   });
   dom.quarantineTab.addEventListener("click", () => {
-    catalogTab = "quarantine";
+    appState.catalogTab = "quarantine";
     renderCatalog();
   });
   dom.catalogList.addEventListener("dragover", handlePlanningBucketDragOver);
   dom.catalogList.addEventListener("dragleave", handlePlanningBucketDragLeave);
   dom.catalogList.addEventListener("drop", handlePlanningBucketDrop);
-  dom.newCatalogButton.addEventListener("click", () => openCatalogDialog(catalogTab === "responsibles" ? "responsible" : "client"));
+  dom.newCatalogButton.addEventListener("click", () => openCatalogDialog(appState.catalogTab === "responsibles" ? "responsible" : "client"));
   dom.closeDrawerButton.addEventListener("click", closeDrawer);
   dom.detailDrawer.addEventListener("cancel", (event) => {
     event.preventDefault();
     closeDrawer();
   });
   dom.detailDrawer.addEventListener("close", () => {
-    if (activeDrawer) closeDrawer();
+    if (appState.activeDrawer) closeDrawer();
   });
   dom.mobileMonthDialog.addEventListener("cancel", (event) => {
     event.preventDefault();
     closeMobileMonthPicker();
   });
   dom.clearSelectionButton.addEventListener("click", () => {
-    selectedActivityIds.clear();
+    appState.selectedActivityIds.clear();
     renderCalendar();
     renderSelectionBar();
   });
@@ -4623,7 +4615,7 @@ function bindCalendarAndCatalogEvents() {
   dom.bulkEditButton.addEventListener("click", openBulkEditDialog);
   dom.bulkDeleteButton.addEventListener("click", deleteSelectedActivities);
   dom.dismissBackupBanner.addEventListener("click", () => {
-    appDocument.settings.backupReminderDismissed = todayInBogota();
+    appState.appDocument.settings.backupReminderDismissed = todayInBogota();
     renderBackupReminder();
     scheduleSave();
   });
@@ -4632,7 +4624,7 @@ function bindCalendarAndCatalogEvents() {
 function bindActivityFormEvents() {
   dom.activityClient.addEventListener("change", () => {
     populateSiteSelect(dom.activityClient.value);
-    dom.activityClientText.value = appDocument.catalog.clients.find((item) => item.id === dom.activityClient.value)?.name ?? "";
+    dom.activityClientText.value = appState.appDocument.catalog.clients.find((item) => item.id === dom.activityClient.value)?.name ?? "";
     dom.activityCity.value = "";
     renderResponsiblePicker();
   });
@@ -4730,7 +4722,7 @@ function bindGlobalInteractionEvents() {
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "n" && !document.querySelector("dialog[open]")) {
       event.preventDefault();
-      openActivityDialog({ date: appDocument.settings.currentDate });
+      openActivityDialog({ date: appState.appDocument.settings.currentDate });
     }
   });
   systemThemeQuery?.addEventListener("change", () => {
@@ -4768,22 +4760,22 @@ function bindEvents() {
 async function loadInitialDocument() {
   if (CLOUD_MODE) {
     try {
-      cloudPersistence = createSupabasePersistence(SUPABASE_CONFIG, {
+      appState.cloudPersistence = createSupabasePersistence(SUPABASE_CONFIG, {
         calendarKey: CLOUD_CALENDAR_KEY
       });
-      const restored = await cloudPersistence.restoreSession();
+      const restored = await appState.cloudPersistence.restoreSession();
       if (!restored) await waitForCloudAuthentication();
       const legacyLocalDocument = await readLegacyStableDocument();
       const initial = legacyLocalDocument
         ? { ...legacyLocalDocument }
         : createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
-      const current = await cloudPersistence.initialize({ initialDocument: initial });
+      const current = await appState.cloudPersistence.initialize({ initialDocument: initial });
       let document = current?.document ? sanitizeDocument(current.document) : initial;
       const shouldMigrate = legacyLocalDocument && !current?.initializedFromInitial &&
         shouldMigrateLocalDocument(legacyLocalDocument, document);
       if (shouldMigrate) {
         const migratedDocument = { ...legacyLocalDocument };
-        await cloudPersistence.write(migratedDocument);
+        await appState.cloudPersistence.write(migratedDocument);
         document = sanitizeDocument(migratedDocument);
         cloudMigrationNotice = "Se trasladaron los datos locales de la stable anterior a Supabase. La copia local se conservó.";
       } else if (legacyLocalDocument && current?.initializedFromInitial) {
@@ -4793,10 +4785,10 @@ async function loadInitialDocument() {
         cloudMigrationNotice = "Se conservó el cronograma cloud existente; no se sobrescribieron los datos locales de la stable anterior.";
       }
       markStableLocalMigrationCompleted();
-      storageAvailable = true;
+      appState.storageAvailable = true;
       return document;
     } catch (error) {
-      storageAvailable = false;
+      appState.storageAvailable = false;
       setSaveIndicator("error", "Sin conexión con Supabase");
       showToast(`No se pudo abrir el cronograma cloud: ${error.message}`, {
         type: "error",
@@ -4806,7 +4798,7 @@ async function loadInitialDocument() {
     }
   }
   try {
-    database = await localDocumentStore.open();
+    appState.database = await localDocumentStore.open();
     const stored = await readStoredDocument("current");
     if (stored) {
       try {
@@ -4826,7 +4818,7 @@ async function loadInitialDocument() {
     }
     return createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
   } catch (error) {
-    storageAvailable = false;
+    appState.storageAvailable = false;
     setSaveIndicator("error", "Sin guardado local");
     showToast(
       `El navegador no permitió abrir el almacenamiento local. Trabaja sólo si vas a descargar un respaldo: ${error.message}`,
@@ -4843,24 +4835,24 @@ async function initialize() {
   applyCatalogPreference();
   applyThemePreference();
   applyMotionPreference();
-  appDocument = await loadInitialDocument();
-  if (CLOUD_MODE && storageAvailable) {
-    const canEdit = cloudPersistence?.canEdit() ?? false;
+  appState.appDocument = await loadInitialDocument();
+  if (CLOUD_MODE && appState.storageAvailable) {
+    const canEdit = appState.cloudPersistence?.canEdit() ?? false;
     setEditControl(canEdit, canEdit ? "" : "Tu cuenta tiene acceso de solo lectura a este cronograma.");
-  } else if (storageAvailable) {
+  } else if (appState.storageAvailable) {
     await initializeEditLock();
   } else {
     setEditControl(true);
   }
   try {
-    parseISODate(appDocument.settings.currentDate);
+    parseISODate(appState.appDocument.settings.currentDate);
   } catch {
-    appDocument.settings.currentDate = todayInBogota();
+    appState.appDocument.settings.currentDate = todayInBogota();
   }
   renderAll();
   await renderStorageStatus();
   startCloudCalendarRefresh();
-  if (storageAvailable) setSaveIndicator("saved", CLOUD_MODE ? "Guardado en Supabase" : "Guardado");
+  if (appState.storageAvailable) setSaveIndicator("saved", CLOUD_MODE ? "Guardado en Supabase" : "Guardado");
   if (cloudMigrationNotice) {
     showToast(cloudMigrationNotice, { duration: 10000 });
     cloudMigrationNotice = "";

@@ -52,6 +52,7 @@ export const applicationModulePaths = Object.freeze([
   "apps/web/src/cloud.js",
   "apps/web/src/persistence/save-queue.js",
   "apps/web/src/ui/dom-refs.js",
+  "apps/web/src/ui/app-state.js",
   "apps/web/src/app.js"
 ]);
 

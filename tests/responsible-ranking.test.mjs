@@ -189,7 +189,7 @@ test("la integración Web reutiliza un índice por orden en vez de reconstruirlo
 
 test("la Web construye un único índice reutilizable y no vuelve a responsibleCoverageScore por comparador", async () => {
   const app = readWebSources();
-  assert.match(app, /createResponsibleCoverageIndex\(appDocument\.catalog\.responsibles\)/);
+  assert.match(app, /createResponsibleCoverageIndex\(appState\.appDocument\.catalog\.responsibles\)/);
   assert.match(app, /sortResponsiblesByCoverage\(/);
   assert.doesNotMatch(app, /responsibleCoverageScore/);
   assert.equal((app.match(/createResponsibleCoverageIndex\(/g) ?? []).length, 1);
