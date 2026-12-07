@@ -78,7 +78,7 @@ test("las búsquedas del diálogo son temporales y ajenas a la búsqueda global"
     appSource,
     /dom\.globalSearch\.addEventListener\("input", \(\) => updateFilter\("query", dom\.globalSearch\.value\)\)/
   );
-  assert.match(appSource, /dom\.globalSearch\.value = appState.appDocument.settings.filters\.query \?\? ""/);
+  assert.match(appSource, /dom\.globalSearch\.value = appState\.appDocument\.settings\.filters\.query \?\? ""/);
 });
 
 test("el diálogo indica 'Sin coincidencias' cuando la búsqueda no deja opciones", () => {
