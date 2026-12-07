@@ -65,6 +65,7 @@ import { createImportUi } from "./features/import-ui.js";
 import { createCloudCalendars } from "./features/cloud-calendars.js";
 import { createCloudSession } from "./features/cloud-session.js";
 import { createThemePreferences } from "./features/theme-preferences.js";
+import { createMobileAgenda } from "./features/mobile-agenda.js";
 import { createCalendarView } from "./features/calendar-view.js";
 import { createBulkSelection } from "./features/bulk-selection.js";
 import { createQuarantine } from "./features/quarantine.js";
@@ -375,6 +376,16 @@ const {
   bindDayCardReorder: (...args) => bindDayCardReorder(...args),
   selectMobileAgendaDate: (...args) => selectMobileAgendaDate(...args),
   renderMobileAgenda: (...args) => renderMobileAgenda(...args)
+});
+
+const {
+  selectMobileAgendaDate,
+  changeMobileAgendaDay,
+  renderMobileAgenda
+} = createMobileAgenda({
+  buildActivityCard,
+  renderCalendar,
+  scheduleSave: (...args) => scheduleSave(...args)
 });
 
 function clone(value) {
@@ -700,50 +711,6 @@ function renderAll() {
   renderCloudCalendarSwitcher();
   if (appState.activeDrawer?.type === "activity") renderActivityDrawer(appState.activeDrawer.id);
   if (appState.activeDrawer?.type === "day") renderDayDrawer(appState.activeDrawer.date);
-}
-
-function selectMobileAgendaDate(date) {
-  appState.mobileAgendaDate = date;
-  appState.appDocument.settings.currentDate = date;
-  if (dom.mobileMonthDialog.open) closeMobileMonthPicker({ restoreFocus: false });
-  renderCalendar();
-  scheduleSave();
-}
-
-function changeMobileAgendaDay(delta) {
-  selectMobileAgendaDate(addDaysISO(
-    appState.mobileAgendaDate || appState.appDocument.settings.currentDate || todayInBogota(),
-    delta
-  ));
-}
-
-function renderMobileAgenda(date, items, maps, holiday) {
-  appState.mobileAgendaDate = date;
-  dom.mobileAgendaTitle.textContent = formatDisplayDate(date, { weekday: "long" });
-  dom.mobileAgendaMeta.textContent = [
-    holiday?.name,
-    `${items.length} actividad${items.length === 1 ? "" : "es"} visible${items.length === 1 ? "" : "s"}`
-  ].filter(Boolean).join(" · ");
-  dom.mobileAgendaAddButton.disabled = !appState.hasEditControl;
-  dom.mobileAgendaExportButton.disabled = !date;
-  dom.mobileAgendaExportButton.title = date
-    ? `Descargar imagen de ${formatDisplayDate(date)}`
-    : "Selecciona un día para descargar su imagen";
-  const fragment = document.createDocumentFragment();
-  if (!items.length) {
-    const empty = createElement("div", "mobile-agenda-empty");
-    empty.append(
-      createElement("strong", "", "No hay actividades en este día"),
-      createElement("p", "", "Selecciona otra fecha o agrega una nueva actividad.")
-    );
-    fragment.append(empty);
-  }
-  for (const activity of items) {
-    const card = buildActivityCard(activity, maps);
-    card.draggable = false;
-    fragment.append(card);
-  }
-  dom.mobileAgendaList.replaceChildren(fragment);
 }
 
 function bindDayCardReorder(cardContainer, date, activitiesByDate) {
