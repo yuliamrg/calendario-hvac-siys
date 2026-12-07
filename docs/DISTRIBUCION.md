@@ -188,11 +188,15 @@ de calendarios operativos ni leer o escribir calendarios compartidos.
 & $playwrightPython tests/ui_flows_browser.py --html dist/index.html
 ```
 
-`tests/ui_flows_browser.py` recorre 11 flujos de uso real en modo local
+`tests/ui_flows_browser.py` recorre 17 flujos de uso real en modo local
 (crear, editar, mover, duplicar, ampliar, selección múltiple con Deshacer,
 Pendiente, filtros, búsqueda, respaldo/reinicio/recuperación, tema, navegación
-y vista móvil) sobre un catálogo sintético sembrado en IndexedDB. No requiere
-Base Operativa.
+y vista móvil; CSV, PNG, plantilla e importación de programación, combinación
+de copias e importación de una Base Operativa sintética) sobre un catálogo
+sintético sembrado en IndexedDB. No requiere Base Operativa real. Con
+`--compare-artifacts <dir>` guarda los archivos descargados (normalizados) y
+`--diff-artifacts <A> <B>` compara dos ejecuciones, por ejemplo antes y
+después de un refactor.
 
 `tests/browser_smoke.py` requiere además `--base` con un libro sintético local.
 Para una promoción también se cubren Chrome y Edge, los viewports responsive y

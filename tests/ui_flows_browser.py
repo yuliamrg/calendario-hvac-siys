@@ -4,6 +4,12 @@ Uso: python tests/ui_flows_browser.py --html dist/index.html [--artifacts <dir>]
 Cada flujo corre en un contexto de navegador nuevo (perfil limpio, sin red externa),
 con la misma semilla de catalogo en IndexedDB. Salida: un JSON con el resultado por flujo.
 Exit code != 0 si algun flujo falla o hay errores JS inesperados.
+
+Flujos 12+ (exportaciones, importaciones, respaldos) fijan el reloj del navegador
+(2026-10-06T15:00:00Z) para que sus artefactos sean comparables entre ejecuciones:
+  --compare-artifacts <dir>   guarda CSV, PNG (+ pixeles), xlsx (+ celdas), JSON normalizado
+  --diff-artifacts <A> <B>    compara dos carpetas generadas con lo anterior (sin navegador)
+Un flujo puede lanzar Skip("motivo") y queda como SKIP (no cuenta como fallo).
 """
 from __future__ import annotations
 
@@ -586,6 +592,580 @@ def flow_11_movil(f: Flow):
     assert dims["d"] <= dims["v"], dims
 
 
+# ---------------------------------------------------------------- flujos 12+
+# Cobertura de exportaciones, importaciones y respaldos (equivalencia de refactor).
+# Reloj fijo del navegador para que los artefactos sean comparables entre ejecuciones.
+
+FIXED_NOW = "2026-10-06T15:00:00Z"  # 10:00 en Bogota
+FIXED_TODAY = "2026-10-06"
+CSV_MONTH_HEADER = [
+    "Fecha", "Cliente", "Sede", "Ciudad", "Responsables nómina", "Responsables contratistas",
+    "Tipo de servicio", "Estado", "Observaciones", "ID actividad", "ID serie",
+]
+CSV_PENDING_HEADER = [
+    "Fecha", "Bandeja", "Cliente", "Sede", "Ciudad", "Responsables nómina",
+    "Responsables contratistas", "Tipo de servicio", "Estado", "Observaciones", "ID actividad",
+]
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+VOLATILE_KEYS = {
+    "at", "updatedAt", "createdAt", "savedAt", "exportedAt", "lastBackupAt", "importedAt",
+    "lastModified", "sha256", "fileSize",
+}
+UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+TEAL, ORANGE = (0x58, 0xA2, 0x9A), (0xED, 0x7D, 0x31)  # acentos de nomina / contratista
+
+
+class Skip(Exception):
+    """Flujo no automatizable de forma fiable (el mensaje lleva el motivo concreto)."""
+
+
+def rich_activities() -> list[dict]:
+    """Semilla de los flujos 12+: octubre, un mixto, uno fuera de mes y 2 pendientes."""
+    a5 = act("a5", "2026-10-20", "aguila", "preventive", "scheduled", 'Obs, "A5" con coma y comillas')
+    a5["responsibleIds"] = ["responsible-maria", "responsible-luis"]
+    n1 = act("n1", "2026-11-03", "sol", "corrective", "scheduled", "Obs N1 noviembre")
+    q1 = act("q1", None, "aguila", "preventive", "to_schedule", "Pend Q1", bucket="quarantine")
+    q2 = act("q2", None, "sol", "corrective", "to_schedule", "Pend Q2", bucket="quarantine")
+    q1["updatedAt"] = "2026-10-02T10:00:00.000Z"
+    q2["updatedAt"] = "2026-10-03T10:00:00.000Z"
+    return base_activities() + [a5, n1, q1, q2]
+
+
+def fix_clock(f: Flow):
+    f.context.clock.set_fixed_time(FIXED_NOW)
+
+
+def normalize_json(value) -> str:
+    """Quita campos volatiles (timestamps, hashes) y numera los UUID por orden de aparicion."""
+    def strip(node):
+        if isinstance(node, dict):
+            return {k: strip(v) for k, v in node.items() if k not in VOLATILE_KEYS}
+        if isinstance(node, list):
+            return [strip(v) for v in node]
+        return node
+    text = json.dumps(strip(value), ensure_ascii=False, indent=2, sort_keys=True)
+    seen: dict[str, str] = {}
+    return UUID_RE.sub(lambda m: seen.setdefault(m.group(0), f"<uuid-{len(seen) + 1}>"), text)
+
+
+def normalized_state(f: Flow) -> bytes:
+    return normalize_json(f.state()).encode("utf-8")
+
+
+def png_info(data: bytes) -> dict:
+    import hashlib
+    import io
+
+    from PIL import Image
+    assert data[:8] == PNG_SIGNATURE, "firma PNG invalida"
+    assert data[12:16] == b"IHDR", "falta IHDR"
+    width = int.from_bytes(data[16:20], "big")
+    height = int.from_bytes(data[20:24], "big")
+    assert width > 0 and height > 0, (width, height)
+    image = Image.open(io.BytesIO(data))
+    image.load()  # decodificacion completa: PNG realmente valido
+    assert image.size == (width, height), (image.size, width, height)
+    rgba = image.convert("RGBA")
+    return {
+        "width": width, "height": height,
+        "pixel_sha256": hashlib.sha256(rgba.tobytes()).hexdigest(),
+        "image": rgba,
+    }
+
+
+def png_meta(info: dict) -> dict:
+    return {k: v for k, v in info.items() if k != "image"}
+
+
+def count_color(image, rgb: tuple[int, int, int]) -> int:
+    return sum(1 for px in image.getdata() if px[:3] == rgb and px[3] == 255)
+
+
+def xlsx_dump(path: Path) -> dict:
+    import openpyxl
+    wb = openpyxl.load_workbook(path, data_only=False)
+    return {
+        ws.title: [[("" if c.value is None else str(c.value)) for c in row] for row in ws.iter_rows()]
+        for ws in wb.worksheets
+    }
+
+
+def save_artifact(f: Flow, filename: str, data: bytes, sidecar=None):
+    """Guarda el artefacto (solo con --compare-artifacts) bajo <dir>/<flujo>/."""
+    directory = getattr(f, "artifact_dir", None)
+    if not directory:
+        return
+    target = Path(directory) / f.flow_name
+    target.mkdir(parents=True, exist_ok=True)
+    (target / filename).write_bytes(data)
+    if sidecar is not None:
+        (target / f"{filename}.meta.json").write_text(
+            json.dumps(sidecar, ensure_ascii=False, indent=2, sort_keys=True), encoding="utf-8")
+
+
+def save_json_artifact(f: Flow, filename: str, value):
+    save_artifact(f, filename, json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8"))
+
+
+def grab(f: Flow, trigger):
+    """Dispara una descarga y devuelve (nombre sugerido, bytes)."""
+    with f.page.expect_download(timeout=T) as dl:
+        trigger()
+    download = dl.value
+    return download.suggested_filename, Path(download.path()).read_bytes()
+
+
+def share(f: Flow, button_id: str):
+    """Compartir > <boton>."""
+    def _click():
+        f.open_menu("Compartir")
+        f.page.locator(f"#{button_id}").click()
+    return _click
+
+
+def parse_csv(data: bytes) -> list[list[str]]:
+    import csv
+    import io
+    assert data.startswith(b"\xef\xbb\xbf"), "falta BOM UTF-8"
+    return list(csv.reader(io.StringIO(data.decode("utf-8-sig"), newline="")))
+
+
+def wait_audit(f: Flow, action: str):
+    return f.wait_state(lambda s: any(a.get("action") == action for a in s.get("audit", [])),
+                        f"auditoria {action}")
+
+
+def import_stats(page, container: str) -> dict[str, int]:
+    pairs = page.eval_on_selector_all(
+        f"{container} .import-stat",
+        "els => els.map(e => [e.querySelector('span').textContent.trim(),"
+        " e.querySelector('strong').textContent.trim()])")
+    return {label: int(value) for label, value in pairs}
+
+
+def click_undo(f: Flow):
+    undo = f.page.locator("#toastRegion button", has_text="Deshacer").last
+    expect(undo).to_be_visible(timeout=T)
+    undo.click()
+
+
+def flow_12_csv_mes(f: Flow):
+    p = f.page
+    fix_clock(f)
+    f.open(rich_activities())
+    name, data = grab(f, share(f, "exportCsvButton"))
+    assert re.fullmatch(r"2026-10_programacion_.+\.csv", name), name
+    rows = parse_csv(data)
+    assert rows[0] == CSV_MONTH_HEADER, rows[0]
+    sede_a = ["Sede Águila Norte", "Pereira"]
+    sol = [CLIENT_SOL, "Sede Sol Sur", "Cali"]
+    expected = [
+        ["2026-10-06", CLIENT_AGUILA, *sede_a, RESP_MARIA, "",
+         "Mantenimiento preventivo", "Programada", "Obs A1", "a1", ""],
+        ["2026-10-07", *sol, "", RESP_LUIS, "Mantenimiento correctivo", "Programada", "Obs A2", "a2", ""],
+        ["2026-10-08", CLIENT_AGUILA, *sede_a, RESP_MARIA, "",
+         "Diagnóstico", "Confirmada", "Obs A3", "a3", ""],
+        ["2026-10-09", *sol, "", RESP_LUIS, "Mantenimiento preventivo", "Programada", "Obs A4", "a4", ""],
+        ["2026-10-20", CLIENT_AGUILA, *sede_a, RESP_MARIA, RESP_LUIS,
+         "Mantenimiento preventivo", "Programada", 'Obs, "A5" con coma y comillas', "a5", ""],
+    ]
+    assert rows[1:] == expected, f"filas CSV distintas:\n{rows[1:]}\n{expected}"
+    save_artifact(f, name, data)
+    wait_audit(f, "csv_exported")
+    # contrato documentado: el CSV NO aplica los filtros visibles
+    p.fill("#globalSearch", "Sol Sur")
+    # la cuadricula de octubre muestra tambien 1-8 nov: n1 (3-nov) es visible
+    expect(p.locator("#calendarGrid .activity-card")).to_have_count(3, timeout=T)
+    assert f.visible_ids() == ["a2", "a4", "n1"], f.visible_ids()
+    name2, data2 = grab(f, share(f, "exportCsvButton"))
+    assert name2 == name and data2 == data, "el CSV con busqueda activa difiere del CSV completo"
+    p.fill("#globalSearch", "")
+    expect(p.locator("#calendarGrid .activity-card")).to_have_count(6, timeout=T)
+    p.locator("#filterButton").click()
+    expect(p.locator("#filterDialog")).to_be_visible(timeout=T)
+    p.locator('input[name="filter-responsibles"][value="responsible-maria"]').check()
+    p.locator("#filterForm button[type=submit]").click()
+    expect(p.locator("#filterDialog")).not_to_be_visible(timeout=T)
+    expect(p.locator("#calendarGrid .activity-card")).to_have_count(3, timeout=T)
+    name3, data3 = grab(f, share(f, "exportCsvButton"))
+    assert data3 == data, "el CSV con filtro de responsable difiere del CSV completo"
+    expect(p.locator("#toastRegion")).to_contain_text("descargado", timeout=T)
+
+
+def flow_13_csv_pendientes(f: Flow):
+    p = f.page
+    fix_clock(f)
+    f.open(rich_activities())
+    name, data = grab(f, share(f, "exportQuarantineCsvButton"))
+    assert re.fullmatch(r"pendientes_.+\.csv", name), name
+    rows = parse_csv(data)
+    assert rows[0] == CSV_PENDING_HEADER, rows[0]
+    expected = [
+        ["", "Pendiente", CLIENT_AGUILA, "Sede Águila Norte", "Pereira", RESP_MARIA, "",
+         "Mantenimiento preventivo", "Por programar", "Pend Q1", "q1"],
+        ["", "Pendiente", CLIENT_SOL, "Sede Sol Sur", "Cali", "", RESP_LUIS,
+         "Mantenimiento correctivo", "Por programar", "Pend Q2", "q2"],
+    ]
+    assert rows[1:] == expected, f"filas CSV pendientes distintas:\n{rows[1:]}\n{expected}"
+    save_artifact(f, name, data)
+    wait_audit(f, "quarantine_csv_exported")
+    expect(p.locator("#toastRegion")).to_contain_text("pendientes descargado", timeout=T)
+    # buildQuarantineCsv tampoco aplica la busqueda activa
+    p.fill("#globalSearch", "Pend Q1")
+    _, data2 = grab(f, share(f, "exportQuarantineCsvButton"))
+    assert data2 == data, "el CSV de pendientes cambia con la busqueda activa"
+
+
+def flow_14_png(f: Flow):
+    p = f.page
+    fix_clock(f)
+    f.open(rich_activities())
+    # --- imagen del mes
+    name, month_full = grab(f, share(f, "exportImageButton"))
+    assert re.fullmatch(r"2026-10_cronograma_.+\.png", name), name
+    info_full = png_info(month_full)
+    assert info_full["width"] == 1680 * 2, info_full["width"]
+    assert count_color(info_full["image"], TEAL) > 0 and count_color(info_full["image"], ORANGE) > 0
+    assert info_full["image"].getpixel((10, 10))[:3] == (0x4F, 0x7D, 0x32)  # cabecera tema claro
+    save_artifact(f, name, month_full, png_meta(info_full))
+    wait_audit(f, "png_exported")
+    p.fill("#globalSearch", "Sol Sur")  # respeta filtros: sin tarjetas de nomina
+    expect(p.locator("#calendarGrid .activity-card")).to_have_count(3, timeout=T)
+    name_f, month_filt = grab(f, share(f, "exportImageButton"))
+    info_filt = png_info(month_filt)
+    assert info_filt["pixel_sha256"] != info_full["pixel_sha256"]
+    assert count_color(info_filt["image"], TEAL) == 0, "la imagen filtrada aun trae tarjetas de nomina"
+    assert count_color(info_filt["image"], ORANGE) > 0
+    save_artifact(f, "filtrado_" + name_f, month_filt, png_meta(info_filt))
+    # --- imagen del dia (dialogo que pide fecha)
+    p.fill("#globalSearch", "")
+    expect(p.locator("#calendarGrid .activity-card")).to_have_count(6, timeout=T)
+    f.open_menu("Compartir")
+    p.locator("#exportDayImageButton").click()
+    expect(p.locator("#dayExportDialog")).to_be_visible(timeout=T)
+    expect(p.locator("#dayExportDate")).to_have_value(FIXED_TODAY)
+    p.fill("#dayExportDate", "2026-10-07")
+    name_d, day_full = grab(f, lambda: p.locator("#dayExportForm button[type=submit]").click())
+    assert re.fullmatch(r"2026-10-07_actividades_.+\.png", name_d), name_d
+    expect(p.locator("#dayExportDialog")).not_to_be_visible(timeout=T)
+    info_day = png_info(day_full)
+    assert info_day["width"] == 1320 * 2, info_day["width"]
+    assert count_color(info_day["image"], ORANGE) > 0  # a2 (contratista)
+    save_artifact(f, name_d, day_full, png_meta(info_day))
+    wait_audit(f, "day_png_exported")
+    p.fill("#globalSearch", "Obs A1")  # el dia respeta la busqueda: 7-oct queda vacio
+    expect(p.locator("#calendarGrid .activity-card")).to_have_count(1, timeout=T)
+    f.open_menu("Compartir")
+    p.locator("#exportDayImageButton").click()
+    expect(p.locator("#dayExportDialog")).to_be_visible(timeout=T)
+    p.fill("#dayExportDate", "2026-10-07")
+    _, day_filt = grab(f, lambda: p.locator("#dayExportForm button[type=submit]").click())
+    info_day_f = png_info(day_filt)
+    assert info_day_f["height"] < info_day["height"], (info_day_f["height"], info_day["height"])
+    assert count_color(info_day_f["image"], ORANGE) == 0
+    save_artifact(f, "filtrado_" + name_d, day_filt, png_meta(info_day_f))
+    # --- imagen de pendientes
+    p.fill("#globalSearch", "")
+    expect(p.locator("#calendarGrid .activity-card")).to_have_count(6, timeout=T)
+    name_q, pend_full = grab(f, share(f, "exportQuarantineImageButton"))
+    assert re.fullmatch(r"pendientes_.+\.png", name_q), name_q
+    info_q = png_info(pend_full)
+    assert info_q["width"] == 1320 * 2
+    save_artifact(f, name_q, pend_full, png_meta(info_q))
+    wait_audit(f, "quarantine_png_exported")
+    p.fill("#globalSearch", "Pend Q1")
+    expect(p.locator("#calendarGrid .activity-card")).to_have_count(0, timeout=T)
+    _, pend_filt = grab(f, share(f, "exportQuarantineImageButton"))
+    info_qf = png_info(pend_filt)
+    assert info_qf["height"] < info_q["height"], (info_qf["height"], info_q["height"])
+    save_artifact(f, "filtrado_" + name_q, pend_filt, png_meta(info_qf))
+
+
+def programming_rows():
+    import datetime as dt
+    CAL, PEN = "Calendario", "Pendiente"
+    return [
+        # FechaInicio, FechaFin, Bandeja, Cliente, Sede, Ciudad, Responsables, TipoServicio, Estado, Obs, IncluirNoLaborables
+        [dt.datetime(2026, 10, 20), None, CAL, CLIENT_AGUILA, "Sede Águila Norte", "Pereira",
+         RESP_MARIA, "preventive", "scheduled", "Import fila 1", "No"],
+        ["2026-10-21", "2026-10-22", CAL, CLIENT_SOL, "Sede Sol Sur", "Cali",
+         RESP_LUIS, "Mantenimiento correctivo", "Programada", "Import rango 2", "No"],
+        [None, None, PEN, CLIENT_AGUILA, "Sede Águila Norte", "Pereira",
+         RESP_MARIA, "diagnostic", "to_schedule", "Import pendiente 3", "No"],
+        ["2026-10-23", None, CAL, "Cliente Inexistente", "Sede Sol Sur", "Cali",
+         RESP_LUIS, "preventive", "scheduled", "Import invalida 4", "No"],
+        ["2026-10-06", None, CAL, CLIENT_AGUILA, "Sede Águila Norte", "Pereira",
+         RESP_MARIA, "preventive", "scheduled", "Obs A1", "No"],  # duplica a1
+    ]
+
+
+def flow_15_plantilla_e_importacion(f: Flow):
+    import openpyxl
+    p = f.page
+    fix_clock(f)
+    f.open(rich_activities())
+    n_before = len(f.state()["activities"])
+    name, data = grab(f, lambda: (f.open_menu("Gestionar"), p.locator("#programmingTemplateButton").click()))
+    assert name == "plantilla_programacion_SIYS-Sync.xlsx", name
+    tmp = Path(tempfile.mkdtemp(prefix="siys-flow15-"))
+    template = tmp / name
+    template.write_bytes(data)
+    dump = xlsx_dump(template)
+    save_artifact(f, name, data, dump)
+    assert list(dump) == ["Programacion", "Catalogos", "Instrucciones"], list(dump)
+    assert dump["Programacion"][0] == [
+        "FechaInicio", "FechaFin", "Bandeja", "Cliente", "Sede", "Ciudad", "Responsables",
+        "TipoServicio", "Estado", "Observaciones", "IncluirNoLaborables"], dump["Programacion"][0]
+    assert dump["Programacion"][1][0] == FIXED_TODAY and dump["Programacion"][1][2] == "Calendario"
+    cat = dump["Catalogos"]
+    assert cat[0] == ["Tipo", "Cliente", "Sede", "Ciudad", "Responsable", "Clasificación"], cat[0]
+    assert ["Sede", CLIENT_AGUILA, "Sede Águila Norte", "Pereira", "", ""] in cat, cat
+    assert ["Responsable", "", "", "Cali", RESP_LUIS, "Contratista"] in cat, cat
+    assert ["Responsable", "", "", "Pereira", RESP_MARIA, "Personal de nómina"] in cat, cat
+    assert len(cat) == 1 + 2 + 2, len(cat)
+    assert dump["Instrucciones"][0] == ["Plantilla de programación HVAC SI&S"]
+    # rellenar a partir de la plantilla descargada
+    wb = openpyxl.load_workbook(template)
+    ws = wb["Programacion"]
+    ws.delete_rows(2, ws.max_row)
+    for row in programming_rows():
+        ws.append(row)
+    filled = tmp / "programacion_qa.xlsx"
+    wb.save(filled)
+    # importar por la UI
+    f.open_menu("Gestionar")
+    p.locator("#importProgrammingButton").click()
+    p.locator("#programmingFileInput").set_input_files(str(filled))
+    expect(p.locator("#programmingImportDialog")).to_be_visible(timeout=T)
+    expect(p.locator("#programmingImportSummary")).to_contain_text("programacion_qa.xlsx")
+    stats = import_stats(p, "#programmingImportStats")
+    assert stats == {"Filas válidas": 3, "Filas con error": 1, "Duplicadas": 1,
+                     "Fechas no laborables omitidas": 0}, stats
+    warnings = p.locator("#programmingImportWarnings").inner_text()
+    assert "Cliente no existe en el catálogo" in warnings, warnings
+    assert "duplica programación existente" in warnings, warnings
+    expect(p.locator("#includeDuplicatesLabel")).to_be_visible()
+    expect(p.locator("#applyProgrammingImportButton")).to_be_enabled()
+    save_json_artifact(f, "vista_previa_programacion.json", {"stats": stats, "warnings": warnings})
+    p.locator("#applyProgrammingImportButton").click()
+    expect(p.locator("#programmingImportDialog")).not_to_be_visible(timeout=T)
+    st = f.wait_state(lambda s: len(s["activities"]) == n_before + 4, "4 actividades importadas")
+    new = [a for a in st["activities"] if str(a["observations"]).startswith("Import ")]
+    assert sorted(a["observations"] for a in new) == [
+        "Import fila 1", "Import pendiente 3", "Import rango 2", "Import rango 2"], new
+    assert len([a for a in st["activities"] if a["observations"] == "Obs A1"]) == 1  # duplicada omitida
+    rango = [a for a in new if a["observations"] == "Import rango 2"]
+    assert sorted(a["date"] for a in rango) == ["2026-10-21", "2026-10-22"], rango
+    assert rango[0]["seriesId"] and rango[0]["seriesId"] == rango[1]["seriesId"], rango
+    pend = next(a for a in new if a["observations"] == "Import pendiente 3")
+    assert pend["planningBucket"] == "quarantine" and pend["date"] is None, pend
+    expect(f.cards_in("2026-10-20")).to_have_count(2, timeout=T)  # a5 + importada
+    expect(f.cards_in("2026-10-21")).to_have_count(1, timeout=T)
+    expect(f.cards_in("2026-10-22")).to_have_count(1, timeout=T)
+    expect(p.locator("#quarantineCount")).to_have_text("3", timeout=T)
+    f.wait_saved()
+    save_artifact(f, "estado_tras_importar.json", normalized_state(f))
+    click_undo(f)  # una sola operacion revierte las 4 tarjetas
+    st = f.wait_state(lambda s: len(s["activities"]) == n_before, "importacion deshecha")
+    assert st["series"] == [], st["series"]
+    assert not any(str(a["observations"]).startswith("Import ") for a in st["activities"])
+    expect(f.cards_in("2026-10-21")).to_have_count(0, timeout=T)
+    expect(p.locator("#quarantineCount")).to_have_text("2", timeout=T)
+
+
+def flow_16_combinar_copia(f: Flow):
+    p = f.page
+    fix_clock(f)
+    seeded = base_activities()
+    seeded[2]["updatedAt"] = "2026-10-05T10:00:00.000Z"  # a3 con marca: permite el conflicto
+    f.open(seeded)
+    n_before = len(f.state()["activities"])
+    name, data = grab(f, lambda: (f.open_menu("Gestionar"), p.locator("#backupButton").click()))
+    envelope = json.loads(data.decode("utf-8"))
+    assert envelope["format"] == "calendario-hvac-siys-backup"
+    norm_env = json.loads(data.decode("utf-8"))
+    norm_env["origin"] = "<origin>"
+    save_artifact(f, name, normalize_json(norm_env).encode("utf-8"))
+    doc = envelope["document"]
+    acts = {a["id"]: a for a in doc["activities"]}
+    # a1 mas reciente -> Actualizado; a3 distinto y mas antiguo -> Conflicto;
+    # a2, a4 iguales -> Sin cambios; m1 -> Nuevo
+    acts["a1"]["observations"] = "Obs A1 desde otra copia"
+    acts["a1"]["updatedAt"] = "2099-01-01T00:00:00.000Z"
+    acts["a3"]["observations"] = "Obs A3 antigua"
+    acts["a3"]["updatedAt"] = "2026-10-01T00:00:00.000Z"
+    m1 = json.loads(json.dumps(acts["a4"]))
+    m1.update({"id": "m1", "date": "2026-10-22", "observations": "Obs M1 nueva", "history": [],
+               "updatedAt": "2099-01-01T00:00:00.000Z"})
+    doc["activities"].append(m1)
+    other = Path(tempfile.mkdtemp(prefix="siys-flow16-")) / "otra-copia.json"
+    other.write_text(json.dumps(envelope, ensure_ascii=False), encoding="utf-8")
+    f.open_menu("Gestionar")
+    p.locator("#mergeJsonButton").click()
+    p.locator("#mergeJsonFileInput").set_input_files(str(other))
+    expect(p.locator("#mergeJsonDialog")).to_be_visible(timeout=T)
+    expect(p.locator("#mergeJsonSummary")).to_contain_text("otra-copia.json")
+    stats = import_stats(p, "#mergeJsonStats")
+    assert stats["Nuevos"] == 1 and stats["Actualizados"] == 1 and stats["Conflictos"] == 1, stats
+    assert stats["Sin cambios"] >= 2, stats
+    warnings = p.locator("#mergeJsonWarnings").inner_text()
+    save_json_artifact(f, "vista_previa_combinar.json", {"stats": stats, "warnings": warnings})
+    expect(p.locator("#applyMergeJsonButton")).to_be_enabled()
+    p.locator("#applyMergeJsonButton").click()
+    expect(p.locator("#mergeJsonDialog")).not_to_be_visible(timeout=T)
+    st = f.wait_state(lambda s: len(s["activities"]) == n_before + 1, "m1 anadida")
+    by = {a["id"]: a for a in st["activities"]}
+    assert by["a1"]["observations"] == "Obs A1 desde otra copia", by["a1"]
+    assert by["a3"]["observations"] == "Obs A3", by["a3"]  # conflicto: se conserva la actual
+    assert by["m1"]["date"] == "2026-10-22"
+    expect(f.cards_in("2026-10-22")).to_have_count(1, timeout=T)
+    f.wait_saved()
+    save_artifact(f, "estado_tras_combinar.json", normalized_state(f))
+    click_undo(f)
+    st = f.wait_state(lambda s: len(s["activities"]) == n_before, "combinacion deshecha")
+    assert {a["id"]: a for a in st["activities"]}["a1"]["observations"] == "Obs A1"
+
+
+BASE_SHEETS_V1 = {
+    "dm_ciudad": [["id", "Zona", "Ciudad"], ["c1", "Eje Cafetero", "Pereira"], ["c2", "Valle", "Cali"]],
+    "dm_clientes": [["id", "Nombre"], ["k1", "Cliente Uno SA"], ["k2", "Cliente Dos SA"]],
+    "dm_sede": [
+        ["id", "Cliente", "Zona", "Ciudad", "Centro comercial", "Nombre", "Dirección", "Ingresos", "Requiere App"],
+        ["s1", "Cliente Uno SA", "Eje Cafetero", "Pereira", "CC Uno", "Sede Uno Centro", "Calle 1 # 2-3",
+         "Ingreso por porteria", "Necesita App"],
+        ["s2", "Cliente Dos SA", "Valle", "Cali", "CC Dos", "Sede Dos Sur", "Carrera 2 # 3-4", "", "No necesita App"],
+    ],
+    "dm_directorio_siys": [
+        ["Nombre", "Empresa", "Tipo", "Ciudad base", "Grupo", "Cobertura", "Alturas", "Cursos"],
+        ["Ana Prueba", "SIYS", "Nómina", "Pereira", "Grupo A", "Pereira, Cali", "Si", "Curso X"],
+        ["Beto Ejemplo", "Contratista SAS", "Contratista", "Cali", "Grupo B", "Cali", "", ""],
+    ],
+}
+
+
+def build_base_workbook(path: Path, sheets: dict):
+    import datetime as dt
+
+    import openpyxl
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    for title, rows in sheets.items():
+        ws = wb.create_sheet(title)
+        for row in rows:
+            ws.append(row)
+    wb.properties.created = dt.datetime(2026, 1, 1)
+    wb.properties.modified = dt.datetime(2026, 1, 1)
+    wb.save(path)
+
+
+def import_base_via_ui(f: Flow, path: Path) -> tuple[dict, str]:
+    p = f.page
+    f.open_menu("Gestionar")
+    p.locator("#importBaseButton").click()
+    p.locator("#baseFileInput").set_input_files(str(path))
+    expect(p.locator("#importDialog")).to_be_visible(timeout=T)
+    expect(p.locator("#importFileSummary")).to_contain_text(path.name)
+    return import_stats(p, "#importStatGrid"), p.locator("#importDetails").text_content()
+
+
+def flow_17_base_operativa(f: Flow):
+    p = f.page
+    fix_clock(f)
+    f.open(base_activities())
+    name, data = grab(f, lambda: (f.open_menu("Gestionar"), p.locator("#baseTemplateButton").click()))
+    assert name == "plantilla_base_operativa_HVAC_SIYS.xlsx", name
+    tmp = Path(tempfile.mkdtemp(prefix="siys-flow17-"))
+    tpl = tmp / name
+    tpl.write_bytes(data)
+    dump = xlsx_dump(tpl)
+    save_artifact(f, name, data, dump)
+    assert list(dump) == ["dm_ciudad", "dm_clientes", "dm_sede", "dm_directorio_siys",
+                          "dm_equipo_cronograma", "Instrucciones"], list(dump)
+    assert dump["dm_ciudad"][0] == ["id", "Zona", "Ciudad"]
+    assert dump["dm_sede"][0] == ["id", "Cliente", "Zona", "Ciudad", "Centro comercial", "Nombre",
+                                  "Dirección", "Ingresos", "Requiere App"]
+    assert dump["dm_directorio_siys"][0] == ["Nombre", "Empresa", "Tipo", "Ciudad base", "Grupo",
+                                             "Cobertura", "Alturas", "Cursos"]
+    # importacion 1: todo nuevo
+    v1 = tmp / "base_v1.xlsx"
+    build_base_workbook(v1, BASE_SHEETS_V1)
+    stats, details = import_base_via_ui(f, v1)
+    assert stats == {"Nuevos": 8, "Actualizados": 0, "Sin cambios": 0, "Ausentes (no se borran)": 0}, stats
+    assert "Sedes" in details and "2 nuevos" in details, details
+    p.locator("#applyImportButton").click()
+    expect(p.locator("#importDialog")).not_to_be_visible(timeout=T)
+    st = f.wait_state(lambda s: any(c["name"] == "Cliente Uno SA" for c in s["catalog"]["clients"]),
+                      "base v1 aplicada")
+    cat = st["catalog"]
+    assert (len(cat["cities"]), len(cat["clients"]), len(cat["sites"]), len(cat["responsibles"])) == (4, 4, 4, 4), cat
+    ana = next(r for r in cat["responsibles"] if r["name"] == "Ana Prueba")
+    assert ana["responsibleType"] == "payroll" and ana["baseCity"] == "Pereira", ana
+    beto = next(r for r in cat["responsibles"] if r["name"] == "Beto Ejemplo")
+    assert beto["responsibleType"] == "contractor", beto
+    f.wait_saved()
+    save_artifact(f, "estado_tras_base_v1.json", normalized_state(f))
+    # importacion 2: actualizados / sin cambios / ausentes / nuevos
+    v2 = {k: [list(r) for r in rows] for k, rows in BASE_SHEETS_V1.items()}
+    v2["dm_clientes"] = [["id", "Nombre"], ["k1", "Cliente Uno SAS"], ["k2", "Cliente Dos SA"],
+                         ["k3", "Cliente Tres"]]
+    v2["dm_sede"] = [
+        v2["dm_sede"][0],
+        ["s1", "Cliente Uno SAS", "Eje Cafetero", "Pereira", "CC Uno", "Sede Uno Centro", "Calle 1 # 2-3",
+         "Ingreso por porteria", "Necesita App"],
+        ["s3", "Cliente Tres", "Valle", "Cali", "CC Tres", "Sede Tres Norte", "Av 3 # 4-5", "", "No necesita App"],
+    ]
+    v2["dm_directorio_siys"] = [
+        v2["dm_directorio_siys"][0],
+        ["Ana Prueba", "SIYS", "Nómina", "Pereira", "Grupo A", "Pereira", "Si", "Curso X"],
+        ["Carla Nueva", "SIYS", "Nómina", "Cali", "Grupo B", "Cali", "", ""],
+    ]
+    v2p = tmp / "base_v2.xlsx"
+    build_base_workbook(v2p, v2)
+    stats, details = import_base_via_ui(f, v2p)
+    assert stats == {"Nuevos": 3, "Actualizados": 2, "Sin cambios": 4, "Ausentes (no se borran)": 2}, stats
+    save_json_artifact(f, "vista_previa_base_v2.json", {"stats": stats, "details": details})
+    p.locator("#applyImportButton").click()
+    expect(p.locator("#importDialog")).not_to_be_visible(timeout=T)
+    st = f.wait_state(lambda s: any(c["name"] == "Cliente Uno SAS" for c in s["catalog"]["clients"]),
+                      "base v2 aplicada")
+    names = {r["name"] for r in st["catalog"]["responsibles"]}
+    assert {"Carla Nueva", "Beto Ejemplo", "Ana Prueba"} <= names, names  # ausentes NO se borran
+    assert any(s["name"] == "Sede Dos Sur" for s in st["catalog"]["sites"])
+    ana = next(r for r in st["catalog"]["responsibles"] if r["name"] == "Ana Prueba")
+    assert ana.get("coverage") == ["Pereira"], ana
+    f.wait_saved()
+    save_artifact(f, "estado_tras_base_v2.json", normalized_state(f))
+    click_undo(f)  # Deshacer revierte la segunda importacion
+    f.wait_state(lambda s: any(c["name"] == "Cliente Uno SA" for c in s["catalog"]["clients"])
+                 and not any(r["name"] == "Carla Nueva" for r in s["catalog"]["responsibles"]),
+                 "base v2 deshecha")
+
+
+def diff_artifact_dirs(dir_a: Path, dir_b: Path) -> dict:
+    """Compara dos carpetas de --compare-artifacts. Devuelve el informe por archivo."""
+    files_a = {p.relative_to(dir_a).as_posix(): p for p in dir_a.rglob("*") if p.is_file()}
+    files_b = {p.relative_to(dir_b).as_posix(): p for p in dir_b.rglob("*") if p.is_file()}
+    report = {}
+    for rel in sorted(set(files_a) | set(files_b)):
+        if rel not in files_a:
+            report[rel] = "SOLO_EN_B"
+        elif rel not in files_b:
+            report[rel] = "SOLO_EN_A"
+        elif files_a[rel].read_bytes() == files_b[rel].read_bytes():
+            report[rel] = "IDENTICO"
+        else:
+            sidecar = f"{rel}.meta.json"
+            if sidecar in files_a and sidecar in files_b and \
+                    files_a[sidecar].read_bytes() == files_b[sidecar].read_bytes():
+                report[rel] = "EQUIVALENTE (bytes distintos, contenido/pixeles iguales)"
+            else:
+                report[rel] = "DIFERENTE"
+    return {
+        "dir_a": str(dir_a), "dir_b": str(dir_b), "files": report,
+        "different": [k for k, v in report.items() if v in ("DIFERENTE", "SOLO_EN_A", "SOLO_EN_B")],
+    }
+
+
 FLOWS = [
     ("01_crear_actividad_y_persistencia", flow_1_crear_y_persistir),
     ("02_editar_actividad", flow_2_editar),
@@ -598,15 +1178,33 @@ FLOWS = [
     ("09_tema", flow_9_tema),
     ("10_navegacion_meses_y_pila", flow_10_navegacion_y_pila),
     ("11_vista_movil", flow_11_movil),
+    ("12_csv_listado_del_mes", flow_12_csv_mes),
+    ("13_csv_pendientes", flow_13_csv_pendientes),
+    ("14_png_mes_dia_pendientes", flow_14_png),
+    ("15_plantilla_excel_e_importar_programacion", flow_15_plantilla_e_importacion),
+    ("16_combinar_otra_copia_json", flow_16_combinar_copia),
+    ("17_importar_base_operativa", flow_17_base_operativa),
 ]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--html", required=True, type=Path)
+    parser.add_argument("--html", type=Path)
     parser.add_argument("--artifacts", type=Path, default=None)
+    parser.add_argument("--compare-artifacts", type=Path, default=None,
+                        help="carpeta donde guardar los artefactos descargados (normalizados)")
+    parser.add_argument("--diff-artifacts", nargs=2, type=Path, metavar=("A", "B"), default=None,
+                        help="compara dos carpetas de --compare-artifacts y sale")
     parser.add_argument("--only", default=None, help="prefijo de flujo, p.ej. 03")
     args = parser.parse_args()
+    if args.diff_artifacts:
+        report = diff_artifact_dirs(*args.diff_artifacts)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 1 if report["different"] else 0
+    if not args.html:
+        parser.error("--html es obligatorio")
+    if args.compare_artifacts:
+        args.compare_artifacts.mkdir(parents=True, exist_ok=True)
     if args.artifacts:
         args.artifacts.mkdir(parents=True, exist_ok=True)
 
@@ -630,9 +1228,13 @@ def main() -> int:
                     continue
                 t0 = time.time()
                 flow = Flow(browser, tmp_dir, html_path.as_uri(), (tmp_dir / "seed.html").as_uri(), version)
+                flow.flow_name = name
+                flow.artifact_dir = args.compare_artifacts
                 status, detail = "PASS", ""
                 try:
                     fn(flow)
+                except Skip as exc:
+                    status, detail = "SKIP", str(exc)
                 except Exception as exc:  # noqa: BLE001
                     status = "FAIL"
                     detail = f"{type(exc).__name__}: {str(exc).splitlines()[0] if str(exc) else ''}"
