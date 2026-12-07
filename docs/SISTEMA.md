@@ -114,8 +114,9 @@ lista de exclusiones está en [docs/BASE_OPERATIVA.md](BASE_OPERATIVA.md).
 ### Diagrama textual de componentes
 
 ~~~text
-UI y eventos: apps/web/src/app.js
+UI y eventos: apps/web/src/app.js (composición)
         |
+        +--> funcionalidades: apps/web/src/features/* (createXxx(ctx))
         +--> presentación: apps/web/src/ui/*
         +--> contrato: packages/platform/src/calendar-contract.js
         |        |
@@ -339,7 +340,8 @@ escritura condicionada por revisión y la RLS del propietario.
 | apps/web/src/persistence/json-preferences.js | Lectura, mezcla y limpieza de preferencias JSON. | No guarda el documento operativo. |
 | apps/web/src/cloud.js | Auth browser, selección de calendario, lectura/escritura REST, revisión optimista y errores cloud. | Sólo usa configuración pública; la autorización final la aplica RLS. |
 | apps/web/src/ui/ | Presentación del DOM, constantes, exportación visual, cálculo de filas de exportación, movimiento 3D y controlador de mutaciones. | No convertir presentación en fuente de verdad; el documento sigue en appDocument. |
-| apps/web/src/app.js | Coordinador: runtime, bootstrap, eventos, diálogos, render, importación, persistencia, lock y recuperación. | Es el único lugar que conoce el DOM, el origen y la selección de canal juntos. |
+| apps/web/src/features/ | 18 módulos `createXxx(ctx)`, uno por funcionalidad de la interfaz (filtros, exportaciones, importación, respaldo, bloqueo de edición, catálogo, calendario, cajones, diálogos, etc.). | Sólo `app.js` los importa; se coordinan por `ctx` y `appState`. Ver [ARQUITECTURA](ARQUITECTURA.md#estructura-de-appswebsrc). |
+| apps/web/src/app.js | Raíz de composición: runtime y canal, núcleo de guardado (`writeStoredDocument`, `scheduleSave`, `appendAudit`, `saveQueue`), `renderAll`, cableado de eventos e `initialize`. | Es el único lugar que conoce el DOM, el origen y la selección de canal juntos. |
 | apps/cli/src/ y apps/cli/bin/calendary.js | Parseo de argumentos, Auth de Node, fuente cloud, contrato y salidas. | Cloud-only: lectura y escritura RPC; archivos como operandos/salidas, sin IndexedDB. |
 | scripts/ | Build autocontenido, guardia de arquitectura, comprobación de versión y auditoría de artefactos/red/secretos. | dist/ debe ser salida reproducible, no fuente manual. |
 | supabase/migrations/ | Tablas, triggers, funciones de bootstrap/provisión y políticas RLS. | Cambios remotos deben tener migración y verificación de despliegue. |

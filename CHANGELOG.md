@@ -44,8 +44,17 @@ no cambian.
   con `--compare-artifacts`/`--diff-artifacts` para demostrar que CSV, PNG,
   plantillas, respaldos e importaciones son idénticos byte a byte frente al
   HTML previo al refactor.
-- El HTML de `dist/` cambia sólo por el reordenamiento del bundle; Web
-  conserva `0.19.1`.
+- Cierra la modularización: elimina de `app.js` nueve imports sin uso
+  (`assignQuarantineDate`, `applyBulkEdit`, `applyStatus`, `buildMonthlyCsv`,
+  `createQuarantineActivity`, `importDiff`, `makeId`, `moveActivities`,
+  `moveActivityToQuarantine`) y dos restos sin referencias
+  (`drawerReturnFocus`, la desestructuración de `filterDefinitions`).
+- Documenta en [ARQUITECTURA](docs/ARQUITECTURA.md#estructura-de-appswebsrc) la
+  estructura de `apps/web/src`, las reglas de la guardia, el patrón
+  `createXxx(ctx)`, los 18 módulos de `features/` y la receta para añadir uno,
+  y marca [el plan de refactor](docs/PLAN_REFACTOR_APP.md) como completado.
+- El HTML de `dist/` cambia sólo por el reordenamiento del bundle y la
+  eliminación de esos restos; Web conserva `0.19.1`.
 
 ### Documentación
 
