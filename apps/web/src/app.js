@@ -90,6 +90,7 @@ import {
   layoutExportActivityRow
 } from "./ui/export-layout.js";
 import { createMutationController } from "./ui/mutation-controller.js";
+import { createCloudSession } from "./features/cloud-session.js";
 import { createThemePreferences } from "./features/theme-preferences.js";
 import { filterOptionsBySearch } from "./ui/filter-options.js";
 import { dom } from "./ui/dom-refs.js";
@@ -162,8 +163,6 @@ let editLockTimer = null;
 let cloudCalendarRefreshTimer = null;
 let cloudCalendarRefreshInFlight = null;
 let cloudCalendarSwitching = false;
-let cloudAuthMode = "sign-in";
-let cloudAuthWaiter = null;
 let cloudMigrationNotice = "";
 const tabId = crypto.randomUUID();
 const EDIT_LOCK_KEY = "edit-lock";
@@ -213,6 +212,8 @@ const {
   mutateWithContract
 });
 
+const { waitForCloudAuthentication, bindCloudSessionEvents } = createCloudSession({ showToast });
+
 function clone(value) {
   return structuredClone(value);
 }
@@ -234,77 +235,6 @@ function setSaveIndicator(state, text) {
   dom.saveIndicator.classList.toggle("saving", state === "saving");
   dom.saveIndicator.classList.toggle("error", state === "error");
   dom.saveIndicatorText.textContent = text;
-}
-
-function setCloudAuthMode(mode) {
-  cloudAuthMode = mode === "sign-up" ? "sign-up" : "sign-in";
-  const signUp = cloudAuthMode === "sign-up";
-  dom.cloudAuthDialogTitle.textContent = signUp ? "Crear acceso a SIYS Sync" : "Conectar con SIYS Sync";
-  dom.cloudAuthIntro.textContent = signUp
-    ? "Crea una cuenta para que el cronograma pueda abrirse desde más de un equipo."
-    : "Inicia sesión para acceder al cronograma guardado en Supabase.";
-  dom.cloudAuthSubmitButton.textContent = signUp ? "Crear cuenta" : "Iniciar sesión";
-  dom.cloudAuthModeButton.textContent = signUp ? "Ya tengo una cuenta" : "Crear una cuenta";
-  dom.cloudAuthDisplayNameField.hidden = !signUp;
-  dom.cloudAuthPassword.autocomplete = signUp ? "new-password" : "current-password";
-}
-
-function openCloudAuthDialog(message = "") {
-  if (!dom.cloudAuthDialog) return;
-  setCloudAuthMode(cloudAuthMode);
-  showFormErrors(dom.cloudAuthErrors, message ? [message] : []);
-  dom.cloudAuthDialog.hidden = false;
-  if (!dom.cloudAuthDialog.open) dom.cloudAuthDialog.showModal();
-  updateMotionSuspension();
-  window.setTimeout(() => dom.cloudAuthEmail.focus(), 0);
-}
-
-function waitForCloudAuthentication() {
-  openCloudAuthDialog();
-  return new Promise((resolve, reject) => {
-    cloudAuthWaiter = { resolve, reject };
-  });
-}
-
-async function handleCloudAuthSubmit(event) {
-  event.preventDefault();
-  if (!appState.cloudPersistence) return;
-  const email = dom.cloudAuthEmail.value.trim();
-  const password = dom.cloudAuthPassword.value;
-  const displayName = dom.cloudAuthDisplayName.value.trim();
-  if (!email || !password || (cloudAuthMode === "sign-up" && password.length < 6)) {
-    showFormErrors(dom.cloudAuthErrors, ["Escribe un correo y una contraseña de al menos 6 caracteres."]);
-    return;
-  }
-  dom.cloudAuthSubmitButton.disabled = true;
-  showFormErrors(dom.cloudAuthErrors, []);
-  try {
-    const result = cloudAuthMode === "sign-up"
-      ? await appState.cloudPersistence.signUp(email, password, displayName)
-      : { session: await appState.cloudPersistence.signIn(email, password) };
-    if (!result.session) {
-      setCloudAuthMode("sign-in");
-      showFormErrors(dom.cloudAuthErrors, [
-        "La cuenta se creó. Revisa el correo de confirmación y luego inicia sesión."
-      ]);
-      return;
-    }
-    const waiter = cloudAuthWaiter;
-    cloudAuthWaiter = null;
-    dom.cloudAuthDialog.close();
-    updateMotionSuspension();
-    waiter?.resolve(result.session);
-  } catch (error) {
-    showFormErrors(dom.cloudAuthErrors, [error.message]);
-  } finally {
-    dom.cloudAuthSubmitButton.disabled = false;
-  }
-}
-
-async function handleCloudSignOut() {
-  if (!appState.cloudPersistence || !window.confirm("¿Cerrar sesión de Supabase en este equipo?")) return;
-  await appState.cloudPersistence.signOut();
-  window.location.reload();
 }
 
 function stableLocalMigrationCompleted() {
@@ -4177,7 +4107,7 @@ function initializeStaticOptions() {
 }
 
 function bindCloudEvents() {
-  dom.cloudAuthForm?.addEventListener("submit", handleCloudAuthSubmit);
+  bindCloudSessionEvents();
   dom.cloudCalendarSelect?.addEventListener("change", (event) => {
     handleCloudCalendarChange(event).catch((error) => showToast(error.message, { type: "error" }));
   });
@@ -4188,13 +4118,6 @@ function bindCloudEvents() {
     if (!document.hidden) refreshCloudCalendars().catch(() => {});
   });
   window.addEventListener("focus", () => refreshCloudCalendars().catch(() => {}));
-  dom.cloudAuthModeButton?.addEventListener("click", () => {
-    setCloudAuthMode(cloudAuthMode === "sign-up" ? "sign-in" : "sign-up");
-    showFormErrors(dom.cloudAuthErrors, []);
-  });
-  dom.cloudSignOutButton?.addEventListener("click", () => {
-    handleCloudSignOut().catch((error) => showToast(`No se pudo cerrar sesión: ${error.message}`, { type: "error" }));
-  });
 }
 
 function bindPrimaryActionEvents() {
