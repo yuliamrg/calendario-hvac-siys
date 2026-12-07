@@ -40,6 +40,6 @@ Web sigue en `0.19.1`.
 Cada paso es un commit verificado con `npm test`, `architecture:check`, `audit`,
 `version:check`, `test:cli`, build certificado y las pruebas de navegador
 (`browser_save_durability`, `quarantine_browser_smoke`, `responsive_smoke`,
-`filter_option_search_browser`). Cada PR exige el check `verify` en verde y,
+`filter_option_search_browser`, `ui_flows_browser`). Cada PR exige el check `verify` en verde y,
 al integrarse, se publica sólo en beta (`/beta/`) para validación de uso real.
 Stable no cambia.
