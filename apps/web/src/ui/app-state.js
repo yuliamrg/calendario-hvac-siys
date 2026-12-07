@@ -5,6 +5,8 @@ export const appState = {
   database: null,
   selectedActivityIds: new Set(),
   catalogTab: "sites",
+  dragContext: null,
+  pendingDrop: null,
   activeDrawer: null,
   calendarFocusDate: null,
   mobileAgendaDate: null,

@@ -62,6 +62,16 @@ export const applicationModulePaths = Object.freeze([
   "apps/web/src/features/exports.js",
   "apps/web/src/features/filters.js",
   "apps/web/src/features/import-ui.js",
+  "apps/web/src/features/holidays-settings.js",
+  "apps/web/src/features/catalog-panel.js",
+  "apps/web/src/features/quarantine.js",
+  "apps/web/src/features/bulk-selection.js",
+  "apps/web/src/features/calendar-view.js",
+  "apps/web/src/features/mobile-agenda.js",
+  "apps/web/src/features/drag-drop.js",
+  "apps/web/src/features/date-actions.js",
+  "apps/web/src/features/activity-drawer.js",
+  "apps/web/src/features/activity-dialog.js",
   "apps/web/src/app.js"
 ]);
 

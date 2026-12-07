@@ -1,34 +1,21 @@
 import { WEB_VERSION } from "./ui/web-version.js";
 import {
   ACTIVITY_STATUSES,
-  BULK_EDIT_FIELDS,
   HOLIDAY_RULESET_VERSION,
   PLANNING_BUCKETS,
-  RESPONSIBLE_TYPES,
   SERVICE_TYPES,
-  STATUS_SCOPES,
   SCHEMA_VERSION,
   activityMatchesFilters,
-  activityIdsForScope,
-  addDaysISO,
   assignQuarantineDate,
   applyBulkEdit,
   applyStatus,
   buildMonthlyCsv,
-  colombianHolidays,
   compareActivityOrder,
-  compareISODate,
   createDefaultDocument,
   createQuarantineActivity,
-  dayOfWeek,
-  generateSeriesDates,
-  holidayMapForRange,
-  holidayMapForYears,
   importDiff,
-  isNonWorkingDate,
   isQuarantineActivity,
   makeId,
-  monthGridDates,
   moveActivities,
   moveActivityToQuarantine,
   normalizeText,
@@ -36,11 +23,7 @@ import {
   runtimeChannelForLocation,
   safeText,
   sanitizeDocument,
-  todayInBogota,
-  toISODate,
-  validateActivity,
-  validateHolidayOverride,
-  validatePlanningDate
+  todayInBogota
 } from "@siys-sync/platform/core.js";
 import { executeCalendarOperation } from "@siys-sync/platform/calendar-contract.js";
 import {
@@ -56,25 +39,9 @@ import {
 } from "./cloud.js";
 import {
   createElement,
-  displayInitialsFor,
-  formatDisplayDate,
-  formatMonthTitle,
   option,
-  setChildren,
-  timestampLabel
+  setChildren
 } from "./ui/presentation.js";
-import {
-  DAY_NAMES,
-  MAX_VISIBLE_CARDS,
-  SERVICE_CODES,
-  SERVICE_SHORT_LABELS
-} from "./ui/calendar-constants.js";
-import {
-  activityObservationsTooltip,
-  activityResponsiblePresentation,
-  activityStatusPresentation,
-  buildActivityPresentation
-} from "./ui/activity-presentation.js";
 import { createMutationController } from "./ui/mutation-controller.js";
 import { createEditLock } from "./features/edit-lock.js";
 import { createBackupRestore } from "./features/backup-restore.js";
@@ -84,6 +51,16 @@ import { createImportUi } from "./features/import-ui.js";
 import { createCloudCalendars } from "./features/cloud-calendars.js";
 import { createCloudSession } from "./features/cloud-session.js";
 import { createThemePreferences } from "./features/theme-preferences.js";
+import { createActivityDialog } from "./features/activity-dialog.js";
+import { createActivityDrawer } from "./features/activity-drawer.js";
+import { createDateActions } from "./features/date-actions.js";
+import { createDragDrop } from "./features/drag-drop.js";
+import { createMobileAgenda } from "./features/mobile-agenda.js";
+import { createCalendarView } from "./features/calendar-view.js";
+import { createBulkSelection } from "./features/bulk-selection.js";
+import { createQuarantine } from "./features/quarantine.js";
+import { createCatalogPanel } from "./features/catalog-panel.js";
+import { createHolidaysSettings } from "./features/holidays-settings.js";
 import { dom } from "./ui/dom-refs.js";
 import { appState } from "./ui/app-state.js";
 import {
@@ -91,10 +68,8 @@ import {
   closeDialog,
   closeMobileMonthPicker,
   closeMobileMore,
-  focusReferenceFor,
   openDialog,
   openMobileMonthPicker,
-  resolveFocusReference,
   showFormErrors,
   toggleMobileMore,
   updateMotionSuspension
@@ -102,10 +77,6 @@ import {
 import { createIndexedDocumentStore } from "./persistence/indexed-document-store.js";
 import { createBeforeUnloadGuard, createSaveQueue } from "./persistence/save-queue.js";
 import { createJsonPreferences } from "./persistence/json-preferences.js";
-import {
-  createResponsibleCoverageIndex,
-  sortResponsiblesByCoverage
-} from "@siys-sync/platform/domain/responsible-ranking.js";
 
 const RUNTIME_CHANNEL = runtimeChannelForLocation(location);
 const DATABASE_NAME = RUNTIME_CHANNEL === "beta"
@@ -133,16 +104,7 @@ const localDocumentStore = createIndexedDocumentStore({
 
 appState.appDocument = createDefaultDocument(undefined, undefined, { appVersion: WEB_VERSION });
 let drawerReturnFocus = null;
-let dragContext = null;
-let pendingDrop = null;
-let pendingTouchActivityId = null;
-let pendingSeriesRangeActivityId = null;
-let pendingQuarantineActivityId = null;
-let pendingQuarantineAssignId = null;
 let mutationController = null;
-let forcedRangeDates = new Set();
-let seriesRangeForcedDates = new Set();
-let responsibleRenderTimer = null;
 let cloudMigrationNotice = "";
 const UI_PREFERENCES_KEY = `siys-sync-ui:${RUNTIME_CHANNEL}`;
 const uiPreferences = createJsonPreferences(localStorage, UI_PREFERENCES_KEY);
@@ -200,10 +162,10 @@ const {
   localDocumentStore,
   readStoredDocument,
   readStoredRecord,
-  closeDrawer,
+  closeDrawer: (...args) => closeDrawer(...args),
   renderAll,
   renderAccessMode,
-  renderSelectionBar,
+  renderSelectionBar: (...args) => renderSelectionBar(...args),
   showToast
 });
 
@@ -217,7 +179,7 @@ const {
   clone,
   flushSave,
   clearUndo: () => mutationController.clearUndo(),
-  closeDrawer,
+  closeDrawer: (...args) => closeDrawer(...args),
   setEditControl,
   renderAll,
   renderStorageStatus: (...args) => renderStorageStatus(...args),
@@ -237,7 +199,7 @@ const {
   lookupMaps,
   matchesActivityFilters,
   renderAll,
-  renderCalendar,
+  renderCalendar: (...args) => renderCalendar(...args),
   scheduleSave: (...args) => scheduleSave(...args)
 });
 
@@ -268,7 +230,7 @@ const {
   handleImportSubmit
 } = createImportUi({
   CLOUD_MODE,
-  detailItem,
+  detailItem: (...args) => detailItem(...args),
   mutateWithImport,
   setSaveIndicator,
   showToast
@@ -291,10 +253,184 @@ const {
   scheduleSave: (...args) => scheduleSave(...args),
   showToast,
   runtimeMode,
-  closeDrawer,
+  closeDrawer: (...args) => closeDrawer(...args),
   mutateWithContract,
-  detailItem,
+  detailItem: (...args) => detailItem(...args),
   renderCloudCalendarSwitcher
+});
+
+const {
+  openCalendarSettingsDialog,
+  handleCalendarSettingsSubmit,
+  renderHolidayDialog,
+  handleHolidaySubmit,
+  renderHolidayDialogIfOpen
+} = createHolidaysSettings({
+  currentMonthParts,
+  detailItem: (...args) => detailItem(...args),
+  mutateWithContract
+});
+
+const {
+  updateCatalogSemantics,
+  renderCatalog,
+  clearPlanningBucketDropState,
+  handlePlanningBucketDragOver,
+  handlePlanningBucketDragLeave,
+  handlePlanningBucketDrop,
+  populateCatalogClientSelect,
+  setCatalogFieldVisibility,
+  openCatalogDialog,
+  handleCatalogSubmit
+} = createCatalogPanel({
+  activitySearchText,
+  buildActivityCard: (...args) => buildActivityCard(...args),
+  lookupMaps,
+  matchesActivityFilters,
+  mutateWithContract,
+  openQuarantineAssignDialog: (...args) => openQuarantineAssignDialog(...args),
+  openQuarantineDialog: (...args) => openQuarantineDialog(...args),
+  renderResponsiblePicker: (...args) => renderResponsiblePicker(...args),
+  showToast
+});
+
+const {
+  renderQuarantineAssignWarning,
+  openQuarantineAssignDialog,
+  applyQuarantineAssignment,
+  openQuarantineDialog,
+  handleQuarantineSubmit,
+  handleQuarantineAssignSubmit
+} = createQuarantine({
+  lookupMaps,
+  mutateWithContract,
+  renderActivityDrawer: (...args) => renderActivityDrawer(...args)
+});
+
+const {
+  renderSelectionBar,
+  refreshSelectionUi,
+  clearActivitySelection,
+  toggleActivitySelection,
+  openBulkMoveDialog,
+  updateBulkMoveWarning,
+  handleBulkMoveSubmit,
+  openBulkStatusDialog,
+  handleBulkStatusSubmit,
+  renderBulkEditControls,
+  openBulkEditDialog,
+  handleBulkEditSubmit,
+  deleteSelectedActivities
+} = createBulkSelection({
+  closeDrawer: (...args) => closeDrawer(...args),
+  mutateWithContract,
+  renderCalendar: (...args) => renderCalendar(...args),
+  showToast
+});
+
+const {
+  statusIconElement,
+  buildActivityCard,
+  renderCalendar,
+  changeVisibleMonth
+} = createCalendarView({
+  compactLayoutQuery,
+  currentMonthParts,
+  lookupMaps,
+  matchesActivityFilters,
+  scheduleSave: (...args) => scheduleSave(...args),
+  renderHolidayDialogIfOpen,
+  toggleActivitySelection,
+  renderActivityDrawer: (...args) => renderActivityDrawer(...args),
+  renderDayDrawer: (...args) => renderDayDrawer(...args),
+  openActivityDialog: (...args) => openActivityDialog(...args),
+  markActivityCompleted: (...args) => markActivityCompleted(...args),
+  handleActivityCardDragOver: (...args) => handleActivityCardDragOver(...args),
+  handleActivityCardDragLeave: (...args) => handleActivityCardDragLeave(...args),
+  handleActivityCardDrop: (...args) => handleActivityCardDrop(...args),
+  clearReorderMarkers: (...args) => clearReorderMarkers(...args),
+  clearPlanningBucketDropState,
+  handleCalendarDrop: (...args) => handleCalendarDrop(...args),
+  bindDayCardReorder: (...args) => bindDayCardReorder(...args),
+  selectMobileAgendaDate: (...args) => selectMobileAgendaDate(...args),
+  renderMobileAgenda: (...args) => renderMobileAgenda(...args)
+});
+
+const {
+  selectMobileAgendaDate,
+  changeMobileAgendaDay,
+  renderMobileAgenda
+} = createMobileAgenda({
+  buildActivityCard,
+  renderCalendar,
+  scheduleSave: (...args) => scheduleSave(...args)
+});
+
+const {
+  clearReorderMarkers,
+  handleActivityCardDragOver,
+  handleActivityCardDragLeave,
+  applyActivityReorder,
+  handleActivityCardDrop,
+  applyPendingDrop,
+  handleCalendarDrop,
+  bindDayCardReorder
+} = createDragDrop({
+  hasActiveActivityFilters,
+  mutateWithContract,
+  showToast,
+  applyQuarantineAssignment,
+  clearActivitySelection,
+  renderActivityDrawer: (...args) => renderActivityDrawer(...args),
+  openActivityDialog: (...args) => openActivityDialog(...args),
+  openSeriesRangeDialog: (...args) => openSeriesRangeDialog(...args)
+});
+
+const {
+  openSeriesRangeDialog,
+  openActivityDateActionDialog,
+  bindDateActionEvents
+} = createDateActions({
+  applyPendingDrop,
+  clearActivitySelection,
+  mutateWithContract,
+  renderActivityDrawer: (...args) => renderActivityDrawer(...args),
+  showToast
+});
+
+const {
+  closeDrawer,
+  detailItem,
+  renderActivityDrawer,
+  renderDayDrawer,
+  markActivityCompleted
+} = createActivityDrawer({
+  buildActivityCard,
+  calendarActivitiesForDate,
+  applyActivityReorder,
+  exportDayImage,
+  hasActiveActivityFilters,
+  lookupMaps,
+  matchesActivityFilters,
+  mutateWithContract,
+  openActivityDateActionDialog,
+  openActivityDialog: (...args) => openActivityDialog(...args),
+  openQuarantineAssignDialog,
+  openQuarantineDialog,
+  refreshSelectionUi,
+  showToast,
+  statusIconElement
+});
+
+const {
+  renderResponsiblePicker,
+  openActivityDialog,
+  bindActivityFormEvents
+} = createActivityDialog({
+  mutateWithContract,
+  openCatalogDialog,
+  renderActivityDrawer,
+  showToast
 });
 
 function clone(value) {
@@ -524,35 +660,6 @@ mutationController = createMutationController({
   importAdapter
 });
 
-function closeDrawer({ restoreFocus = true } = {}) {
-  const focusReference = drawerReturnFocus;
-  const focusTarget = restoreFocus ? resolveFocusReference(focusReference) : null;
-  if (dom.detailDrawer.contains(document.activeElement)) {
-    (focusTarget ?? dom.newActivityButton).focus({ preventScroll: true });
-  }
-  dom.detailDrawer.classList.remove("open");
-  dom.detailDrawer.setAttribute("aria-hidden", "true");
-  if (dom.detailDrawer.open) dom.detailDrawer.close();
-  updateMotionSuspension();
-  appState.activeDrawer = null;
-  drawerReturnFocus = null;
-  if (focusTarget && document.activeElement !== focusTarget) {
-    window.requestAnimationFrame(() => focusTarget.focus({ preventScroll: true }));
-  }
-}
-
-function openDrawer() {
-  const wasOpen = dom.detailDrawer.classList.contains("open");
-  if (!wasOpen) drawerReturnFocus = focusReferenceFor(document.activeElement);
-  if (!dom.detailDrawer.open) dom.detailDrawer.showModal();
-  dom.detailDrawer.classList.add("open");
-  dom.detailDrawer.setAttribute("aria-hidden", "false");
-  updateMotionSuspension();
-  if (!wasOpen) {
-    window.requestAnimationFrame(() => dom.closeDrawerButton.focus());
-  }
-}
-
 function activitySearchText(activity, maps = lookupMaps()) {
   const client = maps.clients.get(activity.clientId);
   const site = maps.sites.get(activity.siteId);
@@ -574,86 +681,6 @@ function matchesActivityFilters(activity, maps, filters = appState.appDocument.s
   return activityMatchesFilters(activity, filters, maps);
 }
 
-function responsibleVisualClass(activity, maps) {
-  return activityResponsiblePresentation(activity, maps.responsibles).visualVariant;
-}
-
-function buildResponsibleSummary(activity, maps) {
-  const responsibles = activityResponsiblePresentation(activity, maps.responsibles);
-  const summary = createElement("span", "responsible-summary");
-  summary.setAttribute("aria-hidden", "true");
-  summary.title = responsibles.accessibleLabel;
-  if (!responsibles.entries.length) {
-    summary.append(createElement("span", "responsible-summary-empty", "—"));
-    return { element: summary };
-  }
-  const visible = responsibles.entries.slice(0, 2);
-  for (const responsible of visible) {
-    const typeClass = responsible.visualVariant === "contractor" ? "contractor" : "payroll";
-    const avatar = createElement("span", `responsible-avatar ${typeClass}`, responsible.initials);
-    avatar.title = responsible.name;
-    summary.append(avatar);
-  }
-  if (responsibles.entries.length > visible.length) {
-    summary.append(createElement("span", "responsible-more", `+${responsibles.entries.length - visible.length}`));
-  }
-  return { element: summary };
-}
-
-function statusIconElement(status) {
-  const statusPresentation = activityStatusPresentation(status);
-  const icon = createElement("span", `status-icon status-icon-${status}`);
-  icon.setAttribute("aria-hidden", "true");
-  if (!["scheduled", "to_schedule", "in_progress"].includes(status)) {
-    icon.textContent = statusPresentation.icon;
-  }
-  return icon;
-}
-
-function openCalendarSettingsDialog() {
-  dom.calendarName.value = appState.appDocument.calendarMeta.name;
-  dom.calendarCoordinator.value = appState.appDocument.calendarMeta.coordinator;
-  const summary = createElement("div", "detail-grid");
-  summary.append(detailItem("Revisión", String(appState.appDocument.calendarMeta.revision)));
-  summary.append(detailItem("Creado", timestampLabel(appState.appDocument.calendarMeta.createdAt)));
-  summary.append(detailItem("Última modificación", timestampLabel(appState.appDocument.calendarMeta.updatedAt)));
-  dom.calendarMetaSummary.replaceChildren(summary);
-  showFormErrors(dom.calendarSettingsErrors, []);
-  openDialog("calendarSettingsDialog");
-}
-
-function handleCalendarSettingsSubmit(event) {
-  event.preventDefault();
-  const name = safeText(dom.calendarName.value, 160);
-  const coordinator = safeText(dom.calendarCoordinator.value, 160);
-  if (!name) {
-    showFormErrors(dom.calendarSettingsErrors, ["Escribe un nombre para el cronograma."]);
-    return;
-  }
-  try {
-    mutateWithContract("calendar.identify", { name, coordinator }, "Identificación del cronograma actualizada");
-    closeDialog("calendarSettingsDialog");
-  } catch (error) {
-    showFormErrors(dom.calendarSettingsErrors, [error.message]);
-  }
-}
-
-function renderSelectionBar() {
-  const count = appState.selectedActivityIds.size;
-  dom.selectionBar.hidden = count === 0 || !appState.hasEditControl;
-  dom.selectionCount.textContent = String(count);
-}
-
-function refreshSelectionUi() {
-  renderCalendar();
-  renderSelectionBar();
-}
-
-function clearActivitySelection() {
-  appState.selectedActivityIds.clear();
-  refreshSelectionUi();
-}
-
 function runtimeMode() {
   if (CLOUD_MODE) return RUNTIME_CHANNEL === "beta" ? "Supabase · BETA" : "Supabase";
   if (RUNTIME_CHANNEL === "beta") return "GitHub Pages BETA";
@@ -662,15 +689,6 @@ function runtimeMode() {
     : location.protocol === "file:"
       ? "archivo local"
       : "servidor local";
-}
-
-function updateCatalogSemantics() {
-  const activeTab = appState.catalogTab === "sites"
-    ? dom.sitesTab
-    : appState.catalogTab === "responsibles"
-      ? dom.responsiblesTab
-      : dom.quarantineTab;
-  dom.catalogList.setAttribute("aria-labelledby", activeTab.id);
 }
 
 function applyDesignContract() {
@@ -711,774 +729,6 @@ function renderAll() {
   if (appState.activeDrawer?.type === "day") renderDayDrawer(appState.activeDrawer.date);
 }
 
-function updateCatalogPanelState() {
-  for (const [tabName, tabElement] of [
-    ["sites", dom.sitesTab],
-    ["responsibles", dom.responsiblesTab],
-    ["quarantine", dom.quarantineTab]
-  ]) {
-    const selected = appState.catalogTab === tabName;
-    tabElement.classList.toggle("active", selected);
-    tabElement.setAttribute("aria-selected", String(selected));
-  }
-  const quarantineCount = appState.appDocument.activities.filter((activity) => isQuarantineActivity(activity)).length;
-  dom.quarantineCount.textContent = String(quarantineCount);
-  updateCatalogSemantics();
-  dom.catalogList.classList.toggle("pending-drop-zone", appState.catalogTab === "quarantine");
-  dom.dragHint.textContent = appState.catalogTab === "sites"
-    ? "Arrastra un cliente o una sede hasta un día."
-    : appState.catalogTab === "responsibles"
-      ? "Los colores distinguen nómina y contratistas."
-      : "Arrastra una tarjeta del calendario hasta la zona Pendiente o un pendiente hasta una fecha.";
-  dom.newQuarantineButton.hidden = appState.catalogTab !== "quarantine";
-  dom.newCatalogButton.hidden = appState.catalogTab === "quarantine";
-}
-
-function renderQuarantineCatalog(query) {
-  const fragment = document.createDocumentFragment();
-  const maps = lookupMaps();
-  const items = appState.appDocument.activities
-    .filter((activity) => isQuarantineActivity(activity))
-    .filter((activity) => matchesActivityFilters(activity, maps))
-    .filter((activity) => !query || activitySearchText(activity, maps).includes(query))
-    .sort((left, right) => (
-      (left.updatedAt ?? "").localeCompare(right.updatedAt ?? "") || left.id.localeCompare(right.id)
-    ));
-  for (const activity of items) {
-    const card = buildActivityCard(activity, maps, { quarantine: true });
-    const assign = createElement("button", "button small quarantine-assign", "Asignar fecha");
-    assign.type = "button";
-    assign.disabled = !appState.hasEditControl;
-    assign.addEventListener("click", (event) => {
-      event.stopPropagation();
-      openQuarantineAssignDialog(activity.id);
-    });
-    card.append(assign);
-    fragment.append(card);
-  }
-  if (!items.length) {
-    const placeholder = createElement("div", "pending-drop-placeholder");
-    placeholder.append(
-      createElement("strong", "", "No hay pendientes"),
-      createElement("span", "", "Arrastra aquí una tarjeta del calendario para enviarla a actividades por programar.")
-    );
-    fragment.append(placeholder);
-  }
-  dom.catalogList.replaceChildren(fragment);
-  dom.emptyCatalog.hidden = true;
-  dom.catalogList.hidden = false;
-  dom.emptyImportButton.hidden = true;
-}
-
-function appendSiteCatalog(fragment, query) {
-  const activeClients = appState.appDocument.catalog.clients
-    .filter((client) => client.active !== false)
-    .sort((left, right) => left.name.localeCompare(right.name, "es"));
-  for (const client of activeClients) {
-    const clientSites = appState.appDocument.catalog.sites
-      .filter((site) => site.clientId === client.id && site.active !== false)
-      .filter((site) => !query || normalizeText(client.name + " " + site.name + " " + site.city).includes(query))
-      .sort((left, right) => left.name.localeCompare(right.name, "es"));
-    if (query && !normalizeText(client.name).includes(query) && !clientSites.length) continue;
-
-    const group = createElement("section", "catalog-client-group");
-    const clientRow = createElement("div", "catalog-client");
-    clientRow.draggable = appState.hasEditControl;
-    clientRow.dataset.dragType = "client";
-    clientRow.dataset.clientId = client.id;
-    clientRow.title = "Arrastrar cliente al calendario";
-    clientRow.append(createElement("span", "drag-grip", "⋮⋮"));
-    clientRow.append(createElement("span", "", client.name));
-    const editClient = createElement("button", "mini-edit", "✎");
-    editClient.type = "button";
-    editClient.disabled = !appState.hasEditControl;
-    editClient.title = "Editar " + client.name;
-    editClient.setAttribute("aria-label", "Editar cliente " + client.name);
-    editClient.addEventListener("click", (event) => {
-      event.stopPropagation();
-      openCatalogDialog("client", client.id);
-    });
-    clientRow.append(editClient);
-    clientRow.addEventListener("dragstart", handleCatalogDragStart);
-    group.append(clientRow);
-
-    for (const site of clientSites) {
-      const row = createElement("div", "catalog-site");
-      row.draggable = appState.hasEditControl;
-      row.dataset.dragType = "site";
-      row.dataset.siteId = site.id;
-      row.title = "Arrastrar sede al calendario";
-      row.append(createElement("span", "drag-grip", "⋮⋮"));
-      const main = createElement("span", "catalog-main");
-      main.append(createElement("strong", "", site.name));
-      main.append(createElement("small", "", [site.city, site.zone].filter(Boolean).join(" · ") || "Sin ciudad"));
-      row.append(main);
-      const edit = createElement("button", "mini-edit", "✎");
-      edit.type = "button";
-      edit.disabled = !appState.hasEditControl;
-      edit.title = "Editar " + site.name;
-      edit.setAttribute("aria-label", "Editar sede " + site.name);
-      edit.addEventListener("click", (event) => {
-        event.stopPropagation();
-        openCatalogDialog("site", site.id);
-      });
-      row.append(edit);
-      row.addEventListener("dragstart", handleCatalogDragStart);
-      group.append(row);
-    }
-    fragment.append(group);
-  }
-}
-
-function appendResponsibleCatalog(fragment, query) {
-  const responsibles = appState.appDocument.catalog.responsibles
-    .filter((item) => item.active !== false)
-    .filter((item) => !query || normalizeText(
-      item.name + " " + item.company + " " + item.baseCity + " " + item.group
-    ).includes(query))
-    .sort((left, right) => {
-      if (Boolean(left.favorite) !== Boolean(right.favorite)) return left.favorite ? -1 : 1;
-      if (left.responsibleType !== right.responsibleType) {
-        return left.responsibleType === "payroll" ? -1 : 1;
-      }
-      return left.name.localeCompare(right.name, "es");
-    });
-  for (const responsible of responsibles) {
-    const row = createElement("div", "responsible-row");
-    const contractorClass = responsible.responsibleType === "contractor" ? "contractor" : "";
-    row.append(createElement("span", ("responsible-type-dot " + contractorClass).trim()));
-    const main = createElement("span", "catalog-main");
-    main.append(createElement("strong", "", (responsible.favorite ? "★ " : "") + responsible.name));
-    main.append(createElement("small", "", [
-      RESPONSIBLE_TYPES[responsible.responsibleType] ?? responsible.responsibleType,
-      responsible.baseCity
-    ].filter(Boolean).join(" · ")));
-    row.append(main);
-    const edit = createElement("button", "mini-edit", "✎");
-    edit.type = "button";
-    edit.title = "Editar " + responsible.name;
-    edit.setAttribute("aria-label", "Editar responsable " + responsible.name);
-    edit.addEventListener("click", () => openCatalogDialog("responsible", responsible.id));
-    row.append(edit);
-    fragment.append(row);
-  }
-}
-
-function renderCatalog() {
-  updateCatalogPanelState();
-  const query = normalizeText(dom.catalogSearch.value);
-  if (appState.catalogTab === "quarantine") {
-    renderQuarantineCatalog(query);
-    return;
-  }
-
-  dom.emptyImportButton.hidden = false;
-  dom.emptyCatalog.querySelector("strong").textContent = "Aún no hay catálogo";
-  dom.emptyCatalog.querySelector("p").textContent = "Importa la Base Operativa o crea tus primeros registros manualmente.";
-  const fragment = document.createDocumentFragment();
-  if (appState.catalogTab === "sites") appendSiteCatalog(fragment, query);
-  else appendResponsibleCatalog(fragment, query);
-
-  dom.catalogList.replaceChildren(fragment);
-  const count = dom.catalogList.childElementCount;
-  dom.emptyCatalog.hidden = count > 0;
-  dom.catalogList.hidden = count === 0;
-}
-
-function handleCatalogDragStart(event) {
-  const row = event.currentTarget;
-  const payload = row.dataset.dragType === "site"
-    ? { type: "site", siteId: row.dataset.siteId }
-    : { type: "client", clientId: row.dataset.clientId };
-  dragContext = payload;
-  event.dataTransfer.effectAllowed = "copy";
-  event.dataTransfer.setData("application/x-calendario-hvac", JSON.stringify(payload));
-}
-
-function dragPayloadFromEvent(event) {
-  if (dragContext) return dragContext;
-  try {
-    const raw = event.dataTransfer?.getData("application/x-calendario-hvac");
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function clearPlanningBucketDropState() {
-  dom.catalogList.classList.remove("drag-over");
-}
-
-function handlePlanningBucketDragOver(event) {
-  if (!appState.hasEditControl || appState.catalogTab !== "quarantine") return;
-  const payload = dragPayloadFromEvent(event);
-  if (payload?.type !== "activity") return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = "move";
-  dom.catalogList.classList.add("drag-over");
-}
-
-function handlePlanningBucketDragLeave(event) {
-  if (!dom.catalogList.contains(event.relatedTarget)) clearPlanningBucketDropState();
-}
-
-function handlePlanningBucketDrop(event) {
-  event.preventDefault();
-  clearPlanningBucketDropState();
-  if (!appState.hasEditControl || appState.catalogTab !== "quarantine") return;
-  const payload = dragPayloadFromEvent(event);
-  dragContext = null;
-  if (payload?.type !== "activity") return;
-  if (payload.activityIds?.length !== 1) {
-    showToast("Pendiente se maneja una tarjeta a la vez.", { type: "error" });
-    return;
-  }
-  const activity = appState.appDocument.activities.find((item) => item.id === payload.anchorId);
-  if (!activity || isQuarantineActivity(activity)) return;
-  openQuarantineDialog(activity.id);
-}
-
-function appendActivityCardSelection(card, activity, quarantine) {
-  const checkbox = document.createElement("input");
-  checkbox.type = "checkbox";
-  checkbox.className = "activity-select";
-  checkbox.checked = appState.selectedActivityIds.has(activity.id);
-  checkbox.disabled = !appState.hasEditControl || quarantine;
-  checkbox.hidden = quarantine;
-  checkbox.title = quarantine ? "Las operaciones Pendiente son individuales" : "Seleccionar tarjeta";
-  checkbox.setAttribute("aria-label", "Seleccionar tarjeta");
-  checkbox.addEventListener("click", (event) => {
-    event.stopPropagation();
-    toggleActivitySelection(activity.id, checkbox.checked);
-  });
-  card.append(checkbox);
-}
-
-function bindActivityCardInteractions(card, activity) {
-  card.addEventListener("click", (event) => {
-    if (event.ctrlKey || event.metaKey) {
-      toggleActivitySelection(activity.id);
-      return;
-    }
-    renderActivityDrawer(activity.id);
-  });
-  card.addEventListener("dragstart", (event) => {
-    if (!appState.hasEditControl) {
-      event.preventDefault();
-      return;
-    }
-    const ids = appState.selectedActivityIds.has(activity.id) && appState.selectedActivityIds.size > 1
-      ? [...appState.selectedActivityIds]
-      : [activity.id];
-    const payload = { type: "activity", activityIds: ids, anchorId: activity.id };
-    dragContext = payload;
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("application/x-calendario-hvac", JSON.stringify(payload));
-  });
-  card.addEventListener("dragover", (event) => handleActivityCardDragOver(event, activity));
-  card.addEventListener("dragleave", (event) => handleActivityCardDragLeave(event, activity));
-  card.addEventListener("drop", (event) => handleActivityCardDrop(event, activity));
-  card.addEventListener("dragend", () => {
-    dragContext = null;
-    document.querySelectorAll(".day-cell.drag-over").forEach((cell) => cell.classList.remove("drag-over"));
-    clearReorderMarkers();
-    clearPlanningBucketDropState();
-  });
-}
-
-function buildActivityCard(activity, maps, { quarantine = false } = {}) {
-  const client = maps.clients.get(activity.clientId);
-  const site = maps.sites.get(activity.siteId);
-  const serviceLabel = SERVICE_TYPES[activity.serviceType] ?? "Tipo de servicio";
-  const serviceCode = SERVICE_CODES[activity.serviceType] ?? "SV";
-  const title = activity.serviceType === "administrative" && !client
-    ? "Administrativo"
-    : client?.name ?? serviceLabel ?? "Cliente sin catálogo";
-  const rescheduled = activity.history?.some((item) => item.action === "rescheduled");
-  const presentation = buildActivityPresentation(activity, {
-    responsibles: maps.responsibles,
-    title,
-    siteName: site?.name,
-    serviceLabel,
-    rescheduled
-  });
-  const responsibleSummary = buildResponsibleSummary(activity, maps);
-  const locationLabel = [
-    site?.name || activity.city,
-    quarantine ? PLANNING_BUCKETS.quarantine : ""
-  ].filter(Boolean).join(" · ");
-  const card = createElement("article", `activity-card ${presentation.responsibles.visualVariant} ${activity.status.replaceAll("_", "-")}${quarantine ? " quarantine-card" : ""}`);
-  card.draggable = appState.hasEditControl;
-  card.dataset.activityId = activity.id;
-  card.dataset.serviceCode = serviceCode;
-  card.dataset.responsibleCount = String(presentation.responsibles.count);
-  card.title = activityObservationsTooltip(activity);
-  card.setAttribute(
-    "aria-label",
-    presentation.accessibleLabel
-  );
-  if (appState.selectedActivityIds.has(activity.id)) card.classList.add("selected");
-
-  appendActivityCardSelection(card, activity, quarantine);
-
-  const copyBlock = createElement("span", "activity-copy");
-  const head = createElement("span", "activity-head");
-  const serviceCodeElement = createElement("span", "service-code", serviceCode);
-  serviceCodeElement.title = activityObservationsTooltip(activity);
-  serviceCodeElement.setAttribute("aria-hidden", "true");
-  const moved = rescheduled ? createElement("span", "rescheduled-indicator", "↪") : null;
-  if (moved) {
-    moved.title = "Actividad reprogramada";
-    moved.setAttribute("aria-hidden", "true");
-  }
-  const titleElement = createElement("strong", "activity-title", title);
-  titleElement.title = title;
-  head.append(serviceCodeElement);
-  if (moved) head.append(moved);
-  head.append(titleElement, responsibleSummary.element);
-  const location = createElement("small", "activity-location", locationLabel || "Sin sede");
-  location.title = locationLabel || "Sin sede";
-  copyBlock.append(head, location);
-  card.append(copyBlock);
-
-  const flags = createElement("span", "card-flags");
-  const openDetail = createElement("button", `quick-open status-action status-${activity.status}`);
-  openDetail.append(statusIconElement(activity.status));
-  openDetail.type = "button";
-  openDetail.title = `Abrir detalle · ${presentation.status.accessibleLabel}`;
-  openDetail.setAttribute("aria-label", `Abrir detalle de ${title}`);
-  openDetail.addEventListener("click", (event) => {
-    event.stopPropagation();
-    renderActivityDrawer(activity.id);
-  });
-  flags.append(openDetail);
-  if (!quarantine && appState.hasEditControl && activity.status !== "completed" && activity.status !== "cancelled") {
-    const complete = createElement("button", "quick-complete", "✓");
-    complete.type = "button";
-    complete.title = "Marcar como terminada";
-    complete.setAttribute("aria-label", "Marcar como terminada");
-    complete.addEventListener("click", (event) => {
-      event.stopPropagation();
-      markActivityCompleted(activity.id);
-    });
-    flags.append(complete);
-  }
-  card.append(flags);
-
-  bindActivityCardInteractions(card, activity);
-  return card;
-}
-
-function selectMobileAgendaDate(date) {
-  appState.mobileAgendaDate = date;
-  appState.appDocument.settings.currentDate = date;
-  if (dom.mobileMonthDialog.open) closeMobileMonthPicker({ restoreFocus: false });
-  renderCalendar();
-  scheduleSave();
-}
-
-function changeMobileAgendaDay(delta) {
-  selectMobileAgendaDate(addDaysISO(
-    appState.mobileAgendaDate || appState.appDocument.settings.currentDate || todayInBogota(),
-    delta
-  ));
-}
-
-function renderMobileAgenda(date, items, maps, holiday) {
-  appState.mobileAgendaDate = date;
-  dom.mobileAgendaTitle.textContent = formatDisplayDate(date, { weekday: "long" });
-  dom.mobileAgendaMeta.textContent = [
-    holiday?.name,
-    `${items.length} actividad${items.length === 1 ? "" : "es"} visible${items.length === 1 ? "" : "s"}`
-  ].filter(Boolean).join(" · ");
-  dom.mobileAgendaAddButton.disabled = !appState.hasEditControl;
-  dom.mobileAgendaExportButton.disabled = !date;
-  dom.mobileAgendaExportButton.title = date
-    ? `Descargar imagen de ${formatDisplayDate(date)}`
-    : "Selecciona un día para descargar su imagen";
-  const fragment = document.createDocumentFragment();
-  if (!items.length) {
-    const empty = createElement("div", "mobile-agenda-empty");
-    empty.append(
-      createElement("strong", "", "No hay actividades en este día"),
-      createElement("p", "", "Selecciona otra fecha o agrega una nueva actividad.")
-    );
-    fragment.append(empty);
-  }
-  for (const activity of items) {
-    const card = buildActivityCard(activity, maps);
-    card.draggable = false;
-    fragment.append(card);
-  }
-  dom.mobileAgendaList.replaceChildren(fragment);
-}
-
-function buildDayOverflowButton(date, items, maps) {
-  const additional = items.slice(MAX_VISIBLE_CARDS);
-  const previewItems = additional.slice(0, 4);
-  const countLabel = additional.length === 1
-    ? "1 actividad adicional"
-    : `${additional.length} actividades adicionales`;
-  const visibleCountLabel = additional.length === 1
-    ? "1 por ver"
-    : `${additional.length} por ver`;
-  const button = createElement("button", "day-overflow");
-  button.type = "button";
-  button.dataset.additionalCount = String(additional.length);
-  button.title = `Ver las ${items.length} actividades del ${formatDisplayDate(date)}`;
-  button.setAttribute(
-    "aria-label",
-    `Abrir agenda completa del ${formatDisplayDate(date)}. ${items.length} actividades en total; ${countLabel}.`
-  );
-  button.setAttribute("aria-haspopup", "dialog");
-  button.setAttribute("aria-controls", "detailDrawer");
-
-  const stack = createElement("span", "day-overflow-stack");
-  stack.setAttribute("aria-hidden", "true");
-  for (const [index, activity] of previewItems.entries()) {
-    const client = maps.clients.get(activity.clientId);
-    const serviceCode = SERVICE_CODES[activity.serviceType] ?? "SV";
-    const serviceLabel = SERVICE_TYPES[activity.serviceType] ?? "Actividad";
-    const title = activity.serviceType === "administrative" && !client
-      ? "Administrativo"
-      : client?.name ?? serviceLabel;
-    const presentation = buildActivityPresentation(activity, {
-      responsibles: maps.responsibles,
-      title,
-      serviceLabel
-    });
-    const preview = createElement(
-      "span",
-      `day-overflow-card ${responsibleVisualClass(activity, maps)} ${activity.status.replaceAll("_", "-")}`
-    );
-    preview.style.setProperty("--stack-index", String(index));
-    preview.title = presentation.observationsTooltip;
-    const service = createElement("span", "day-overflow-service", serviceCode);
-    service.append(statusIconElement(presentation.status.key));
-    preview.append(service, createElement("span", "day-overflow-title", title));
-    stack.append(preview);
-  }
-
-  const copy = createElement("span", "day-overflow-copy");
-  copy.append(
-    createElement("strong", "", visibleCountLabel),
-    createElement("small", "", "Abrir día")
-  );
-  button.append(stack, copy, createElement("span", "day-overflow-arrow", "↗"));
-  button.addEventListener("click", () => renderDayDrawer(date));
-  return button;
-}
-
-function buildDayNumberButton(date, preferredFocusDate, gridDates) {
-  const number = createElement("button", "day-number", String(Number(date.slice(8, 10))));
-  number.type = "button";
-  const compact = compactLayoutQuery?.matches;
-  number.title = `${compact ? "Ver agenda del" : "Crear actividad el"} ${formatDisplayDate(date)}`;
-  number.setAttribute("aria-label", number.title);
-  number.tabIndex = date === preferredFocusDate ? 0 : -1;
-  number.addEventListener("focus", () => {
-    appState.calendarFocusDate = date;
-  });
-  number.addEventListener("click", () => {
-    if (compactLayoutQuery?.matches) selectMobileAgendaDate(date);
-    else openActivityDialog({ date });
-  });
-  number.addEventListener("keydown", (event) => {
-    const weekdayOffset = (dayOfWeek(date) + 6) % 7;
-    const offsets = {
-      ArrowLeft: -1,
-      ArrowRight: 1,
-      ArrowUp: -7,
-      ArrowDown: 7,
-      Home: -weekdayOffset,
-      End: 6 - weekdayOffset
-    };
-    if (!(event.key in offsets)) return;
-    event.preventDefault();
-    const targetDate = addDaysISO(date, offsets[event.key]);
-    if (!gridDates.includes(targetDate)) return;
-    appState.calendarFocusDate = targetDate;
-    number.tabIndex = -1;
-    const target = dom.calendarGrid.querySelector(`[data-date="${targetDate}"] .day-number`);
-    if (target) {
-      target.tabIndex = 0;
-      target.focus();
-    }
-  });
-  return number;
-}
-
-function bindDayCardReorder(cardContainer, date, activitiesByDate) {
-  const canReorderPayload = (payload) => {
-    const itemsForDate = activitiesByDate.get(date) ?? [];
-    const anchor = payload?.type === "activity"
-      ? appState.appDocument.activities.find((activity) => activity.id === payload.anchorId)
-      : null;
-    if (!anchor || hasActiveActivityFilters() || isQuarantineActivity(anchor) || anchor.date !== date) {
-      return false;
-    }
-    return !payload.activityIds.some(
-      (id) => id !== anchor.id && !itemsForDate.some((activity) => activity.id === id)
-    );
-  };
-  cardContainer.addEventListener("dragover", (event) => {
-    if (!canReorderPayload(dragContext)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    clearReorderMarkers();
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const position = event.clientY <= bounds.top + bounds.height / 2 ? "first" : "last";
-    event.currentTarget.classList.add(position === "first" ? "reorder-first" : "reorder-last");
-    event.currentTarget.dataset.reorderPosition = position;
-    event.dataTransfer.dropEffect = "move";
-  });
-  cardContainer.addEventListener("drop", (event) => {
-    const payload = dragContext;
-    if (!canReorderPayload(payload)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const position = event.currentTarget.dataset.reorderPosition || "last";
-    dragContext = null;
-    applyActivityReorder(payload, null, position);
-  });
-}
-
-function bindCalendarCellInteractions(cell, date, holidays) {
-  cell.addEventListener("dragover", (event) => {
-    if (!dragContext) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = dragContext.type === "activity" ? "move" : "copy";
-    cell.classList.add("drag-over");
-  });
-  cell.addEventListener("dragleave", (event) => {
-    if (!cell.contains(event.relatedTarget)) cell.classList.remove("drag-over");
-  });
-  cell.addEventListener("drop", (event) => handleCalendarDrop(event, date, holidays));
-  cell.addEventListener("click", (event) => {
-    if (event.target.closest("button, input, .activity-card")) return;
-    if (compactLayoutQuery?.matches) {
-      selectMobileAgendaDate(date);
-      return;
-    }
-    if (!appState.hasEditControl) return;
-    openActivityDialog({ date });
-  });
-}
-
-function buildCalendarDayCell({
-  date,
-  month,
-  today,
-  agendaDate,
-  preferredFocusDate,
-  holidays,
-  activitiesByDate,
-  maps,
-  gridDates
-}) {
-  const weekday = dayOfWeek(date);
-  const holiday = holidays.get(date);
-  const cell = createElement("div", "day-cell");
-  cell.dataset.date = date;
-  cell.setAttribute("role", "group");
-  cell.setAttribute("aria-label", `${DAY_NAMES[weekday]} ${formatDisplayDate(date)}${holiday ? `, ${holiday.name}` : ""}`);
-  if (Number(date.slice(5, 7)) !== month) cell.classList.add("outside-month");
-  if (weekday === 6) cell.classList.add("saturday");
-  if (weekday === 0) cell.classList.add("sunday");
-  if (holiday?.occurrences?.length || holiday?.manualClosure) cell.classList.add("holiday");
-  if (date === today) cell.classList.add("today");
-  if (date === agendaDate) cell.classList.add("agenda-selected");
-
-  const header = createElement("div", "day-header");
-  header.append(buildDayNumberButton(date, preferredFocusDate, gridDates));
-  if (holiday) {
-    const holidayLabel = createElement("span", "holiday-label", holiday.name);
-    const policy = holiday.allowScheduling ? " · programación habilitada" : "";
-    holidayLabel.title = `${holiday.name}${policy}`;
-    header.append(holidayLabel);
-  } else if (weekday === 0) {
-    header.append(createElement("span", "holiday-label", "Domingo"));
-  }
-  cell.append(header);
-
-  const cardContainer = createElement("div", "day-cards");
-  const items = activitiesByDate.get(date) ?? [];
-  if (items.length > MAX_VISIBLE_CARDS) cell.classList.add("has-overflow");
-  if (items.length) {
-    const count = createElement("span", "mobile-day-count", String(items.length));
-    count.title = `${items.length} actividad${items.length === 1 ? "" : "es"}`;
-    count.setAttribute("aria-label", count.title);
-    header.append(count);
-  }
-  for (const activity of items.slice(0, MAX_VISIBLE_CARDS)) {
-    cardContainer.append(buildActivityCard(activity, maps));
-  }
-  if (items.length > MAX_VISIBLE_CARDS) {
-    cardContainer.append(buildDayOverflowButton(date, items, maps));
-  }
-  cell.append(cardContainer);
-  bindDayCardReorder(cardContainer, date, activitiesByDate);
-  bindCalendarCellInteractions(cell, date, holidays);
-  return cell;
-}
-
-function renderCalendar() {
-  const { year, month } = currentMonthParts();
-  dom.monthTitle.textContent = formatMonthTitle(year, month);
-  dom.mobileMonthTitle.textContent = dom.monthTitle.textContent;
-  const gridDates = monthGridDates(year, month);
-  const years = [...new Set(gridDates.map((date) => Number(date.slice(0, 4))))];
-  const holidays = holidayMapForYears(years, appState.appDocument.holidayOverrides);
-  const maps = lookupMaps();
-  const activitiesByDate = new Map();
-  for (const activity of appState.appDocument.activities) {
-    if (isQuarantineActivity(activity) || !activity.date) continue;
-    if (!matchesActivityFilters(activity, maps)) continue;
-    const items = activitiesByDate.get(activity.date) ?? [];
-    items.push(activity);
-    activitiesByDate.set(activity.date, items);
-  }
-  for (const items of activitiesByDate.values()) items.sort(compareActivityOrder);
-
-  const today = todayInBogota();
-  const fragment = document.createDocumentFragment();
-  const preferredFocusDate = gridDates.includes(appState.calendarFocusDate)
-    ? appState.calendarFocusDate
-    : gridDates.includes(appState.appDocument.settings.currentDate)
-      ? appState.appDocument.settings.currentDate
-      : gridDates.find((date) => Number(date.slice(5, 7)) === month) ?? gridDates[0];
-  appState.calendarFocusDate = preferredFocusDate;
-  const agendaDate = gridDates.includes(appState.mobileAgendaDate)
-    ? appState.mobileAgendaDate
-    : gridDates.includes(appState.appDocument.settings.currentDate)
-      ? appState.appDocument.settings.currentDate
-      : preferredFocusDate;
-  for (const date of gridDates) {
-    fragment.append(buildCalendarDayCell({
-      date,
-      month,
-      today,
-      agendaDate,
-      preferredFocusDate,
-      holidays,
-      activitiesByDate,
-      maps,
-      gridDates
-    }));
-  }
-  dom.calendarGrid.replaceChildren(fragment);
-  if (compactLayoutQuery?.matches) {
-    renderMobileAgenda(
-      agendaDate,
-      activitiesByDate.get(agendaDate) ?? [],
-      maps,
-      holidays.get(agendaDate)
-    );
-  } else {
-    dom.mobileAgendaList.replaceChildren();
-  }
-}
-
-function renderQuarantineAssignWarning() {
-  const date = dom.quarantineAssignDate.value;
-  if (!date) {
-    dom.quarantineAssignWarning.hidden = true;
-    dom.quarantineAssignWarning.replaceChildren();
-    return;
-  }
-  const holidays = holidayMapForYears([Number(date.slice(0, 4))], appState.appDocument.holidayOverrides);
-  const validation = validatePlanningDate(date, holidays);
-  dom.quarantineAssignWarning.hidden = validation.valid;
-  dom.quarantineAssignWarning.replaceChildren();
-  if (!validation.valid) {
-    dom.quarantineAssignWarning.append(
-      createElement("p", "", `${validation.reason} Podrás asignarla sólo después de confirmar la decisión.`)
-    );
-  }
-  dom.confirmQuarantineAssignButton.disabled = !parseISODateSafely(date);
-}
-
-function parseISODateSafely(value) {
-  try {
-    parseISODate(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function openQuarantineAssignDialog(activityId, date = null) {
-  const activity = appState.appDocument.activities.find((item) => item.id === activityId);
-  if (!activity || !isQuarantineActivity(activity) || !appState.hasEditControl) return;
-  pendingQuarantineAssignId = activityId;
-  const maps = lookupMaps();
-  const client = maps.clients.get(activity.clientId);
-  dom.quarantineAssignSummary.textContent = `${client?.name ?? SERVICE_TYPES[activity.serviceType] ?? "Actividad"}. Elige una fecha laborable para devolverla al calendario.`;
-  dom.quarantineAssignDate.value = date || appState.appDocument.settings.currentDate || todayInBogota();
-  showFormErrors(dom.quarantineAssignErrors, []);
-  renderQuarantineAssignWarning();
-  openDialog("quarantineAssignDialog");
-}
-
-function applyQuarantineAssignment(activityId, date) {
-  const holidays = holidayMapForYears([Number(date.slice(0, 4))], appState.appDocument.holidayOverrides);
-  const validation = validatePlanningDate(date, holidays);
-  if (!validation.valid && !window.confirm(`${validation.reason}\n\n¿Asignar de todos modos?`)) return false;
-  mutateWithContract("activity.assign-date", {
-    activityId,
-    targetDate: date,
-    allowNonWorking: !validation.valid
-  }, "Actividad devuelta al calendario");
-  return true;
-}
-
-function handleCalendarDrop(event, date, holidayMap) {
-  event.preventDefault();
-  if (!appState.hasEditControl) return;
-  event.currentTarget.classList.remove("drag-over");
-  let payload = dragContext;
-  if (!payload) {
-    try {
-      payload = JSON.parse(event.dataTransfer.getData("application/x-calendario-hvac"));
-    } catch {
-      return;
-    }
-  }
-  dragContext = null;
-  if (payload.type === "client") {
-    openActivityDialog({ date, clientId: payload.clientId });
-    return;
-  }
-  if (payload.type === "site") {
-    const site = appState.appDocument.catalog.sites.find((item) => item.id === payload.siteId);
-    openActivityDialog({ date, clientId: site?.clientId, siteId: payload.siteId });
-    return;
-  }
-  if (payload.type === "activity") {
-    const anchor = appState.appDocument.activities.find((item) => item.id === payload.anchorId);
-    if (!anchor) return;
-    if (isQuarantineActivity(anchor)) {
-      if (payload.activityIds.length !== 1) {
-        showToast("Las tarjetas Pendiente se asignan una por una.", { type: "error" });
-        return;
-      }
-      try {
-        applyQuarantineAssignment(anchor.id, date);
-      } catch (error) {
-        showToast(error.message, { type: "error" });
-      }
-      return;
-    }
-    if (anchor.date === date) return;
-    pendingDrop = { ...payload, date, holidayMap };
-    dom.dropActionSummary.textContent = payload.activityIds.length > 1
-      ? `${payload.activityIds.length} tarjetas seleccionadas. Se conservará la distancia entre sus fechas.`
-      : `Actividad del ${formatDisplayDate(anchor.date)} hacia el ${formatDisplayDate(date)}.`;
-    dom.dropExtendButton.hidden = payload.activityIds.length !== 1;
-    openDialog("dropActionDialog");
-  }
-}
-
 function hasActiveActivityFilters() {
   const filters = appState.appDocument.settings.filters ?? {};
   return Boolean(filters.query?.trim()) || [
@@ -1490,1377 +740,6 @@ function calendarActivitiesForDate(date, maps = lookupMaps()) {
   return appState.appDocument.activities
     .filter((activity) => !isQuarantineActivity(activity) && activity.date === date)
     .sort(compareActivityOrder);
-}
-
-function clearReorderMarkers() {
-  document.querySelectorAll(".reorder-before, .reorder-after, .reorder-first, .reorder-last").forEach((element) => {
-    element.classList.remove("reorder-before", "reorder-after", "reorder-first", "reorder-last");
-    delete element.dataset.reorderPosition;
-  });
-}
-
-function sameDayReorderPayload(payload, targetActivity) {
-  if (!payload || payload.type !== "activity" || !payload.activityIds?.length || hasActiveActivityFilters()) return false;
-  if (payload.activityIds.includes(targetActivity.id)) return false;
-  const selected = payload.activityIds
-    .map((id) => appState.appDocument.activities.find((activity) => activity.id === id))
-    .filter(Boolean);
-  return selected.length === payload.activityIds.length && selected.every((activity) => (
-    !isQuarantineActivity(activity) && activity.date && activity.date === targetActivity.date
-  ));
-}
-
-function reorderPositionFromPointer(event, target) {
-  const rectangle = target.getBoundingClientRect();
-  return event.clientY <= rectangle.top + rectangle.height / 2 ? "before" : "after";
-}
-
-function handleActivityCardDragOver(event, targetActivity) {
-  if (!sameDayReorderPayload(dragContext, targetActivity)) return;
-  event.preventDefault();
-  event.stopPropagation();
-  const position = reorderPositionFromPointer(event, event.currentTarget);
-  clearReorderMarkers();
-  event.currentTarget.classList.add(position === "before" ? "reorder-before" : "reorder-after");
-  event.currentTarget.dataset.reorderPosition = position;
-  event.dataTransfer.dropEffect = "move";
-}
-
-function handleActivityCardDragLeave(event) {
-  if (event.currentTarget.contains(event.relatedTarget)) return;
-  event.currentTarget.classList.remove("reorder-before", "reorder-after");
-  delete event.currentTarget.dataset.reorderPosition;
-}
-
-function applyActivityReorder(payload, targetId, position) {
-  if (!payload?.activityIds?.length) return;
-  const target = targetId ? appState.appDocument.activities.find((activity) => activity.id === targetId) : null;
-  const anchor = appState.appDocument.activities.find((activity) => activity.id === payload.anchorId);
-  const targetDate = target?.date ?? anchor?.date;
-  if (!targetDate) return;
-  try {
-    const outcome = mutateWithContract("activity.reorder", {
-      activityIds: payload.activityIds,
-      targetId,
-      targetDate,
-      position
-    }, `${payload.activityIds.length} tarjeta${payload.activityIds.length === 1 ? "" : "s"} reordenada${payload.activityIds.length === 1 ? "" : "s"}`);
-    if (outcome.changed) clearActivitySelection();
-  } catch (error) {
-    showToast(error.message, { type: "error" });
-  } finally {
-    clearReorderMarkers();
-  }
-}
-
-function handleActivityCardDrop(event, targetActivity) {
-  if (!sameDayReorderPayload(dragContext, targetActivity)) return;
-  event.preventDefault();
-  event.stopPropagation();
-  const payload = dragContext;
-  const position = event.currentTarget.dataset.reorderPosition || reorderPositionFromPointer(event, event.currentTarget);
-  dragContext = null;
-  applyActivityReorder(payload, targetActivity.id, position);
-}
-
-function applyPendingDrop(action) {
-  if (!pendingDrop) return;
-  const payload = pendingDrop;
-  pendingDrop = null;
-  closeDialog("dropActionDialog");
-  try {
-    if (action === "move") {
-      const label = payload.activityIds.length > 1
-        ? `${payload.activityIds.length} tarjetas movidas`
-        : "Actividad movida";
-      const outcome = mutateWithContract("activity.move", {
-        activityIds: payload.activityIds,
-        targetDate: payload.date,
-        anchorId: payload.anchorId,
-        mode: "preserve",
-        allowNonWorking: true
-      }, label);
-      if (outcome.changed) clearActivitySelection();
-    } else if (action === "duplicate") {
-      const outcome = mutateWithContract("activity.duplicate", {
-        activityIds: payload.activityIds,
-        targetDate: payload.date,
-        anchorId: payload.anchorId,
-        allowNonWorking: true
-      }, `${payload.activityIds.length} tarjeta(s) duplicada(s)`);
-      clearActivitySelection();
-      if (outcome.result.activityIds[0]) renderActivityDrawer(outcome.result.activityIds[0]);
-    } else if (action === "extend") {
-      if (payload.activityIds.length !== 1) throw new TypeError("Sólo se puede ampliar una tarjeta a la vez.");
-      openSeriesRangeDialog(payload.activityIds[0], { fromDate: payload.date });
-      return;
-    }
-    if (isNonWorkingDate(payload.date, payload.holidayMap)) {
-      showToast("La fecha elegida es domingo o festivo. La programación se conservó por decisión manual.", {
-        duration: 7500
-      });
-    }
-  } catch (error) {
-    showToast(error.message, { type: "error" });
-  }
-}
-
-function openSeriesRangeDialog(activityId, { fromDate = null, toDate = null } = {}) {
-  const activity = appState.appDocument.activities.find((item) => item.id === activityId);
-  if (!activity || !appState.hasEditControl || isQuarantineActivity(activity)) return;
-  pendingSeriesRangeActivityId = activityId;
-  seriesRangeForcedDates = new Set();
-  const start = fromDate || activity.date;
-  const end = toDate && compareISODate(toDate, start) >= 0
-    ? toDate
-    : "";
-  dom.seriesRangeFrom.value = start;
-  dom.seriesRangeTo.value = end;
-  dom.seriesRangeIncludeNonWorking.checked = false;
-  dom.seriesRangeSummary.textContent = `Actividad del ${formatDisplayDate(activity.date)}. Completa sólo la fecha de ampliación para trabajar un día; la fecha final es opcional para aplicar el rango. Las fechas existentes se conservarán sin duplicarse.`;
-  showFormErrors(dom.seriesRangeErrors, []);
-  updateSeriesRangePreview();
-  openDialog("seriesRangeDialog");
-}
-
-function updateSeriesRangePreview() {
-  const activity = appState.appDocument.activities.find((item) => item.id === pendingSeriesRangeActivityId);
-  const fromDate = dom.seriesRangeFrom.value;
-  const toDate = dom.seriesRangeTo.value;
-  const endDate = toDate || fromDate;
-  const isRange = Boolean(toDate);
-  dom.seriesRangeNonWorkingLabel.hidden = !isRange;
-  if (!isRange) dom.seriesRangeIncludeNonWorking.checked = false;
-  if (!activity || !fromDate || (toDate && compareISODate(toDate, fromDate) < 0)) {
-    dom.seriesRangePreview.hidden = true;
-    dom.seriesRangePreview.replaceChildren();
-    return;
-  }
-  const holidays = holidayMapForRange(fromDate, endDate, appState.appDocument.holidayOverrides);
-  const generated = generateSeriesDates(fromDate, endDate, holidays, {
-    includeAllNonWorking: !isRange || dom.seriesRangeIncludeNonWorking.checked,
-    forceIncludeDates: isRange ? [...seriesRangeForcedDates] : []
-  });
-  const existing = new Set(
-    appState.appDocument.activities
-      .filter((item) => item.seriesId && item.seriesId === activity.seriesId)
-      .map((item) => item.date)
-  );
-  if (!activity.seriesId) existing.add(activity.date);
-  const wrapper = createElement("div");
-  const newDates = generated.included.filter((date) => !existing.has(date));
-  wrapper.append(createElement("strong", "", `${newDates.length} tarjeta${newDates.length === 1 ? "" : "s"} nueva${newDates.length === 1 ? "" : "s"} se crearán.`));
-  if (generated.included.length && newDates.length < generated.included.length) {
-    wrapper.append(createElement("p", "", `${generated.included.length - newDates.length} fecha${generated.included.length - newDates.length === 1 ? "" : "s"} ya pertenece${generated.included.length - newDates.length === 1 ? "" : "n"} a esta actividad.`));
-  }
-  for (const item of generated.omitted) {
-    const label = createElement("label", "check-row");
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.checked = seriesRangeForcedDates.has(item.date);
-    checkbox.dataset.forceDate = item.date;
-    checkbox.addEventListener("change", () => {
-      if (checkbox.checked) seriesRangeForcedDates.add(item.date);
-      else seriesRangeForcedDates.delete(item.date);
-      updateSeriesRangePreview();
-    });
-    label.append(checkbox, createElement("span", "", `${formatDisplayDate(item.date, { weekday: "long" })}: ${item.reason}. Incluir sólo esta fecha`));
-    wrapper.append(label);
-  }
-  dom.seriesRangePreview.replaceChildren(wrapper);
-  dom.seriesRangePreview.hidden = false;
-}
-
-function applySeriesRangeAction(mode) {
-  const activityId = pendingSeriesRangeActivityId;
-  const fromDate = dom.seriesRangeFrom.value;
-  const toDate = dom.seriesRangeTo.value;
-  if (!activityId || !fromDate) return;
-  try {
-    const operation = toDate ? "activity.extend-range" : mode === "extend" ? "activity.extend" : "activity.duplicate";
-    const payload = toDate
-      ? {
-          activityId,
-          fromDate,
-          toDate,
-          mode,
-          includeNonWorking: dom.seriesRangeIncludeNonWorking.checked,
-          forceIncludeDates: [...seriesRangeForcedDates]
-        }
-      : mode === "extend"
-        ? { activityId, targetDate: fromDate, allowNonWorking: true }
-        : { activityIds: [activityId], targetDate: fromDate, anchorId: activityId, allowNonWorking: true };
-    const outcome = mutateWithContract(
-      operation,
-      payload,
-      toDate
-        ? mode === "extend" ? "Actividad ampliada al rango" : "Actividad duplicada al rango"
-        : mode === "extend" ? "Actividad ampliada a otro día" : "Actividad duplicada a otro día"
-    );
-    if (outcome.warnings?.length) {
-      showToast(
-        toDate
-          ? `${outcome.warnings.length} fecha(s) se omitieron o requieren revisión.`
-          : "La fecha elegida es domingo o festivo. La programación se conservó por decisión manual.",
-        { duration: 7000 }
-      );
-    }
-    closeDialog("seriesRangeDialog");
-    pendingSeriesRangeActivityId = null;
-    seriesRangeForcedDates = new Set();
-    clearActivitySelection();
-    const firstActivityId = outcome.result.activityId ?? outcome.result.activityIds?.[0];
-    if (firstActivityId) renderActivityDrawer(firstActivityId);
-  } catch (error) {
-    showFormErrors(dom.seriesRangeErrors, [error.message]);
-  }
-}
-
-function updateActivityDateActionWarning() {
-  const activity = appState.appDocument.activities.find((item) => item.id === pendingTouchActivityId);
-  const date = dom.activityDateActionDate.value;
-  if (!activity || !date) return;
-  const sameDate = activity.date === date;
-  dom.touchMoveButton.disabled = sameDate;
-  dom.touchExtendButton.disabled = sameDate;
-  const holidays = holidayMapForYears([Number(date.slice(0, 4))], appState.appDocument.holidayOverrides);
-  const holiday = holidays.get(date);
-  if (sameDate) {
-    dom.activityDateActionWarning.textContent = "La fecha elegida ya pertenece a esta tarjeta. Puedes duplicarla, pero mover o ampliar no haría cambios.";
-    dom.activityDateActionWarning.hidden = false;
-  } else if (isNonWorkingDate(date, holidays)) {
-    dom.activityDateActionWarning.textContent = holiday?.name
-      ? `${holiday.name}. La operación requiere una decisión manual.`
-      : "La fecha elegida es domingo. La operación requiere una decisión manual.";
-    dom.activityDateActionWarning.hidden = false;
-  } else {
-    dom.activityDateActionWarning.hidden = true;
-  }
-}
-
-function openActivityDateActionDialog(activityId) {
-  const activity = appState.appDocument.activities.find((item) => item.id === activityId);
-  if (!activity || !appState.hasEditControl) return;
-  pendingTouchActivityId = activityId;
-  dom.activityDateActionSummary.textContent = `Actividad del ${formatDisplayDate(activity.date)}. Elige otra fecha y luego Mover, Duplicar o Ampliar.`;
-  dom.activityDateActionDate.value = addDaysISO(activity.date, 1);
-  updateActivityDateActionWarning();
-  openDialog("activityDateActionDialog");
-}
-
-function applyTouchDateAction(action) {
-  const activity = appState.appDocument.activities.find((item) => item.id === pendingTouchActivityId);
-  const date = dom.activityDateActionDate.value;
-  if (!activity || !date) return;
-  const holidayMap = holidayMapForYears([Number(date.slice(0, 4))], appState.appDocument.holidayOverrides);
-  pendingDrop = {
-    type: "activity",
-    activityIds: [activity.id],
-    anchorId: activity.id,
-    date,
-    holidayMap
-  };
-  pendingTouchActivityId = null;
-  closeDialog("activityDateActionDialog");
-  applyPendingDrop(action);
-}
-
-function toggleActivitySelection(activityId, force) {
-  if (!appState.hasEditControl) return;
-  const shouldSelect = force ?? !appState.selectedActivityIds.has(activityId);
-  if (shouldSelect) appState.selectedActivityIds.add(activityId);
-  else appState.selectedActivityIds.delete(activityId);
-  renderCalendar();
-  renderSelectionBar();
-}
-
-function markActivityCompleted(activityId) {
-  try {
-    mutateWithContract("activity.status", { activityId, status: "completed", scope: "single" }, "Actividad marcada como terminada");
-  } catch (error) {
-    showToast(error.message, { type: "error" });
-  }
-}
-
-function detailItem(label, content, { wide = false } = {}) {
-  const wrapper = createElement("div", `detail-item${wide ? " detail-item-wide" : ""}`);
-  wrapper.append(createElement("span", "", label));
-  if (content instanceof Node) wrapper.append(content);
-  else wrapper.append(createElement("p", "", content || "—"));
-  return wrapper;
-}
-
-function openQuarantineDialog(activityId) {
-  const activity = appState.appDocument.activities.find((item) => item.id === activityId);
-  if (!activity || isQuarantineActivity(activity) || !appState.hasEditControl) return;
-  pendingQuarantineActivityId = activityId;
-  const maps = lookupMaps();
-  const client = maps.clients.get(activity.clientId);
-  const site = maps.sites.get(activity.siteId);
-  dom.quarantineSummary.textContent = `${client?.name ?? SERVICE_TYPES[activity.serviceType] ?? "Actividad"}${site?.name ? ` · ${site.name}` : ""} · ${formatDisplayDate(activity.date)}.`;
-  dom.quarantineScopeFieldset.hidden = !activity.seriesId;
-  dom.quarantineSeriesScopeRow.hidden = !activity.seriesId;
-  dom.quarantineForm.querySelector('input[value="single"]').checked = true;
-  showFormErrors(dom.quarantineErrors, []);
-  openDialog("quarantineDialog");
-}
-
-function handleQuarantineSubmit(event) {
-  event.preventDefault();
-  const activity = appState.appDocument.activities.find((item) => item.id === pendingQuarantineActivityId);
-  if (!activity) return;
-  const scope = dom.quarantineForm.querySelector('input[name="quarantineScope"]:checked')?.value ?? "single";
-  if (scope === "series" && !window.confirm("Toda la actividad se convertirá en un solo Pendiente y las demás fechas se eliminarán. ¿Continuar?")) {
-    return;
-  }
-  try {
-    mutateWithContract(
-      "activity.quarantine",
-      { activityId: activity.id, scope },
-      scope === "series" ? "Toda la actividad enviada a Pendiente" : "Tarjeta enviada a Pendiente"
-    );
-    pendingQuarantineActivityId = null;
-    closeDialog("quarantineDialog");
-    renderActivityDrawer(activity.id);
-  } catch (error) {
-    showFormErrors(dom.quarantineErrors, [error.message]);
-  }
-}
-
-function handleQuarantineAssignSubmit(event) {
-  event.preventDefault();
-  const activityId = pendingQuarantineAssignId;
-  const date = dom.quarantineAssignDate.value;
-  if (!activityId || !parseISODateSafely(date)) {
-    showFormErrors(dom.quarantineAssignErrors, ["Selecciona una fecha válida."]);
-    return;
-  }
-  try {
-    const applied = applyQuarantineAssignment(activityId, date);
-    if (!applied) return;
-    pendingQuarantineAssignId = null;
-    closeDialog("quarantineAssignDialog");
-    renderActivityDrawer(activityId);
-  } catch (error) {
-    showFormErrors(dom.quarantineAssignErrors, [error.message]);
-  }
-}
-
-function appendActivityDrawerActions(body, activity, activityId) {
-  const actions = createElement("div", "detail-actions");
-  const edit = createElement("button", "button small", "Editar tarjeta");
-  edit.type = "button";
-  edit.disabled = !appState.hasEditControl;
-  edit.addEventListener("click", () => openActivityDialog({ activityId }));
-  const quarantineActivity = isQuarantineActivity(activity);
-  const organizeLabel = quarantineActivity ? "Asignar fecha" : "Mover · Duplicar · Ampliar";
-  const organize = createElement("button", "button small", organizeLabel);
-  organize.type = "button";
-  organize.disabled = !appState.hasEditControl;
-  organize.addEventListener("click", () => quarantineActivity
-    ? openQuarantineAssignDialog(activityId)
-    : openActivityDateActionDialog(activityId));
-  if (!quarantineActivity && ["scheduled", "confirmed"].includes(activity.status)) {
-    const quarantine = createElement("button", "button small", "Enviar a Pendiente");
-    quarantine.type = "button";
-    quarantine.disabled = !appState.hasEditControl;
-    quarantine.addEventListener("click", () => openQuarantineDialog(activityId));
-    actions.append(quarantine);
-  }
-  const remove = createElement("button", "button small ghost", "Eliminar");
-  remove.type = "button";
-  remove.disabled = !appState.hasEditControl;
-  remove.addEventListener("click", () => deleteActivity(activityId));
-  actions.append(edit, organize, remove);
-  body.append(actions);
-
-  if (!quarantineActivity && activity.date && appState.hasEditControl) {
-    const order = calendarActivitiesForDate(activity.date);
-    const index = order.findIndex((item) => item.id === activity.id);
-    const orderActions = createElement("div", "detail-actions reorder-actions");
-    const controls = [
-      ["first", "Primera", index <= 0],
-      ["previous", "Anterior", index <= 0],
-      ["next", "Siguiente", index < 0 || index >= order.length - 1],
-      ["last", "Última", index < 0 || index >= order.length - 1]
-    ];
-    for (const [direction, label, disabled] of controls) {
-      const button = createElement("button", "button small ghost", label);
-      button.type = "button";
-      button.disabled = disabled;
-      button.addEventListener("click", () => moveActivityWithinDay(activity.id, direction));
-      orderActions.append(button);
-    }
-    body.append(detailItem("Orden en el día", orderActions, { wide: true }));
-  }
-}
-
-function appendActivityStatusEditor(body, activity, activityId) {
-  const statusEditor = createElement("div", "detail-item detail-item-wide");
-  if (isQuarantineActivity(activity)) {
-    statusEditor.append(createElement("span", "", "Estado operativo"));
-    statusEditor.append(createElement("p", "", "Pendiente · actividad por programar. Asigna una fecha para devolverla al calendario."));
-    body.append(statusEditor);
-    return;
-  }
-
-  statusEditor.append(createElement("span", "", "Actualizar estado"));
-  const statusSelect = document.createElement("select");
-  statusSelect.id = "drawerStatusSelect";
-  statusSelect.setAttribute("aria-label", "Nuevo estado de la actividad");
-  statusSelect.disabled = !appState.hasEditControl;
-  for (const [value, label] of Object.entries(ACTIVITY_STATUSES)) {
-    if (value !== "to_schedule") statusSelect.append(option(value, label));
-  }
-  statusSelect.value = activity.status;
-  statusSelect.style.minHeight = "36px";
-  const scopeRow = createElement("div", "status-scope");
-  for (const [value, label] of Object.entries(STATUS_SCOPES)) {
-    if (!activity.seriesId && value !== "single") continue;
-    const labelElement = createElement("label", "radio-row");
-    const input = document.createElement("input");
-    input.type = "radio";
-    input.name = "drawerStatusScope";
-    input.value = value;
-    input.checked = value === "single";
-    input.disabled = !appState.hasEditControl;
-    labelElement.append(input, createElement("span", "", label));
-    scopeRow.append(labelElement);
-  }
-  const apply = createElement("button", "button primary small", "Aplicar estado");
-  apply.type = "button";
-  apply.disabled = !appState.hasEditControl;
-  apply.addEventListener("click", () => {
-    const scope = scopeRow.querySelector("input:checked")?.value ?? "single";
-    updateActivityStatus(activityId, statusSelect.value, scope);
-  });
-  statusEditor.append(statusSelect, scopeRow, apply);
-  body.append(statusEditor);
-}
-
-function renderActivityDrawer(activityId) {
-  const activity = appState.appDocument.activities.find((item) => item.id === activityId);
-  if (!activity) {
-    closeDrawer();
-    return;
-  }
-  appState.activeDrawer = { type: "activity", id: activityId };
-  const maps = lookupMaps();
-  const client = maps.clients.get(activity.clientId);
-  const site = maps.sites.get(activity.siteId);
-  const drawerTitle = client?.name ?? (activity.serviceType === "administrative" ? "Administrativo" : "Actividad");
-  const presentation = buildActivityPresentation(activity, {
-    responsibles: maps.responsibles,
-    title: drawerTitle,
-    siteName: site?.name,
-    serviceLabel: SERVICE_TYPES[activity.serviceType] ?? "Actividad"
-  });
-  dom.drawerEyebrow.textContent = SERVICE_TYPES[activity.serviceType] ?? "Actividad";
-  dom.drawerTitle.textContent = drawerTitle;
-
-  const body = createElement("div", "detail-grid activity-detail-grid");
-  const badgeRow = createElement("div", "responsible-chips");
-  const statusBadge = createElement("span", `status-badge ${activity.status}`);
-  statusBadge.append(
-    statusIconElement(activity.status),
-    document.createTextNode(presentation.status.label)
-  );
-  badgeRow.append(statusBadge);
-  badgeRow.append(createElement("span", "service-badge", SERVICE_SHORT_LABELS[activity.serviceType] ?? activity.serviceType));
-  if (activity.history?.some((item) => item.action === "rescheduled")) {
-    badgeRow.append(createElement("span", "chip", "↪ Reprogramada"));
-  }
-  body.append(badgeRow);
-  body.append(detailItem(
-    "Fecha",
-    activity.date
-      ? formatDisplayDate(activity.date, { weekday: "long" })
-      : "Sin fecha · Pendiente"
-  ));
-  body.append(detailItem("Bandeja", PLANNING_BUCKETS[activity.planningBucket ?? "calendar"]));
-  body.append(detailItem("Cliente", client?.name));
-  body.append(detailItem("Sede", site?.name));
-  body.append(detailItem("Ciudad", activity.city || site?.city));
-
-  const responsibleChips = createElement("div", "responsible-chips");
-  if (!presentation.responsibles.entries.length) responsibleChips.append(createElement("span", "chip", "Sin responsable"));
-  for (const responsible of presentation.responsibles.entries) {
-    const catalogResponsible = maps.responsibles.get(responsible.id) ?? maps.responsibles.get(String(responsible.id));
-    const typeClass = responsible.visualVariant === "contractor" ? "contractor" : "payroll";
-    const chip = createElement("span", `chip ${typeClass}`, responsible.name);
-    chip.title = [RESPONSIBLE_TYPES[responsible.responsibleType], catalogResponsible?.baseCity, catalogResponsible?.company]
-      .filter(Boolean)
-      .join(" · ");
-    responsibleChips.append(chip);
-  }
-  body.append(detailItem("Responsables", responsibleChips));
-  body.append(detailItem("Tipo de servicio", SERVICE_TYPES[activity.serviceType]));
-  body.append(detailItem("Estado", presentation.status.label));
-  body.append(detailItem("Observaciones", activity.observations, { wide: true }));
-
-  if (site?.entryConditions || site?.requiresApp != null || site?.address) {
-    const operational = createElement("div");
-    const lines = [
-      site.address ? `Dirección: ${site.address}` : "",
-      site.entryConditions ? `Ingreso: ${site.entryConditions}` : "",
-      site.requiresApp === true ? "Requiere App SI&S" : site.requiresApp === false ? "No requiere App SI&S" : "Requisito de App sin confirmar"
-    ].filter(Boolean);
-    for (const line of lines) operational.append(createElement("p", "", line));
-    body.append(detailItem("Datos operativos de sede", operational, { wide: true }));
-  }
-  if (Array.isArray(site?.coverageHints) && site.coverageHints.length) {
-    const equipmentCount = site.coverageHints.reduce((sum, hint) => sum + (Number(hint.equipmentCount) || 0), 0);
-    const groups = [...new Set(site.coverageHints.flatMap((hint) => hint.responsibleGroups ?? []))];
-    const frequencies = [...new Set(site.coverageHints.flatMap((hint) => hint.frequencies ?? []))];
-    const hint = [
-      `${equipmentCount} equipos en la Base Operativa`,
-      ...groups,
-      ...frequencies
-    ].join(" · ");
-    body.append(detailItem("Referencia de equipos", `${hint}. Es una pista; no asigna personal automáticamente.`, { wide: true }));
-  }
-
-  appendActivityDrawerActions(body, activity, activityId);
-  appendActivityStatusEditor(body, activity, activityId);
-
-  if (activity.seriesId) {
-    const seriesItems = appState.appDocument.activities
-      .filter((item) => item.seriesId === activity.seriesId)
-      .sort((a, b) => compareISODate(a.date, b.date));
-    body.append(detailItem(
-      "Actividad multidía",
-      `${seriesItems.length} tarjetas independientes · ${formatDisplayDate(seriesItems[0].date)} a ${formatDisplayDate(seriesItems.at(-1).date)}`,
-      { wide: true }
-    ));
-  }
-
-  if (activity.history?.length) {
-    const list = createElement("ol", "history-list");
-    for (const item of [...activity.history].reverse().slice(0, 20)) {
-      list.append(createElement("li", "", `${timestampLabel(item.at)} · ${item.detail}`));
-    }
-    body.append(detailItem("Historial", list, { wide: true }));
-  }
-  dom.drawerBody.replaceChildren(body);
-  openDrawer();
-}
-
-function renderDayDrawer(date) {
-  appState.activeDrawer = { type: "day", date };
-  dom.drawerEyebrow.textContent = "Agenda del día";
-  dom.drawerTitle.textContent = formatDisplayDate(date, { weekday: "long" });
-  const maps = lookupMaps();
-  const allItems = calendarActivitiesForDate(date, maps);
-  const items = allItems.filter((activity) => matchesActivityFilters(activity, maps));
-  const body = createElement("div", "detail-grid day-detail-grid");
-  const reorderEnabled = appState.hasEditControl && !hasActiveActivityFilters() && items.length > 1;
-  if (!items.length) {
-    body.append(createElement(
-      "p",
-      "",
-      allItems.length ? "No hay actividades visibles con los filtros activos." : "No hay actividades programadas."
-    ));
-  }
-  if (items.length > 1 && appState.hasEditControl) {
-    body.append(createElement(
-      "p",
-      "field-note day-reorder-hint",
-      reorderEnabled
-        ? "Arrastra una tarjeta sobre otra para cambiar el orden; suelta antes o después."
-        : "Quita los filtros activos para reordenar todas las tarjetas del día."
-    ));
-  }
-  for (const activity of items) {
-    const card = buildActivityCard(activity, maps);
-    card.draggable = reorderEnabled;
-    body.append(card);
-  }
-  const dayActions = createElement("div", "detail-actions day-actions");
-  const exportButton = createElement("button", "button small ghost", "Descargar imagen del día");
-  exportButton.type = "button";
-  exportButton.addEventListener("click", () => {
-    exportDayImage(date).catch((error) => showToast(error.message, { type: "error" }));
-  });
-  const add = createElement("button", "button primary", "Nueva actividad en esta fecha");
-  add.type = "button";
-  add.disabled = !appState.hasEditControl;
-  add.addEventListener("click", () => openActivityDialog({ date }));
-  dayActions.append(exportButton, add);
-  body.append(dayActions);
-  dom.drawerBody.replaceChildren(body);
-  openDrawer();
-}
-
-function moveActivityWithinDay(activityId, direction) {
-  const activity = appState.appDocument.activities.find((item) => item.id === activityId);
-  if (!activity?.date || isQuarantineActivity(activity)) return;
-  const items = calendarActivitiesForDate(activity.date);
-  const index = items.findIndex((item) => item.id === activityId);
-  if (index < 0) return;
-  if (["first", "previous"].includes(direction) && index === 0) return;
-  if (["last", "next"].includes(direction) && index === items.length - 1) return;
-  const payload = { type: "activity", activityIds: [activityId], anchorId: activityId };
-  if (direction === "first" || direction === "last") {
-    applyActivityReorder(payload, null, direction);
-    return;
-  }
-  const target = direction === "previous" ? items[index - 1] : items[index + 1];
-  applyActivityReorder(payload, target.id, direction === "previous" ? "before" : "after");
-}
-
-function updateActivityStatus(activityId, status, scope) {
-  try {
-    const count = activityIdsForScope(appState.appDocument, activityId, scope).length;
-    mutateWithContract("activity.status", { activityId, status, scope }, `Estado actualizado en ${count} tarjeta${count === 1 ? "" : "s"}`);
-  } catch (error) {
-    showToast(error.message, { type: "error" });
-  }
-}
-
-function deleteActivity(activityId) {
-  if (!appState.hasEditControl) {
-    showToast("Este cronograma está disponible únicamente en modo de solo lectura.", { type: "error" });
-    return;
-  }
-  const activity = appState.appDocument.activities.find((item) => item.id === activityId);
-  if (!activity) return;
-  if (!window.confirm("¿Eliminar esta tarjeta? Las demás fechas de la actividad multidía no se modificarán.")) return;
-  mutateWithContract("activity.delete", { activityIds: [activityId] }, "Tarjeta eliminada");
-  appState.selectedActivityIds.delete(activityId);
-  refreshSelectionUi();
-  closeDrawer();
-}
-
-function populateActivitySelects({ clientId = "", siteId = "", responsibleIds = [] } = {}) {
-  const clients = appState.appDocument.catalog.clients
-    .filter((item) => item.active !== false || item.id === clientId)
-    .sort((a, b) => a.name.localeCompare(b.name, "es"));
-  setChildren(
-    dom.activityClient,
-    ...clients.map((item) => option(item.id, item.name))
-  );
-  dom.activityClient.value = clientId || "";
-  setChildren(
-    dom.clientSuggestions,
-    ...clients.map((item) => option(item.name, item.name))
-  );
-  dom.activityClientText.value = clients.find((item) => item.id === clientId)?.name ?? "";
-  populateSiteSelect(clientId, siteId);
-
-  setChildren(
-    dom.citySuggestions,
-    ...[...new Set([
-      ...appState.appDocument.catalog.cities.map((item) => item.name),
-      ...appState.appDocument.catalog.sites.map((item) => item.city),
-      ...appState.appDocument.catalog.responsibles.map((item) => item.baseCity)
-    ].filter(Boolean))]
-      .sort((a, b) => a.localeCompare(b, "es"))
-      .map((city) => option(city, city))
-  );
-  renderResponsiblePicker(responsibleIds);
-}
-
-function populateSiteSelect(clientId, selectedSiteId = "") {
-  const sites = appState.appDocument.catalog.sites
-    .filter((site) => (!clientId || site.clientId === clientId))
-    .filter((site) => site.active !== false || site.id === selectedSiteId)
-    .sort((a, b) => a.name.localeCompare(b.name, "es"));
-  setChildren(
-    dom.activitySite,
-    ...sites.map((site) => option(site.id, `${site.name}${site.city ? ` · ${site.city}` : ""}`))
-  );
-  dom.activitySite.value = sites.some((site) => site.id === selectedSiteId) ? selectedSiteId : "";
-  setChildren(
-    dom.siteSuggestions,
-    ...sites.map((site) => option(site.name, `${site.name}${site.city ? ` · ${site.city}` : ""}`))
-  );
-  dom.activitySiteText.value = sites.find((site) => site.id === selectedSiteId)?.name ?? "";
-}
-
-function renderResponsiblePicker(selectedIds = null) {
-  const checked = new Set(
-    selectedIds ?? [...dom.responsiblePicker.querySelectorAll("input:checked")].map((input) => input.value)
-  );
-  const city = dom.activityCity.value;
-  const query = normalizeText(dom.responsibleSearch?.value || "");
-  const coverageIndex = createResponsibleCoverageIndex(appState.appDocument.catalog.responsibles);
-  const active = sortResponsiblesByCoverage(
-    appState.appDocument.catalog.responsibles
-      .filter((item) => item.active !== false || checked.has(item.id))
-      .filter((item) => {
-        if (!query) return true;
-        if (checked.has(item.id)) return true;
-        return normalizeText([
-          item.name,
-          item.baseCity,
-          item.group,
-          item.company,
-          ...(item.coverage ?? []),
-          ...(item.responsibleGroups ?? [])
-        ].filter(Boolean).join(" ")).includes(query);
-      }),
-    city,
-    coverageIndex
-  );
-  const groups = [
-    ["payroll", "Personal de nómina"],
-    ["contractor", "Contratistas"]
-  ];
-  const fragment = document.createDocumentFragment();
-  for (const [type, title] of groups) {
-    const group = createElement("section", "responsible-group");
-    group.append(createElement("h4", "", title));
-    const items = active.filter((item) => item.responsibleType === type);
-    if (!items.length) group.append(createElement("p", "field-note", query ? "Sin coincidencias." : "Sin registros activos."));
-    for (const responsible of items) {
-      const score = coverageIndex.score(responsible, city);
-      const label = createElement("label", `responsible-option ${score < 4 ? "recommended" : ""}`.trim());
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.name = "responsibleIds";
-      input.value = responsible.id;
-      input.checked = checked.has(responsible.id);
-      const copyBlock = createElement("span");
-      copyBlock.append(createElement("strong", "", `${responsible.favorite ? "★ " : ""}${responsible.name}`));
-      copyBlock.append(createElement("small", "", [
-        responsible.baseCity,
-        responsible.group,
-        score < 4 ? "Sugerido para esta ciudad" : ""
-      ].filter(Boolean).join(" · ")));
-      label.append(input, copyBlock);
-      group.append(label);
-    }
-    fragment.append(group);
-  }
-  dom.responsiblePicker.dataset.filteredCount = String(active.length);
-  dom.responsiblePicker.replaceChildren(fragment);
-}
-
-function scheduleResponsiblePickerRender() {
-  if (responsibleRenderTimer != null) clearTimeout(responsibleRenderTimer);
-  responsibleRenderTimer = setTimeout(() => {
-    responsibleRenderTimer = null;
-    renderResponsiblePicker();
-  }, 120);
-}
-
-function syncActivityLocationFromSite() {
-  const site = appState.appDocument.catalog.sites.find((item) => item.id === dom.activitySite.value);
-  if (site) {
-    dom.activityClient.value = site.clientId || dom.activityClient.value;
-    dom.activityClientText.value = appState.appDocument.catalog.clients.find((item) => item.id === site.clientId)?.name ?? dom.activityClientText.value;
-    dom.activitySiteText.value = site.name;
-    dom.activityCity.value = site.city || dom.activityCity.value;
-  }
-  renderResponsiblePicker();
-}
-
-function resolveActivityClientText() {
-  const value = safeText(dom.activityClientText.value, 160);
-  const client = appState.appDocument.catalog.clients.find((item) => normalizeText(item.name) === normalizeText(value));
-  dom.activityClient.value = client?.id ?? "";
-  populateSiteSelect(client?.id ?? "", "");
-  renderResponsiblePicker();
-}
-
-function resolveActivitySiteText() {
-  const value = safeText(dom.activitySiteText.value, 160);
-  const clientId = dom.activityClient.value || null;
-  const site = appState.appDocument.catalog.sites.find((item) => (
-    normalizeText(item.name) === normalizeText(value) && (!clientId || item.clientId === clientId)
-  ));
-  dom.activitySite.value = site?.id ?? "";
-  if (site?.city) dom.activityCity.value = site.city;
-  renderResponsiblePicker();
-}
-
-function setActivityFormMode(mode, planningBucket = "calendar") {
-  const editing = mode === "edit";
-  dom.activityDialog.dataset.mode = mode;
-  dom.activityDialog.dataset.planningBucket = planningBucket;
-  dom.activityDialogTitle.textContent = editing ? "Editar tarjeta" : "Nueva actividad";
-  dom.activityDialogEyebrow.textContent = planningBucket === "quarantine"
-    ? "Bandeja Pendiente"
-    : editing
-      ? "Edición individual"
-      : "Programación";
-  const quarantined = planningBucket === "quarantine";
-  dom.activityScheduleSection.hidden = quarantined;
-  dom.activityDate.required = !quarantined;
-  dom.activityDate.disabled = quarantined;
-  dom.activityEndDate.disabled = quarantined || editing;
-  dom.endDateLabel.hidden = editing || quarantined;
-  dom.includeNonWorkingLabel.hidden = editing || quarantined;
-  dom.rangePreview.hidden = editing || quarantined;
-  dom.activityStatus.value = quarantined ? "to_schedule" : dom.activityStatus.value;
-  dom.activityStatus.disabled = quarantined;
-  dom.saveActivityButton.textContent = quarantined && !editing
-    ? "Guardar pendiente"
-    : editing
-      ? "Guardar cambios"
-      : "Guardar actividad";
-}
-
-function openActivityDialog({ date = todayInBogota(), clientId = "", siteId = "", activityId = "", duplicateId = "", planningBucket = "calendar" } = {}) {
-  if (!appState.hasEditControl) {
-    showToast("Este cronograma está disponible únicamente en modo de solo lectura.", { type: "error" });
-    return;
-  }
-  dom.activityForm.reset();
-  showFormErrors(dom.activityFormErrors, []);
-  forcedRangeDates = new Set();
-  const source = activityId
-    ? appState.appDocument.activities.find((item) => item.id === activityId)
-    : duplicateId
-      ? appState.appDocument.activities.find((item) => item.id === duplicateId)
-      : null;
-  const mode = activityId ? "edit" : "create";
-  const bucket = source?.planningBucket ?? planningBucket;
-  setActivityFormMode(mode, bucket);
-  dom.activityId.value = activityId;
-  dom.activityDate.value = source?.date ?? (bucket === "quarantine" ? "" : date);
-  dom.activityEndDate.value = "";
-  dom.includeNonWorking.checked = false;
-  dom.activityServiceType.value = source?.serviceType ?? "preventive";
-  dom.activityStatus.value = source?.status ?? (bucket === "quarantine" ? "to_schedule" : "scheduled");
-  dom.activityCity.value = source?.city ?? "";
-  dom.activityObservations.value = source?.observations ?? "";
-  const resolvedClient = source?.clientId ?? clientId;
-  const resolvedSite = source?.siteId ?? siteId;
-  populateActivitySelects({
-    clientId: resolvedClient,
-    siteId: resolvedSite,
-    responsibleIds: source?.responsibleIds ?? []
-  });
-  dom.activityClientText.value = appState.appDocument.catalog.clients.find((item) => item.id === resolvedClient)?.name ?? "";
-  dom.activitySiteText.value = appState.appDocument.catalog.sites.find((item) => item.id === resolvedSite)?.name ?? "";
-  const linked = Boolean(source?.seriesId);
-  dom.activityEditScopePanel.hidden = !(mode === "edit" && linked);
-  dom.activityEditScope.value = "single";
-  dom.activityEditStatusScope.value = "single";
-  if (!source && resolvedSite) syncActivityLocationFromSite();
-  updateAdministrativeFormState();
-  updateRangePreview();
-  openDialog("activityDialog");
-}
-
-function updateAdministrativeFormState() {
-  const administrative = dom.activityServiceType.value === "administrative";
-  dom.administrativeNote.hidden = !administrative;
-  const quarantined = dom.activityDialog.dataset.planningBucket === "quarantine";
-  dom.activityStatus.value = quarantined ? "to_schedule" : dom.activityStatus.value;
-  dom.activityStatus.disabled = quarantined;
-}
-
-function updateRangePreview() {
-  if (dom.activityDialog.dataset.mode === "edit") return;
-  const startDate = dom.activityDate.value;
-  const endDate = dom.activityEndDate.value || startDate;
-  if (!startDate || !endDate || compareISODate(endDate, startDate) < 0) {
-    dom.rangePreview.hidden = true;
-    dom.rangePreview.replaceChildren();
-    return;
-  }
-  const holidays = holidayMapForRange(startDate, endDate, appState.appDocument.holidayOverrides);
-  const result = generateSeriesDates(startDate, endDate, holidays, {
-    includeAllNonWorking: dom.includeNonWorking.checked,
-    forceIncludeDates: [...forcedRangeDates]
-  });
-  const wrapper = createElement("div");
-  wrapper.append(createElement("strong", "", `${result.included.length} tarjeta${result.included.length === 1 ? "" : "s"} se crearán.`));
-  if (result.omitted.length) {
-    wrapper.append(createElement("p", "", `${result.omitted.length} fecha${result.omitted.length === 1 ? "" : "s"} no laborable${result.omitted.length === 1 ? "" : "s"} se omitirán:`));
-    for (const item of result.omitted) {
-      const label = createElement("label", "check-row");
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.dataset.forceDate = item.date;
-      checkbox.addEventListener("change", () => {
-        if (checkbox.checked) forcedRangeDates.add(item.date);
-        else forcedRangeDates.delete(item.date);
-        updateRangePreview();
-      });
-      label.append(
-        checkbox,
-        createElement("span", "", `${formatDisplayDate(item.date, { weekday: "long" })}: ${item.reason}. Incluir sólo esta fecha`)
-      );
-      wrapper.append(label);
-    }
-  }
-  dom.rangePreview.replaceChildren(wrapper);
-  dom.rangePreview.hidden = startDate === endDate && !result.omitted.length;
-}
-
-function activityInputFromForm() {
-  const responsibleIds = [...dom.responsiblePicker.querySelectorAll("input:checked")].map((input) => input.value);
-  const clientName = safeText(dom.activityClientText.value, 160) || null;
-  const siteName = safeText(dom.activitySiteText.value, 160) || null;
-  const client = appState.appDocument.catalog.clients.find((item) => normalizeText(item.name) === normalizeText(clientName));
-  const site = appState.appDocument.catalog.sites.find((item) => (
-    normalizeText(item.name) === normalizeText(siteName) && (!client?.id || item.clientId === client.id)
-  ));
-  return {
-    date: dom.activityDialog.dataset.planningBucket === "quarantine" ? null : dom.activityDate.value,
-    endDate: dom.activityDialog.dataset.planningBucket === "quarantine"
-      ? null
-      : dom.activityEndDate.value || dom.activityDate.value,
-    planningBucket: dom.activityDialog.dataset.planningBucket || "calendar",
-    includeNonWorking: dom.includeNonWorking.checked,
-    forceIncludeDates: [...forcedRangeDates],
-    clientId: client?.id ?? dom.activityClient.value ?? null,
-    siteId: site?.id ?? dom.activitySite.value ?? null,
-    clientName,
-    siteName,
-    city: safeText(dom.activityCity.value, 120) || null,
-    responsibleIds,
-    serviceType: dom.activityServiceType.value,
-    status: dom.activityDialog.dataset.planningBucket === "quarantine" ? "to_schedule" : dom.activityStatus.value,
-    observations: safeText(dom.activityObservations.value, 5000)
-  };
-}
-
-function validateActivityInput(input) {
-  const candidate = {
-    ...input,
-    date: input.planningBucket === "quarantine" ? null : input.date,
-    planningBucket: input.planningBucket,
-    status: input.planningBucket === "quarantine" ? "to_schedule" : input.status,
-    clientId: input.clientId || (input.clientName ? "typed-client" : null),
-    siteId: input.siteId || (input.siteName ? "typed-site" : null),
-    responsibleIds: input.responsibleIds
-  };
-  const errors = validateActivity(candidate);
-  if (input.planningBucket !== "quarantine" && input.endDate && input.date && compareISODate(input.endDate, input.date) < 0) {
-    errors.push("La fecha final no puede ser anterior a la inicial.");
-  }
-  return [...new Set(errors)];
-}
-
-function handleActivitySubmit(event) {
-  event.preventDefault();
-  const input = activityInputFromForm();
-  const errors = validateActivityInput(input);
-  if (errors.length) {
-    showFormErrors(dom.activityFormErrors, errors);
-    return;
-  }
-  if (dom.activityDialog.dataset.mode === "edit") {
-    const activityId = dom.activityId.value;
-    const existing = appState.appDocument.activities.find((item) => item.id === activityId);
-    if (!existing) {
-      showFormErrors(dom.activityFormErrors, ["La actividad ya no existe."]);
-      return;
-    }
-    try {
-      mutateWithContract("activity.edit", {
-        activityId,
-        commonScope: existing.seriesId ? dom.activityEditScope.value : "single",
-        statusScope: existing.seriesId ? dom.activityEditStatusScope.value : "single",
-        allowNonWorking: true,
-        patch: {
-          date: input.date,
-          planningBucket: input.planningBucket,
-          clientId: input.clientId,
-          siteId: input.siteId,
-          city: input.city,
-          responsibleIds: [...input.responsibleIds],
-          serviceType: input.serviceType,
-          status: input.status,
-          observations: input.observations
-        }
-      }, "Tarjeta actualizada");
-      closeDialog("activityDialog");
-      renderActivityDrawer(activityId);
-    } catch (error) {
-      showFormErrors(dom.activityFormErrors, [error.message]);
-    }
-    return;
-  }
-
-  try {
-    const outcome = mutateWithContract("activity.create", input, "Actividad creada");
-    closeDialog("activityDialog");
-    renderActivityDrawer(outcome.result.activityIds[0]);
-  } catch (error) {
-    showFormErrors(dom.activityFormErrors, [error.message]);
-  }
-}
-
-function populateCatalogClientSelect(selected = "") {
-  setChildren(
-    dom.catalogSiteClient,
-    option("", "Selecciona un cliente"),
-    ...appState.appDocument.catalog.clients
-      .filter((item) => item.active !== false || item.id === selected)
-      .sort((a, b) => a.name.localeCompare(b.name, "es"))
-      .map((item) => option(item.id, item.name))
-  );
-  dom.catalogSiteClient.value = selected;
-}
-
-function setCatalogFieldVisibility(type) {
-  dom.clientFields.hidden = type !== "client";
-  dom.siteFields.hidden = type !== "site";
-  dom.responsibleFields.hidden = type !== "responsible";
-}
-
-function openCatalogDialog(type = "client", itemId = "") {
-  dom.catalogForm.reset();
-  dom.catalogActive.checked = true;
-  dom.catalogItemId.value = itemId;
-  dom.catalogType.value = type;
-  dom.catalogType.disabled = Boolean(itemId);
-  setCatalogFieldVisibility(type);
-  showFormErrors(dom.catalogFormErrors, []);
-  let item = null;
-  if (type === "client") item = appState.appDocument.catalog.clients.find((candidate) => candidate.id === itemId);
-  if (type === "site") item = appState.appDocument.catalog.sites.find((candidate) => candidate.id === itemId);
-  if (type === "responsible") item = appState.appDocument.catalog.responsibles.find((candidate) => candidate.id === itemId);
-  dom.catalogDialogTitle.textContent = item ? "Editar registro" : "Nuevo registro";
-
-  if (type === "client") {
-    dom.catalogClientName.value = item?.name ?? "";
-  } else if (type === "site") {
-    populateCatalogClientSelect(item?.clientId ?? "");
-    dom.catalogSiteName.value = item?.name ?? "";
-    dom.catalogSiteCity.value = item?.city ?? "";
-    dom.catalogSiteZone.value = item?.zone ?? "";
-    dom.catalogSiteCenter.value = item?.shoppingCenter ?? "";
-    dom.catalogSiteAddress.value = item?.address ?? "";
-    dom.catalogSiteEntry.value = item?.entryConditions ?? "";
-    dom.catalogSiteApp.checked = item?.requiresApp === true;
-  } else {
-    dom.catalogResponsibleName.value = item?.name ?? "";
-    dom.catalogResponsibleType.value = item?.responsibleType ?? "payroll";
-    dom.catalogResponsibleCompany.value = item?.company ?? "";
-    dom.catalogResponsibleCity.value = item?.baseCity ?? "";
-    dom.catalogResponsibleGroup.value = item?.group ?? "";
-    dom.catalogResponsibleInitials.value = item?.initials ?? "";
-    dom.catalogResponsibleCoverage.value = (item?.coverage ?? []).join(", ");
-    dom.catalogResponsibleFavorite.checked = Boolean(item?.favorite);
-  }
-  dom.catalogActive.checked = item?.active !== false;
-  openDialog("catalogDialog");
-}
-
-function handleCatalogSubmit(event) {
-  event.preventDefault();
-  const type = dom.catalogType.value;
-  const itemId = dom.catalogItemId.value;
-  const errors = [];
-  if (type === "client" && !safeText(dom.catalogClientName.value, 160)) errors.push("Escribe el nombre del cliente.");
-  if (type === "site") {
-    if (!dom.catalogSiteClient.value) errors.push("Selecciona el cliente de la sede.");
-    if (!safeText(dom.catalogSiteName.value, 160)) errors.push("Escribe el nombre de la sede.");
-  }
-  if (type === "responsible" && !safeText(dom.catalogResponsibleName.value, 160)) {
-    errors.push("Escribe el nombre del responsable.");
-  }
-  if (errors.length) {
-    showFormErrors(dom.catalogFormErrors, errors);
-    return;
-  }
-
-  let values;
-  if (type === "client") {
-    values = { name: safeText(dom.catalogClientName.value, 160), active: dom.catalogActive.checked };
-  } else if (type === "site") {
-    values = {
-      clientId: dom.catalogSiteClient.value,
-      name: safeText(dom.catalogSiteName.value, 160),
-      city: safeText(dom.catalogSiteCity.value, 120) || null,
-      zone: safeText(dom.catalogSiteZone.value, 120) || null,
-      shoppingCenter: safeText(dom.catalogSiteCenter.value, 160) || null,
-      address: safeText(dom.catalogSiteAddress.value, 240) || null,
-      entryConditions: safeText(dom.catalogSiteEntry.value, 1000) || null,
-      requiresApp: dom.catalogSiteApp.checked,
-      active: dom.catalogActive.checked
-    };
-  } else {
-    values = {
-      name: safeText(dom.catalogResponsibleName.value, 160),
-      responsibleType: dom.catalogResponsibleType.value,
-      company: safeText(dom.catalogResponsibleCompany.value, 160) || null,
-      baseCity: safeText(dom.catalogResponsibleCity.value, 120) || null,
-      group: safeText(dom.catalogResponsibleGroup.value, 120) || null,
-      initials: safeText(dom.catalogResponsibleInitials.value, 5).toUpperCase() || displayInitialsFor(dom.catalogResponsibleName.value),
-      coverage: safeText(dom.catalogResponsibleCoverage.value, 500)
-        .split(",")
-        .map((value) => safeText(value, 120))
-        .filter(Boolean),
-      favorite: dom.catalogResponsibleFavorite.checked,
-      active: dom.catalogActive.checked
-    };
-  }
-  mutateWithContract("catalog.upsert", { type, ...(itemId ? { id: itemId } : {}), values }, itemId ? "Registro del catálogo actualizado" : "Registro agregado al catálogo");
-  closeDialog("catalogDialog");
-  if (type === "responsible" && dom.activityDialog.open) {
-    renderResponsiblePicker([...dom.responsiblePicker.querySelectorAll("input:checked")].map((input) => input.value));
-  }
-}
-
-function renderHolidayDialog() {
-  const { year } = currentMonthParts();
-  dom.holidayYearTitle.textContent = `Festivos calculados de ${year}`;
-  const holidays = colombianHolidays(year, appState.appDocument.holidayOverrides);
-  const holidayFragment = document.createDocumentFragment();
-  for (const holiday of holidays.filter((item) => item.occurrences.length)) {
-    const row = createElement("div", "holiday-row");
-    row.append(createElement("time", "", holiday.date.slice(5)));
-    const copyBlock = createElement("span", "catalog-main");
-    copyBlock.append(createElement("strong", "", holiday.name));
-    const nominal = holiday.occurrences
-      .filter((item) => item.shifted)
-      .map((item) => `${item.label}: ${item.nominalDate}`)
-      .join(" · ");
-    copyBlock.append(createElement("small", "", [
-      nominal ? `Trasladado (${nominal})` : "Fecha observada",
-      holiday.allowScheduling ? "Programación habilitada manualmente" : ""
-    ].filter(Boolean).join(" · ")));
-    row.append(copyBlock);
-    row.append(createElement("span", "chip", holiday.sources.join(" · ")));
-    holidayFragment.append(row);
-  }
-  dom.holidayList.replaceChildren(holidayFragment);
-
-  const overrideFragment = document.createDocumentFragment();
-  const overrides = [...appState.appDocument.holidayOverrides].sort((a, b) => compareISODate(a.date, b.date));
-  for (const override of overrides) {
-    const row = createElement("div", "override-row");
-    row.append(createElement("time", "", override.date));
-    const copyBlock = createElement("span", "catalog-main");
-    copyBlock.append(createElement("strong", "", override.name));
-    copyBlock.append(createElement("small", "", [
-      override.type === "allow-scheduling" ? "Programación habilitada" : "Cierre adicional",
-      override.reason
-    ].filter(Boolean).join(" · ")));
-    row.append(copyBlock);
-    const remove = createElement("button", "mini-edit", "×");
-    remove.type = "button";
-    remove.title = "Eliminar excepción";
-    remove.setAttribute("aria-label", `Eliminar excepción ${override.name}`);
-    remove.addEventListener("click", () => {
-      mutateWithContract("holiday.delete", { overrideId: override.id }, "Excepción eliminada");
-      renderHolidayDialog();
-    });
-    row.append(remove);
-    overrideFragment.append(row);
-  }
-  if (!overrides.length) {
-    overrideFragment.append(createElement("p", "field-note", "No hay excepciones manuales."));
-  }
-  dom.overrideList.replaceChildren(overrideFragment);
-}
-
-function handleHolidaySubmit(event) {
-  event.preventDefault();
-  const override = {
-    date: dom.overrideDate.value,
-    type: dom.overrideType.value,
-    name: safeText(dom.overrideName.value, 120),
-    reason: safeText(dom.overrideReason.value, 500),
-  };
-  const errors = validateHolidayOverride({ ...override, id: "preview" });
-  if (appState.appDocument.holidayOverrides.some((item) => item.active !== false && item.date === override.date)) {
-    errors.push("Ya existe una excepción activa para esta fecha.");
-  }
-  if (errors.length) {
-    showFormErrors(dom.holidayFormErrors, errors);
-    return;
-  }
-  mutateWithContract("holiday.add", override, "Excepción de calendario agregada");
-  dom.overrideDate.value = "";
-  dom.overrideName.value = "";
-  dom.overrideReason.value = "";
-  showFormErrors(dom.holidayFormErrors, []);
-  renderHolidayDialog();
-}
-
-function openBulkMoveDialog() {
-  const activities = [...appState.selectedActivityIds]
-    .map((id) => appState.appDocument.activities.find((item) => item.id === id))
-    .filter(Boolean)
-    .sort((a, b) => compareISODate(a.date, b.date));
-  if (!activities.length) return;
-  dom.bulkMoveSummary.textContent = `${activities.length} tarjetas seleccionadas. La referencia será ${formatDisplayDate(activities[0].date)}.`;
-  dom.bulkMoveDate.value = activities[0].date;
-  updateBulkMoveWarning();
-  openDialog("bulkMoveDialog");
-}
-
-function updateBulkMoveWarning() {
-  const target = dom.bulkMoveDate.value;
-  if (!target) {
-    dom.bulkMoveWarning.hidden = true;
-    return;
-  }
-  const holidays = holidayMapForRange(target, target, appState.appDocument.holidayOverrides);
-  const holiday = holidays.get(target);
-  const nonWorking = isNonWorkingDate(target, holidays);
-  if (nonWorking) {
-    dom.bulkMoveWarning.textContent = holiday?.name
-      ? `La fecha de referencia es festiva: ${holiday.name}. Puedes conservarla como decisión manual.`
-      : "La fecha de referencia es domingo. Puedes conservarla como decisión manual.";
-    dom.bulkMoveWarning.hidden = false;
-  } else {
-    dom.bulkMoveWarning.hidden = true;
-  }
-}
-
-function handleBulkMoveSubmit(event) {
-  event.preventDefault();
-  const activities = [...appState.selectedActivityIds]
-    .map((id) => appState.appDocument.activities.find((item) => item.id === id))
-    .filter(Boolean)
-    .sort((a, b) => compareISODate(a.date, b.date));
-  if (!activities.length) return;
-  const mode = dom.bulkMoveForm.elements.moveMode.value;
-  try {
-    mutateWithContract("activity.move", {
-      activityIds: activities.map((item) => item.id),
-      targetDate: dom.bulkMoveDate.value,
-      anchorId: activities[0].id,
-      mode,
-      allowNonWorking: true
-    }, `${activities.length} tarjetas movidas`);
-    clearActivitySelection();
-    closeDialog("bulkMoveDialog");
-  } catch (error) {
-    showToast(error.message, { type: "error" });
-  }
-}
-
-function openBulkStatusDialog() {
-  if (!appState.selectedActivityIds.size) return;
-  dom.bulkStatusSummary.textContent = `${appState.selectedActivityIds.size} tarjetas seleccionadas. El cambio sólo afectará esas tarjetas.`;
-  setChildren(
-    dom.bulkStatusValue,
-    ...Object.entries(ACTIVITY_STATUSES)
-      .filter(([value]) => value !== "to_schedule")
-      .map(([value, label]) => option(value, label))
-  );
-  openDialog("bulkStatusDialog");
-}
-
-function handleBulkStatusSubmit(event) {
-  event.preventDefault();
-  const status = dom.bulkStatusValue.value;
-  const activities = appState.appDocument.activities.filter((item) => appState.selectedActivityIds.has(item.id));
-  if (status === "confirmed" && activities.some((item) => !item.responsibleIds.length)) {
-    showToast("No se puede confirmar una selección que contiene tarjetas sin responsables.", { type: "error" });
-    return;
-  }
-  mutateWithContract("activity.bulk-edit", {
-    activityIds: activities.map((activity) => activity.id),
-    field: "status",
-    value: status,
-    mode: "replace"
-  }, `Estado actualizado en ${activities.length} tarjetas`);
-  clearActivitySelection();
-  closeDialog("bulkStatusDialog");
-}
-
-function selectedActivities() {
-  return appState.appDocument.activities.filter((activity) => appState.selectedActivityIds.has(activity.id));
-}
-
-function renderBulkEditControls() {
-  const field = dom.bulkEditField.value;
-  const requestedMode = dom.bulkEditMode.value;
-  dom.bulkEditSelect.hidden = true;
-  dom.bulkEditText.hidden = true;
-  dom.bulkEditTextarea.hidden = true;
-  dom.bulkResponsiblePicker.hidden = true;
-  dom.bulkEditModeLabel.hidden = ["serviceType", "status"].includes(field);
-  const modes = field === "responsibleIds"
-    ? [["replace", "Reemplazar"], ["add", "Agregar"], ["remove", "Quitar"]]
-    : field === "city"
-      ? [["replace", "Reemplazar"], ["clear", "Vaciar"]]
-      : field === "observations"
-        ? [["replace", "Reemplazar"], ["append", "Agregar al final"], ["clear", "Vaciar"]]
-        : [["replace", "Reemplazar"]];
-  setChildren(dom.bulkEditMode, ...modes.map(([value, label]) => option(value, label)));
-  if (modes.some(([value]) => value === requestedMode)) dom.bulkEditMode.value = requestedMode;
-  if (field === "serviceType") {
-    dom.bulkEditSelect.hidden = false;
-    setChildren(dom.bulkEditSelect, ...Object.entries(SERVICE_TYPES).map(([value, label]) => option(value, label)));
-  } else if (field === "status") {
-    dom.bulkEditSelect.hidden = false;
-    setChildren(
-      dom.bulkEditSelect,
-      ...Object.entries(ACTIVITY_STATUSES)
-        .filter(([value]) => value !== "to_schedule")
-        .map(([value, label]) => option(value, label))
-    );
-  } else if (field === "responsibleIds") {
-    dom.bulkResponsiblePicker.hidden = false;
-    const fragment = document.createDocumentFragment();
-    for (const responsible of appState.appDocument.catalog.responsibles
-      .filter((item) => item.active !== false)
-      .sort((a, b) => a.name.localeCompare(b.name, "es"))) {
-      const label = createElement("label", "check-row");
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.value = responsible.id;
-      label.append(input, createElement("span", "", `${responsible.name} · ${RESPONSIBLE_TYPES[responsible.responsibleType] ?? responsible.responsibleType}`));
-      fragment.append(label);
-    }
-    dom.bulkResponsiblePicker.replaceChildren(createElement("legend", "", "Responsables"), fragment);
-  } else if (field === "city") {
-    dom.bulkEditText.hidden = false;
-    dom.bulkEditValueTitle.textContent = "Ciudad";
-  } else {
-    dom.bulkEditTextarea.hidden = false;
-    dom.bulkEditValueTitle.textContent = "Observaciones";
-  }
-  const clearMode = dom.bulkEditMode.value === "clear";
-  dom.bulkEditValueLabel.hidden = clearMode || field === "responsibleIds";
-}
-
-function openBulkEditDialog() {
-  if (!appState.selectedActivityIds.size) return;
-  dom.bulkEditSummary.textContent = `${appState.selectedActivityIds.size} tarjetas seleccionadas. La operación será atómica: si una tarjeta no es válida, no cambiará ninguna.`;
-  dom.bulkEditField.value = "serviceType";
-  dom.bulkEditText.value = "";
-  dom.bulkEditTextarea.value = "";
-  showFormErrors(dom.bulkEditErrors, []);
-  renderBulkEditControls();
-  openDialog("bulkEditDialog");
-}
-
-function handleBulkEditSubmit(event) {
-  event.preventDefault();
-  const field = dom.bulkEditField.value;
-  const mode = dom.bulkEditMode.value || "replace";
-  const ids = [...appState.selectedActivityIds];
-  let value = dom.bulkEditSelect.value;
-  if (field === "responsibleIds") {
-    value = [...dom.bulkResponsiblePicker.querySelectorAll("input:checked")].map((input) => input.value);
-  } else if (field === "city") {
-    value = dom.bulkEditText.value;
-  } else if (field === "observations") {
-    value = dom.bulkEditTextarea.value;
-  }
-  try {
-    mutateWithContract("activity.bulk-edit", { activityIds: ids, field, value, mode }, `${BULK_EDIT_FIELDS[field]} actualizado en ${ids.length} tarjetas`);
-    clearActivitySelection();
-    closeDialog("bulkEditDialog");
-  } catch (error) {
-    showFormErrors(dom.bulkEditErrors, [error.message]);
-  }
-}
-
-function deleteSelectedActivities() {
-  const activities = selectedActivities();
-  if (!activities.length) return;
-  if (!window.confirm(`¿Eliminar ${activities.length} tarjeta(s) seleccionada(s)? Podrás deshacer esta operación una vez.`)) return;
-  try {
-    mutateWithContract("activity.delete", { activityIds: activities.map((activity) => activity.id) }, `${activities.length} tarjetas eliminadas`);
-    clearActivitySelection();
-    closeDrawer();
-  } catch (error) {
-    showToast(error.message, { type: "error" });
-  }
 }
 
 function openResetDataDialog() {
@@ -2905,20 +784,6 @@ async function handleResetDataSubmit(event) {
   } catch (error) {
     showFormErrors(dom.resetDataErrors, [`No se pudo reiniciar: ${error.message}`]);
   }
-}
-
-function changeVisibleMonth(delta) {
-  const { year, month } = currentMonthParts();
-  const date = new Date(Date.UTC(year, month - 1 + delta, 1));
-  appState.appDocument.settings.currentDate = toISODate(date);
-  appState.mobileAgendaDate = appState.appDocument.settings.currentDate;
-  renderCalendar();
-  renderHolidayDialogIfOpen();
-  scheduleSave();
-}
-
-function renderHolidayDialogIfOpen() {
-  if (dom.holidayDialog.open) renderHolidayDialog();
 }
 
 function initializeStaticOptions() {
@@ -3011,28 +876,7 @@ function bindPrimaryActionEvents() {
   dom.dropMoveButton.addEventListener("click", () => applyPendingDrop("move"));
   dom.dropDuplicateButton.addEventListener("click", () => applyPendingDrop("duplicate"));
   dom.dropExtendButton.addEventListener("click", () => applyPendingDrop("extend"));
-  dom.activityDateActionForm.addEventListener("submit", (event) => event.preventDefault());
-  dom.activityDateActionDate.addEventListener("change", updateActivityDateActionWarning);
-  dom.touchMoveButton.addEventListener("click", () => applyTouchDateAction("move"));
-  dom.touchDuplicateButton.addEventListener("click", () => applyTouchDateAction("duplicate"));
-  dom.touchExtendButton.addEventListener("click", () => applyTouchDateAction("extend"));
-  dom.seriesRangeForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    applySeriesRangeAction("extend");
-  });
-  dom.seriesRangeDuplicateButton.addEventListener("click", () => applySeriesRangeAction("duplicate"));
-  dom.seriesRangeFrom.addEventListener("change", () => {
-    seriesRangeForcedDates.clear();
-    updateSeriesRangePreview();
-  });
-  dom.seriesRangeTo.addEventListener("change", () => {
-    seriesRangeForcedDates.clear();
-    updateSeriesRangePreview();
-  });
-  dom.seriesRangeIncludeNonWorking.addEventListener("change", () => {
-    seriesRangeForcedDates.clear();
-    updateSeriesRangePreview();
-  });
+  bindDateActionEvents();
   dom.quarantineForm.addEventListener("submit", handleQuarantineSubmit);
   dom.quarantineAssignForm.addEventListener("submit", handleQuarantineAssignSubmit);
   dom.quarantineAssignDate.addEventListener("change", renderQuarantineAssignWarning);
@@ -3112,40 +956,6 @@ function bindCalendarAndCatalogEvents() {
     renderBackupReminder();
     scheduleSave();
   });
-}
-
-function bindActivityFormEvents() {
-  dom.activityClient.addEventListener("change", () => {
-    populateSiteSelect(dom.activityClient.value);
-    dom.activityClientText.value = appState.appDocument.catalog.clients.find((item) => item.id === dom.activityClient.value)?.name ?? "";
-    dom.activityCity.value = "";
-    renderResponsiblePicker();
-  });
-  dom.activitySite.addEventListener("change", syncActivityLocationFromSite);
-  dom.activityClientText.addEventListener("input", resolveActivityClientText);
-  dom.activityClientText.addEventListener("change", resolveActivityClientText);
-  dom.activitySiteText.addEventListener("input", resolveActivitySiteText);
-  dom.activitySiteText.addEventListener("change", resolveActivitySiteText);
-  dom.responsibleSearch.addEventListener("input", scheduleResponsiblePickerRender);
-  dom.activityCity.addEventListener("input", scheduleResponsiblePickerRender);
-  dom.activityServiceType.addEventListener("change", updateAdministrativeFormState);
-  dom.activityDate.addEventListener("change", () => {
-    forcedRangeDates.clear();
-    if (dom.activityEndDate.value && compareISODate(dom.activityEndDate.value, dom.activityDate.value) < 0) {
-      dom.activityEndDate.value = dom.activityDate.value;
-    }
-    updateRangePreview();
-  });
-  dom.activityEndDate.addEventListener("change", () => {
-    forcedRangeDates.clear();
-    updateRangePreview();
-  });
-  dom.includeNonWorking.addEventListener("change", () => {
-    forcedRangeDates.clear();
-    updateRangePreview();
-  });
-  dom.activityForm.addEventListener("submit", handleActivitySubmit);
-  dom.quickAddResponsibleButton.addEventListener("click", () => openCatalogDialog("responsible"));
 }
 
 function bindDataManagementEvents() {
