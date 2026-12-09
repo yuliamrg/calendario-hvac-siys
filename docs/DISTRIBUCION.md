@@ -171,7 +171,7 @@ $playwrightPython = if ($env:PLAYWRIGHT_PYTHON) { $env:PLAYWRIGHT_PYTHON } else 
 & $playwrightPython tests/pages_smoke.py `
   --url 'https://yuliamrg.github.io/calendario-hvac-siys/' `
   --beta-url 'https://yuliamrg.github.io/calendario-hvac-siys/beta/' `
-  --stable-version 0.19.1 --beta-version 0.19.1
+  --stable-version 0.19.1 --beta-version 0.20.0-beta.1
 ```
 
 Las pruebas que crean o editan actividades se ejecutan únicamente sobre una
