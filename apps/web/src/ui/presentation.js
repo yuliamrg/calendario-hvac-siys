@@ -20,23 +20,39 @@ export function option(value, label) {
   return element;
 }
 
+// Construir un Intl.DateTimeFormat es caro y el calendario formatea fechas por celda y por
+// tarjeta en cada render: se crea una sola vez por combinación de opciones.
+const displayDateFormatters = new Map();
+let monthTitleFormatter = null;
+let timestampFormatter = null;
+
+function displayDateFormatter(day, month, year, weekday) {
+  const key = `${day}|${month}|${year}|${weekday ?? ""}`;
+  let formatter = displayDateFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("es-CO", { timeZone: "UTC", day, month, year, weekday });
+    displayDateFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 export function formatDisplayDate(value, options = {}) {
   const date = parseISODate(value);
-  return new Intl.DateTimeFormat("es-CO", {
-    timeZone: "UTC",
-    day: options.day ?? "numeric",
-    month: options.month ?? "long",
-    year: options.year ?? "numeric",
-    weekday: options.weekday
-  }).format(date);
+  return displayDateFormatter(
+    options.day ?? "numeric",
+    options.month ?? "long",
+    options.year ?? "numeric",
+    options.weekday
+  ).format(date);
 }
 
 export function formatMonthTitle(year, month) {
-  const label = new Intl.DateTimeFormat("es-CO", {
+  monthTitleFormatter ??= new Intl.DateTimeFormat("es-CO", {
     timeZone: "UTC",
     month: "long",
     year: "numeric"
-  }).format(new Date(Date.UTC(year, month - 1, 1)));
+  });
+  const label = monthTitleFormatter.format(new Date(Date.UTC(year, month - 1, 1)));
   return `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
 }
 
@@ -44,11 +60,12 @@ export function timestampLabel(value) {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return safeText(value, 80);
-  return new Intl.DateTimeFormat("es-CO", {
+  timestampFormatter ??= new Intl.DateTimeFormat("es-CO", {
     timeZone: "America/Bogota",
     dateStyle: "medium",
     timeStyle: "short"
-  }).format(date);
+  });
+  return timestampFormatter.format(date);
 }
 
 export function displayInitialsFor(name) {

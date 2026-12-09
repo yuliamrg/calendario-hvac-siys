@@ -296,7 +296,7 @@ empezar de cero" si se marca *Restablecer también las preferencias visuales*.
 ### Estable y beta
 
 La raíz de GitHub Pages y `/beta/` sirven Web `0.19.1` hasta que se publique
-la beta `0.20.0-beta.3`, que rediseña el modo oscuro y hace que las tarjetas del
+la beta `0.20.0-beta.4`, que rediseña el modo oscuro y hace que las tarjetas del
 mes escalen con el zoom del navegador.
 Ambos usan Supabase Auth y la base cloud compartida, con calendarios lógicos
 independientes.

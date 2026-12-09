@@ -25,8 +25,10 @@ export function downloadBlob(content, mimeType, fileName) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+let fileTimestampFormatter = null;
+
 export function timestampForFile(value = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
+  fileTimestampFormatter ??= new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Bogota",
     year: "numeric",
     month: "2-digit",
@@ -35,7 +37,8 @@ export function timestampForFile(value = new Date()) {
     minute: "2-digit",
     second: "2-digit",
     hourCycle: "h23"
-  }).formatToParts(value);
+  });
+  const parts = fileTimestampFormatter.formatToParts(value);
   const part = (type) => parts.find((item) => item.type === type)?.value ?? "00";
   return `${part("year")}-${part("month")}-${part("day")}_${part("hour")}-${part("minute")}-${part("second")}`;
 }

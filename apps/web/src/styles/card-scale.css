@@ -25,11 +25,36 @@ html { --zf: 1; --rmin: 1px; }
 @media (min-resolution: 2.4dppx)  { html { --zf: 0.4;   --rmin: 0.795px; } }
 @media (min-resolution: 2.9dppx)  { html { --zf: 0.333; --rmin: 0.760px; } }
 
+/*
+ * Registro tipado (@property): al ser <length> con inherits, el navegador resuelve
+ * cada variable una sola vez por elemento declarante (a px) y los descendientes
+ * heredan el valor ya calculado. Sin registro, cada nodo (~3000) re-sustituía la
+ * cadena --cw -> --r -> calc() en cada recálculo de estilos (cambio de tema, abrir
+ * un diálogo, render del mes). El valor final es el mismo.
+ */
+@property --r { syntax: "<length>"; inherits: true; initial-value: 1px; }
+@property --cw { syntax: "<length>"; inherits: true; initial-value: 100px; }
+@property --activity-card-height { syntax: "<length>"; inherits: true; initial-value: 48px; }
+@property --activity-card-radius { syntax: "<length>"; inherits: true; initial-value: 8px; }
+@property --activity-card-title-size { syntax: "<length>"; inherits: true; initial-value: 11px; }
+@property --activity-card-meta-size { syntax: "<length>"; inherits: true; initial-value: 10px; }
+@property --activity-card-action-size { syntax: "<length>"; inherits: true; initial-value: 17px; }
+@property --activity-responsible-avatar-size { syntax: "<length>"; inherits: true; initial-value: 17px; }
+@property --read { syntax: "<length>"; inherits: true; initial-value: 11px; }
+@property --channel-weekday-height { syntax: "<length>"; inherits: true; initial-value: 32px; }
+
 html .calendar-panel > .month-grid-wrap {
   container-type: inline-size;
   --grid-min: 760px;                                   /* = min-width de .calendar-grid */
+}
+/* Las variables se declaran en los hijos del contenedor (encabezado y rejilla), no en él:
+ * así `cqi` se resuelve contra .month-grid-wrap y no contra sí mismo. */
+html .calendar-panel > .month-grid-wrap > * {
   --cw: calc(max(100cqi, var(--grid-min)) / 7);        /* ancho de una columna */
-  --r: clamp(var(--rmin), calc(var(--cw) / 230.7), 1.18px);
+  /* Techo 1px: en monitores anchos (> 1920 px) al 100 % las tarjetas conservan el
+   * tamaño de un monitor normal en lugar de crecer. El zoom no depende del techo:
+   * su crecimiento viene del piso --rmin. */
+  --r: clamp(var(--rmin), calc(var(--cw) / 230.7), 1px);
 
   --activity-card-height: calc(48 * var(--r));
   --activity-card-radius: calc(8 * var(--r));

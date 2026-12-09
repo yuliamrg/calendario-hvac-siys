@@ -129,6 +129,33 @@ etiqueta, icono, patrón, posición o texto.
   nombre accesible y no debe depender de la forma del glifo.
 - La familia iconográfica debe ser coherente en grosor, caja y tamaño óptico.
 
+### Movimiento
+
+El movimiento es funcional y sobrio: solo `opacity`, `transform` y colores, de
+120 a 240 ms. No hay canvas, 3D, partículas, rebotes ni escalonados. Los tokens
+viven en `:root` de `styles.css`:
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--motion-fast` | 120 ms | hover, foco, botones, salida de diálogo/aviso, menú, cambio de mes |
+| `--motion-base` | 180 ms | entrada de diálogo y aviso, cajón móvil |
+| `--motion-slow` | 240 ms | reservado para superficies grandes |
+| `--ease-standard` | `cubic-bezier(.2, 0, 0, 1)` | entradas y movimiento |
+| `--ease-exit` | `cubic-bezier(.4, 0, 1, 1)` | salidas |
+| `--dist-sm` | 6 px | desplazamiento máximo de una entrada |
+
+- Con `prefers-reduced-motion: reduce` las tres duraciones valen `0 ms` y la
+  regla global de `styles/responsive.css` desactiva además toda `transition` y
+  `animation`. Una regla nueva que use los tokens hereda ese interruptor.
+- Los `<dialog>` (incluido el detalle de tarjeta, siempre centrado) y su
+  `::backdrop` entran y salen con fundido + 6 px mediante `@starting-style` y
+  `transition-behavior: allow-discrete`; sin soporte del navegador no animan.
+  Un diálogo cerrado no intercepta clics durante el fundido de salida.
+- No usar `transition: all`: enumerar las propiedades (color, borde, sombra).
+- Foco visible unificado: `--focus-ring-width` (3 px) y `--focus-ring-offset`
+  (2 px) con el color `--focus`, que cumple ≥ 3:1 en ambos temas. Ningún control
+  puede quitar el contorno sin dejar un sustituto (`.search-box:focus-within`).
+
 ## Responsive
 
 | Rango | Experiencia | Criterio de aceptación |
