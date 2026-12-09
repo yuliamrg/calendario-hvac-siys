@@ -14,7 +14,9 @@ import {
   CARD_COLOR_CATEGORIES,
   CARD_COLOR_RESERVED_LABELS,
   CARD_COLOR_SWATCHES,
+  assignCardColors,
   cardColorCategory,
+  cardColorNeedsAssignment,
   cardColorLegendEntries,
   cardColorPreferencesAreDefault,
   cardColorSwatchIdFor,
@@ -64,7 +66,25 @@ export function createCardColors({
     return preferences;
   }
 
+  // Responsable y cliente: el primer uso de un valor le asigna (y guarda) el color
+  // menos usado del modo; los demás valores del catálogo se asignan en el mismo paso.
+  function ensureAssignments(category = preferences.category) {
+    const values = catalogValues(category);
+    if (cardColorNeedsAssignment(preferences, category, values)) {
+      persist(assignCardColors(preferences, category, values));
+    }
+  }
+
+  function needsAssignmentFor(activity) {
+    const { category, overrides, assignments } = preferences;
+    const keys = category === "responsible"
+      ? (Array.isArray(activity.responsibleIds) ? activity.responsibleIds : [])
+      : category === "client" && activity.clientId ? [activity.clientId] : [];
+    return keys.some((key) => !assignments[category]?.[String(key)] && !overrides[category]?.[String(key)]);
+  }
+
   function resolveActivityColor(activity, maps, responsibles = null) {
+    if (needsAssignmentFor(activity)) ensureAssignments();
     return resolveCardColor(
       activity,
       responsibles ?? activityResponsiblePresentation(activity, maps.responsibles),
@@ -228,6 +248,7 @@ export function createCardColors({
   }
 
   function renderCardColorDialog() {
+    ensureAssignments();
     const { category } = preferences;
     dom.cardColorCategory.value = category;
     dom.cardColorHint.textContent = cardColorCategory(category).hint;

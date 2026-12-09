@@ -118,8 +118,8 @@ export const isCardColorSwatchId = (id) => typeof id === "string" && swatchById.
 
 // Asignación predeterminada. Tipo de responsable: los colores de siempre.
 // Servicio y estado: mapa fijo pensado (cada par es distinguible también con
-// daltonismo). Responsable y cliente: reparto estable por id (ver
-// cardColorHash), sin depender del orden ni de qué otros valores existan.
+// daltonismo). Responsable y cliente: asignación persistida sin choques (ver
+// assignCardColors); cardColorHash sólo es el respaldo de un valor aún sin asignar.
 export const CARD_COLOR_DEFAULT_ASSIGNMENTS = Object.freeze({
   responsibleType: Object.freeze({ payroll: "teal", contractor: "orange" }),
   serviceType: Object.freeze({
@@ -166,7 +166,20 @@ export function cardColorCategory(key) {
 // --- Preferencias -----------------------------------------------------------
 
 export function defaultCardColorPreferences() {
-  return { category: CARD_COLOR_DEFAULT_CATEGORY, overrides: {} };
+  return { category: CARD_COLOR_DEFAULT_CATEGORY, overrides: {}, assignments: {} };
+}
+
+function cleanColorMap(entries) {
+  if (!entries || typeof entries !== "object" || Array.isArray(entries)) return null;
+  const clean = {};
+  let count = 0;
+  for (const [key, id] of Object.entries(entries)) {
+    if (count >= MAX_OVERRIDES_PER_CATEGORY) break;
+    if (!key || key.length > MAX_KEY_LENGTH || !isCardColorSwatchId(id)) continue;
+    clean[key] = id;
+    count += 1;
+  }
+  return count ? clean : null;
 }
 
 export function normalizeCardColorPreferences(raw) {
@@ -174,25 +187,21 @@ export function normalizeCardColorPreferences(raw) {
   if (!raw || typeof raw !== "object") return result;
   if (isCardColorCategory(raw.category)) result.category = raw.category;
   const source = raw.overrides && typeof raw.overrides === "object" ? raw.overrides : {};
+  const assigned = raw.assignments && typeof raw.assignments === "object" ? raw.assignments : {};
   for (const category of CARD_COLOR_CATEGORIES) {
-    const entries = source[category.key];
-    if (!entries || typeof entries !== "object" || Array.isArray(entries)) continue;
-    const clean = {};
-    let count = 0;
-    for (const [key, id] of Object.entries(entries)) {
-      if (count >= MAX_OVERRIDES_PER_CATEGORY) break;
-      if (!key || key.length > MAX_KEY_LENGTH || !isCardColorSwatchId(id)) continue;
-      clean[key] = id;
-      count += 1;
-    }
-    if (count) result.overrides[category.key] = clean;
+    const overrides = cleanColorMap(source[category.key]);
+    if (overrides) result.overrides[category.key] = overrides;
+    const assignments = HASHED_CATEGORIES.has(category.key) ? cleanColorMap(assigned[category.key]) : null;
+    if (assignments) result.assignments[category.key] = assignments;
   }
   return result;
 }
 
 export function cardColorPreferencesAreDefault(preferences) {
   const prefs = normalizeCardColorPreferences(preferences);
-  return prefs.category === CARD_COLOR_DEFAULT_CATEGORY && !Object.keys(prefs.overrides).length;
+  return prefs.category === CARD_COLOR_DEFAULT_CATEGORY
+    && !Object.keys(prefs.overrides).length
+    && !Object.keys(prefs.assignments).length;
 }
 
 // Colores de tipo de responsable sin cambios: la tarjeta conserva las variantes
@@ -202,16 +211,53 @@ export function cardColorUsesLegacyLook(preferences) {
   return prefs.category === CARD_COLOR_DEFAULT_CATEGORY && !prefs.overrides[CARD_COLOR_DEFAULT_CATEGORY];
 }
 
-export function defaultCardColorSwatchId(category, key) {
+export function defaultCardColorSwatchId(category, key, preferences = null) {
   if (HASHED_CATEGORIES.has(category)) {
-    return CARD_COLOR_SWATCHES[cardColorHash(key) % CARD_COLOR_SWATCHES.length].id;
+    const assigned = preferences ? normalizeCardColorPreferences(preferences).assignments[category]?.[key] : null;
+    return assigned ?? CARD_COLOR_SWATCHES[cardColorHash(key) % CARD_COLOR_SWATCHES.length].id;
   }
   return CARD_COLOR_DEFAULT_ASSIGNMENTS[category]?.[key] ?? null;
 }
 
+// Prioridad: elección manual, asignación persistida y, sin ninguna, el hash.
 export function cardColorSwatchIdFor(preferences, category, key) {
-  const override = normalizeCardColorPreferences(preferences).overrides[category]?.[key];
-  return override ?? defaultCardColorSwatchId(category, String(key));
+  const prefs = normalizeCardColorPreferences(preferences);
+  return prefs.overrides[category]?.[key] ?? defaultCardColorSwatchId(category, String(key), prefs);
+}
+
+// ¿Hay valores de la categoría sin color asignado ni elegido?
+export function cardColorNeedsAssignment(preferences, category, values) {
+  if (!HASHED_CATEGORIES.has(category)) return false;
+  const prefs = normalizeCardColorPreferences(preferences);
+  return values.some((value) => !prefs.assignments[category]?.[value.key] && !prefs.overrides[category]?.[value.key]);
+}
+
+// Asignación persistida sin choques (Responsable y Cliente). Cada valor sin color
+// recibe el color de la gama menos usado entre los valores vigentes del modo
+// (asignaciones y elecciones manuales); en empate, el primero de la gama. Los
+// pendientes se procesan por nombre (localeCompare "es") y luego por id, así que
+// el mismo catálogo da siempre el mismo resultado. Agregar un valor no cambia los
+// ya asignados. Devuelve las mismas preferencias si no hay nada que asignar.
+export function assignCardColors(preferences, category, values) {
+  const prefs = normalizeCardColorPreferences(preferences);
+  if (!HASHED_CATEGORIES.has(category) || !cardColorNeedsAssignment(prefs, category, values)) return prefs;
+  const present = new Set(values.map((value) => value.key));
+  const assigned = { ...(prefs.assignments[category] ?? {}) };
+  const overrides = prefs.overrides[category] ?? {};
+  const counts = new Map(CARD_COLOR_SWATCHES.map((item) => [item.id, 0]));
+  for (const key of present) {
+    const id = overrides[key] ?? assigned[key];
+    if (id) counts.set(id, counts.get(id) + 1);
+  }
+  const pending = values
+    .filter((value) => !assigned[value.key] && !overrides[value.key])
+    .sort((left, right) => textCompare(left.label, right.label) || (left.key < right.key ? -1 : 1));
+  for (const value of pending) {
+    const best = CARD_COLOR_SWATCHES.reduce((pick, item) => (counts.get(item.id) < counts.get(pick.id) ? item : pick));
+    assigned[value.key] = best.id;
+    counts.set(best.id, counts.get(best.id) + 1);
+  }
+  return { ...prefs, assignments: { ...prefs.assignments, [category]: assigned } };
 }
 
 export function withCardColorCategory(preferences, category) {
@@ -226,7 +272,11 @@ export function withCardColorOverride(preferences, category, key, swatchId) {
   if (!isCardColorCategory(category) || !key || !isCardColorSwatchId(swatchId)) return prefs;
   const overrides = { ...prefs.overrides };
   const current = { ...(overrides[category] ?? {}) };
-  if (swatchId === defaultCardColorSwatchId(category, String(key))) delete current[key];
+  // Con colores asignados, elegir el asignado elimina el override; sin asignación se
+  // conserva (si no, el valor podría recibir otro color después).
+  const hashed = HASHED_CATEGORIES.has(category);
+  const baseline = hashed ? prefs.assignments[category]?.[key] : defaultCardColorSwatchId(category, String(key));
+  if (swatchId === baseline) delete current[key];
   else current[key] = swatchId;
   if (Object.keys(current).length) overrides[category] = current;
   else delete overrides[category];

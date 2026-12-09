@@ -80,8 +80,10 @@ Con la configuración predeterminada todo se ve exactamente igual que en
   gama curada de 10 colores (verde azulado y naranja originales, azul, celeste,
   coral, magenta, rosa, turquesa, violeta y lila). Vista previa en vivo,
   guardado al instante, buscador para listas largas y **Restablecer colores**.
-- Servicio y estado tienen un mapa fijo; responsable y cliente reciben un color
-  estable por id (con más valores que colores se repiten). Una tarjeta con dos o
+- Servicio y estado tienen un mapa fijo; responsable y cliente reciben, la primera
+  vez que se usan, el color menos usado del modo (sin repeticiones hasta 10
+  valores) y esa asignación se guarda, así que agregar gente no cambia los
+  colores ya asignados. Una tarjeta con dos o
   más responsables se parte en diagonal con los colores de los dos primeros.
   El gris sigue reservado para "sin responsable".
 - Cada color define relleno, texto y franja para el tema claro y el oscuro:

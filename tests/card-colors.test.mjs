@@ -11,6 +11,8 @@ import {
   CARD_COLOR_SPLIT_INK,
   CARD_COLOR_SWATCHES,
   applyCardColor,
+  assignCardColors,
+  cardColorNeedsAssignment,
   cardColorContrast,
   cardColorExportColors,
   cardColorHash,
@@ -389,7 +391,8 @@ test("las preferencias se normalizan: categorías, colores inválidos y límites
   });
   assert.deepEqual(dirty, {
     category: "serviceType",
-    overrides: { serviceType: { preventive: "violet" }, client: { "cli-1": "rose" } }
+    overrides: { serviceType: { preventive: "violet" }, client: { "cli-1": "rose" } },
+    assignments: {}
   });
   assert.equal(cardColorPreferencesAreDefault(dirty), false);
   assert.equal(cardColorPreferencesAreDefault(null), true);
@@ -492,4 +495,89 @@ test("la leyenda del PNG reúne los valores usados, en orden de aparición, con 
     { label: "Mantenimiento preventivo", swatch: "blue" },
     { label: "Sin valor", swatch: null }
   ]);
+});
+
+// --- Asignación persistida sin choques (responsable y cliente) --------------
+
+const people = (count) => Array.from({ length: count }, (_, index) => ({
+  key: `id-${(index * 7919) % 1000}-${index}`,
+  label: `Persona ${String.fromCharCode(65 + ((index * 5) % 26))}${index}`
+}));
+const assignedColors = (prefs, category, values) => values.map((value) => cardColorSwatchIdFor(prefs, category, value.key));
+
+test("la asignación no repite colores con 10 valores o menos y reparte por igual después", () => {
+  for (const category of ["responsible", "client"]) {
+    for (let count = 1; count <= 10; count += 1) {
+      const values = people(count);
+      const prefs = assignCardColors(defaultCardColorPreferences(), category, values);
+      const colors = assignedColors(prefs, category, values);
+      assert.equal(new Set(colors).size, count, `${category} ${count}: hay choques`);
+    }
+    const values = people(25);
+    const colors = assignedColors(assignCardColors(defaultCardColorPreferences(), category, values), category, values);
+    const uses = CARD_COLOR_SWATCHES.map((item) => colors.filter((id) => id === item.id).length);
+    assert.ok(Math.max(...uses) - Math.min(...uses) <= 1, "con más de 10 valores el reparto debe ser parejo");
+  }
+});
+
+test("la asignación es determinista (por nombre, localeCompare es) y no depende del orden de entrada", () => {
+  const values = [
+    { key: "z", label: "Óscar" }, { key: "y", label: "Ana" }, { key: "x", label: "Zoe" }, { key: "w", label: "Beto" }
+  ];
+  const first = assignCardColors(defaultCardColorPreferences(), "responsible", values);
+  const second = assignCardColors(defaultCardColorPreferences(), "responsible", [...values].reverse());
+  assert.deepEqual(first, second);
+  assert.deepEqual(
+    ["y", "w", "z", "x"].map((key) => first.assignments.responsible[key]),
+    CARD_COLOR_SWATCHES.slice(0, 4).map((item) => item.id)
+  );
+});
+
+test("agregar un valor no cambia los colores ya asignados y el nuevo toma el menos usado", () => {
+  const values = people(6);
+  const before = assignCardColors(defaultCardColorPreferences(), "client", values);
+  const added = [...values, { key: "nuevo", label: "AAA primero por nombre" }];
+  assert.equal(cardColorNeedsAssignment(before, "client", added), true);
+  const after = assignCardColors(before, "client", added);
+  for (const value of values) {
+    assert.equal(cardColorSwatchIdFor(after, "client", value.key), cardColorSwatchIdFor(before, "client", value.key));
+  }
+  const used = new Set(assignedColors(before, "client", values));
+  assert.equal(used.has(cardColorSwatchIdFor(after, "client", "nuevo")), false, "debe tomar un color sin uso");
+  assert.equal(cardColorNeedsAssignment(after, "client", added), false);
+  assert.deepEqual(assignCardColors(after, "client", added), after);
+});
+
+test("una elección manual gana a la asignación y cuenta como color usado", () => {
+  const values = people(3);
+  let prefs = withCardColorOverride(defaultCardColorPreferences(), "responsible", values[1].key, "teal");
+  prefs = assignCardColors(prefs, "responsible", values);
+  assert.equal(cardColorSwatchIdFor(prefs, "responsible", values[1].key), "teal");
+  assert.equal(prefs.assignments.responsible[values[1].key], undefined);
+  const others = [values[0], values[2]].map((value) => cardColorSwatchIdFor(prefs, "responsible", value.key));
+  assert.equal(others.includes("teal"), false, "el color elegido a mano no se reparte a otros");
+  assert.equal(new Set(others).size, 2);
+  const assignedId = cardColorSwatchIdFor(prefs, "responsible", values[0].key);
+  const same = withCardColorOverride(prefs, "responsible", values[0].key, assignedId);
+  assert.equal(same.overrides.responsible?.[values[0].key], undefined);
+  const kept = withCardColorOverride(defaultCardColorPreferences(), "responsible", "sin-asignar", "rose");
+  assert.equal(kept.overrides.responsible["sin-asignar"], "rose");
+  const resolved = resolveCardColor({}, presentationFor(entry(values[1].key, "payroll")), withCardColorCategory(prefs, "responsible"));
+  assert.deepEqual([...resolved.swatches], ["teal"]);
+});
+
+test("restablecer borra overrides y asignaciones y reasigna por nombre", () => {
+  const values = people(5);
+  let prefs = assignCardColors(withCardColorCategory(defaultCardColorPreferences(), "responsible"), "responsible", values);
+  prefs = withCardColorOverride(prefs, "responsible", values[0].key, "lilac");
+  assert.equal(cardColorPreferencesAreDefault(prefs), false);
+  const reset = normalizeCardColorPreferences(null);
+  assert.deepEqual(reset, defaultCardColorPreferences());
+  assert.equal(cardColorPreferencesAreDefault(reset), true);
+  assert.deepEqual(
+    assignCardColors(withCardColorCategory(reset, "responsible"), "responsible", values),
+    assignCardColors(withCardColorCategory(defaultCardColorPreferences(), "responsible"), "responsible", [...values].reverse())
+  );
+  const mixed = normalizeCardColorPreferences({ assignments: { responsible: { a: "teal" }, status: { x: "teal" }, client: { b: "nope" } } });
+  assert.deepEqual(mixed.assignments, { responsible: { a: "teal" } });
 });
