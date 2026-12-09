@@ -40,6 +40,7 @@ export const applicationModulePaths = Object.freeze([
   "apps/web/src/ui/presentation.js",
   "apps/web/src/ui/filter-options.js",
   "apps/web/src/ui/activity-presentation.js",
+  "apps/web/src/ui/card-colors.js",
   "apps/web/src/ui/export-layout.js",
   "apps/web/src/ui/mutation-controller.js",
   "apps/web/src/ui/view-state.js",
@@ -55,6 +56,7 @@ export const applicationModulePaths = Object.freeze([
   "apps/web/src/ui/app-state.js",
   "apps/web/src/ui/dialogs.js",
   "apps/web/src/features/theme-preferences.js",
+  "apps/web/src/features/card-colors.js",
   "apps/web/src/features/cloud-session.js",
   "apps/web/src/features/cloud-calendars.js",
   "apps/web/src/features/edit-lock.js",
@@ -80,7 +82,8 @@ const stylePaths = [
   "styles/responsive.css",
   "styles/channel-contract.css",
   "styles/card-scale.css",
-  "styles/theme-dark.css"
+  "styles/theme-dark.css",
+  "styles/card-colors.css"
 ].map((relativePath) => resolve(root, webSourceRoot, relativePath));
 
 const paths = {

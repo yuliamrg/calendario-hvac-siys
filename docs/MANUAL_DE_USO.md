@@ -274,10 +274,34 @@ actualizados, registros idénticos y conflictos antes de guardar. La operación:
 El respaldo identifica su canal `local`, `stable` o `beta`. Si se añade en otro
 canal, SIYS Sync muestra una advertencia, pero el archivo sigue siendo portable.
 
+### Colores de tarjetas
+
+En **Configuración > Colores de tarjetas** elige qué representa el color de cada
+tarjeta: tipo de responsable (la opción de siempre), tipo de servicio, estado,
+responsable o cliente. Cada valor tiene un color de una gama de 10; el selector
+funciona con teclado (flechas) y cada muestra tiene su nombre. Los cambios se
+aplican al instante, se guardan en este navegador (no en el cronograma ni en las
+copias) y **Restablecer colores** vuelve al estado original. Una tarjeta con
+varios responsables se parte con los colores de los dos primeros; el gris se
+reserva para "sin responsable". Las imágenes PNG (mes, día y
+pendientes) usan los mismos colores, también en tema oscuro, y su sección
+**Convenciones** lleva muestras de color del modo activo, sin truncar: en orden
+fijo (servicio MP a AD, estados, personas y clientes por nombre; el gris al
+final) y sólo con los valores presentes en lo exportado. La leyenda de **Ayuda**
+y el catálogo (puntos de Responsables y muestras de Clientes) siguen el mismo
+modo. En Responsable y Cliente, cada valor recibe la primera vez que se usa el
+color menos usado del cronograma actual y esa asignación se guarda en este
+navegador, así que agregar gente no cambia los colores ya asignados. La
+impresión siempre usa los colores claros.
+
+La preferencia es **por navegador**: no viaja en las copias de respaldo ni en
+Combinar/Recuperar, no se comparte entre equipos y se borra con "Borrar y
+empezar de cero" si se marca *Restablecer también las preferencias visuales*.
+
 ### Estable y beta
 
 La raíz de GitHub Pages y `/beta/` sirven Web `0.19.1` hasta que se publique
-la beta `0.20.0-beta.1`, que rediseña el modo oscuro y hace que las tarjetas del
+la beta `0.20.0-beta.2`, que rediseña el modo oscuro y hace que las tarjetas del
 mes escalen con el zoom del navegador.
 Ambos usan Supabase Auth y la base cloud compartida, con calendarios lógicos
 independientes.

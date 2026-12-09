@@ -16,7 +16,7 @@ está en [MODELO_ESTADOS.md](MODELO_ESTADOS.md) y el empaquetado se explica en
 ## 1. Fuentes de versión y artefactos
 
 - Web: `apps/web/package.json.version` = `WEB_VERSION` en
-  `apps/web/src/ui/web-version.js`, hoy `0.20.0-beta.1` en `main` (beta); la Web estable es `0.19.1` y su tag
+  `apps/web/src/ui/web-version.js`, hoy `0.20.0-beta.2` en `main` (beta); la Web estable es `0.19.1` y su tag
   certificado `web-v0.19.1` está señalado por `stable-version.txt`.
 - CLI: `apps/cli/package.json.version` = `CLI_VERSION` en
   `apps/cli/src/version.js`, hoy `0.18.0-beta.1`.
@@ -238,7 +238,7 @@ CI completa permanece sin optimización por paths porque Platform afecta ambos.
 
 ## 9. Corte actual y migración
 
-Estado actual: Web `0.20.0-beta.1` en `main`. Abre la línea `0.20.0` como
+Estado actual: Web `0.20.0-beta.2` en `main`. Abre la línea `0.20.0` como
 release de mejora visual que culminará con colores configurables, una
 capacidad nueva (sección 2: capacidad visible, nueva línea MINOR en `beta.1`).
 Los cambios de estilo de esta línea (modo oscuro rediseñado, escalado de las

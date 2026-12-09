@@ -3580,6 +3580,346 @@ html .calendar-panel > .month-grid-wrap .day-overflow-arrow { font-size: calc(15
 
 }
 
+
+/*
+ * Colores de tarjeta configurables (Fase 3).
+ *
+ * El usuario elige qué categoría representa el color de la tarjeta y qué color
+ * tiene cada valor (preferencia por navegador, ver features/card-colors.js). La
+ * gama curada vive en ui/card-colors.js; estos tokens la espejan y
+ * tests/card-colors.test.mjs comprueba que coinciden y calcula todos los
+ * contrastes (texto >= 7:1 con 4,5:1 como mínimo, franja >= 3:1).
+ *
+ * El JS escribe `data-swatch` (y `data-swatch-b` cuando la tarjeta se parte en dos
+ * colores). Con el modo predeterminado (tipo de responsable sin cambios) no hay
+ * atributos y siguen mandando las variantes payroll/contractor/mixed/unassigned.
+ * Se carga la última: gana por orden y por la especificidad de `html:root`.
+ */
+
+:root {
+  --swatch-teal-bg: #9bc1bc;
+  --swatch-teal-ink: #17302d;
+  --swatch-teal-accent: #477d77;
+  --swatch-orange-bg: #f5aa77;
+  --swatch-orange-ink: #4b270e;
+  --swatch-orange-accent: #a4480c;
+  --swatch-blue-bg: #75aef5;
+  --swatch-blue-ink: #0c1f35;
+  --swatch-blue-accent: #2474cf;
+  --swatch-sky-bg: #a6e2fb;
+  --swatch-sky-ink: #0a3341;
+  --swatch-sky-accent: #0581a3;
+  --swatch-coral-bg: #f08e8b;
+  --swatch-coral-ink: #321313;
+  --swatch-coral-accent: #c04448;
+  --swatch-magenta-bg: #d997d2;
+  --swatch-magenta-ink: #2f182d;
+  --swatch-magenta-accent: #a64ba0;
+  --swatch-rose-bg: #fec5da;
+  --swatch-rose-ink: #41232f;
+  --swatch-rose-accent: #b84379;
+  --swatch-turquoise-bg: #56d3da;
+  --swatch-turquoise-ink: #023538;
+  --swatch-turquoise-accent: #01858a;
+  --swatch-violet-bg: #b9a2ee;
+  --swatch-violet-ink: #251c36;
+  --swatch-violet-accent: #815ac4;
+  --swatch-lilac-bg: #dadbfc;
+  --swatch-lilac-ink: #2b2a46;
+  --swatch-lilac-accent: #6e62cd;
+  --swatch-split-ink: #0d0b0a;
+}
+
+/* Tema oscuro G3: la impresión conserva la gama clara. */
+@media screen {
+  html[data-theme="dark"] {
+    --swatch-teal-bg: #4fb6ab;
+    --swatch-teal-ink: #031a17;
+    --swatch-teal-accent: #9cece3;
+    --swatch-orange-bg: #f08a45;
+    --swatch-orange-ink: #2a1002;
+    --swatch-orange-accent: #ffbf8c;
+    --swatch-blue-bg: #5fa1f3;
+    --swatch-blue-ink: #010e23;
+    --swatch-blue-accent: #a8ceff;
+    --swatch-sky-bg: #70ccee;
+    --swatch-sky-ink: #002430;
+    --swatch-sky-accent: #7dd9fc;
+    --swatch-coral-bg: #ef7e7c;
+    --swatch-coral-ink: #220606;
+    --swatch-coral-accent: #ffb4b1;
+    --swatch-magenta-bg: #d285cb;
+    --swatch-magenta-ink: #1d081c;
+    --swatch-magenta-accent: #f0b3ea;
+    --swatch-rose-bg: #eda6c1;
+    --swatch-rose-ink: #311420;
+    --swatch-rose-accent: #feb0ce;
+    --swatch-turquoise-bg: #24c1c9;
+    --swatch-turquoise-ink: #002527;
+    --swatch-turquoise-accent: #72dee4;
+    --swatch-violet-bg: #af92eb;
+    --swatch-violet-ink: #170e27;
+    --swatch-violet-accent: #d1befe;
+    --swatch-lilac-bg: #c5c5f7;
+    --swatch-lilac-ink: #1d1b36;
+    --swatch-lilac-accent: #c4c4ff;
+  }
+}
+
+/* Cada gama expone sus tres colores con nombres comunes. */
+html [data-swatch="teal"] { --sw-bg: var(--swatch-teal-bg); --sw-ink: var(--swatch-teal-ink); --sw-accent: var(--swatch-teal-accent); }
+html [data-swatch="orange"] { --sw-bg: var(--swatch-orange-bg); --sw-ink: var(--swatch-orange-ink); --sw-accent: var(--swatch-orange-accent); }
+html [data-swatch="blue"] { --sw-bg: var(--swatch-blue-bg); --sw-ink: var(--swatch-blue-ink); --sw-accent: var(--swatch-blue-accent); }
+html [data-swatch="sky"] { --sw-bg: var(--swatch-sky-bg); --sw-ink: var(--swatch-sky-ink); --sw-accent: var(--swatch-sky-accent); }
+html [data-swatch="coral"] { --sw-bg: var(--swatch-coral-bg); --sw-ink: var(--swatch-coral-ink); --sw-accent: var(--swatch-coral-accent); }
+html [data-swatch="magenta"] { --sw-bg: var(--swatch-magenta-bg); --sw-ink: var(--swatch-magenta-ink); --sw-accent: var(--swatch-magenta-accent); }
+html [data-swatch="rose"] { --sw-bg: var(--swatch-rose-bg); --sw-ink: var(--swatch-rose-ink); --sw-accent: var(--swatch-rose-accent); }
+html [data-swatch="turquoise"] { --sw-bg: var(--swatch-turquoise-bg); --sw-ink: var(--swatch-turquoise-ink); --sw-accent: var(--swatch-turquoise-accent); }
+html [data-swatch="violet"] { --sw-bg: var(--swatch-violet-bg); --sw-ink: var(--swatch-violet-ink); --sw-accent: var(--swatch-violet-accent); }
+html [data-swatch="lilac"] { --sw-bg: var(--swatch-lilac-bg); --sw-ink: var(--swatch-lilac-ink); --sw-accent: var(--swatch-lilac-accent); }
+html [data-swatch-b="teal"] { --sw-bg-b: var(--swatch-teal-bg); }
+html [data-swatch-b="orange"] { --sw-bg-b: var(--swatch-orange-bg); }
+html [data-swatch-b="blue"] { --sw-bg-b: var(--swatch-blue-bg); }
+html [data-swatch-b="sky"] { --sw-bg-b: var(--swatch-sky-bg); }
+html [data-swatch-b="coral"] { --sw-bg-b: var(--swatch-coral-bg); }
+html [data-swatch-b="magenta"] { --sw-bg-b: var(--swatch-magenta-bg); }
+html [data-swatch-b="rose"] { --sw-bg-b: var(--swatch-rose-bg); }
+html [data-swatch-b="turquoise"] { --sw-bg-b: var(--swatch-turquoise-bg); }
+html [data-swatch-b="violet"] { --sw-bg-b: var(--swatch-violet-bg); }
+html [data-swatch-b="lilac"] { --sw-bg-b: var(--swatch-lilac-bg); }
+
+
+/* Tarjetas del mes, agenda móvil, bandeja Pendiente y mini-tarjetas del desborde. */
+html:root .activity-card[data-swatch],
+html:root .day-overflow-card[data-swatch] {
+  color: var(--sw-ink);
+  border-left-color: var(--sw-accent);
+  background: var(--sw-bg);
+}
+
+/* Tarjeta con varios valores: mismo partido diagonal que el equipo mixto. */
+html:root .activity-card[data-swatch][data-swatch-b],
+html:root .day-overflow-card[data-swatch][data-swatch-b] {
+  color: var(--swatch-split-ink);
+  background: linear-gradient(100deg, var(--sw-bg) 0 50%, var(--sw-bg-b) 50% 100%);
+}
+
+/* En la bandeja Pendiente la franja sigue marcando "pendiente". */
+html:root .activity-card.quarantine-card[data-swatch] {
+  border-left-color: var(--warning);
+}
+
+/* Detalle: etiquetas con el color del valor. */
+html:root .chip[data-swatch],
+html:root .status-badge[data-swatch],
+html:root .service-badge[data-swatch] {
+  color: var(--sw-ink);
+  background: var(--sw-bg);
+  box-shadow: inset 3px 0 0 var(--sw-accent);
+  padding-left: 10px;
+}
+
+/* Configuración: lista de valores, muestras y selector de colores. */
+.card-colors-modal {
+  width: min(720px, calc(100vw - 24px));
+}
+
+.card-color-hint {
+  margin: -6px 20px 10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.card-color-search {
+  display: grid;
+  gap: 5px;
+  margin: 0 20px 10px;
+}
+
+.card-color-search[hidden] {
+  display: none;
+}
+
+.card-color-list {
+  max-height: min(44vh, 380px);
+  margin: 0 20px;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  list-style: none;
+}
+
+.card-color-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.card-color-row:first-child {
+  border-top: 0;
+}
+
+.card-color-row[hidden] {
+  display: none;
+}
+
+.card-color-sample {
+  display: grid;
+  place-items: center;
+  min-height: 30px;
+  border-left: 5px solid var(--sw-accent, var(--activity-card-unassigned-accent));
+  border-radius: 7px;
+  color: var(--sw-ink, var(--activity-card-unassigned-ink));
+  background: var(--sw-bg, var(--activity-card-unassigned-bg));
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.card-color-sample[data-swatch][data-swatch-b] {
+  color: var(--swatch-split-ink);
+  background: linear-gradient(100deg, var(--sw-bg) 0 50%, var(--sw-bg-b) 50% 100%);
+}
+
+.card-color-name {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
+.card-color-name small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.card-color-swatches {
+  display: grid;
+  grid-template-columns: repeat(10, 26px);
+  gap: 5px;
+}
+
+.card-color-choice {
+  position: relative;
+  display: block;
+  width: 26px;
+  height: 26px;
+}
+
+.card-color-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.card-color-chip {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--sw-accent);
+  border-radius: 8px;
+  color: var(--sw-ink);
+  background: var(--sw-bg);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.card-color-choice input:checked + .card-color-chip {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.card-color-choice input:checked + .card-color-chip::after {
+  content: "\2713";
+}
+
+.card-color-choice input:focus-visible + .card-color-chip {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.card-color-reserved {
+  margin: 10px 20px 14px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.card-color-empty {
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.card-colors-modal .modal-footer .button:first-child {
+  margin-right: auto;
+}
+
+@media (max-width: 560px) {
+  .card-color-row {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .card-color-swatches {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(5, 40px);
+    gap: 8px;
+  }
+
+  .card-color-choice {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Leyenda de Ayuda: muestras de la gama, partida y gris reservado. */
+.legend .legend-color[data-swatch] {
+  background: var(--sw-bg);
+  box-shadow: inset 3px 0 0 var(--sw-accent);
+}
+
+.legend .legend-color[data-swatch][data-swatch-b] {
+  background: linear-gradient(100deg, var(--sw-bg) 0 50%, var(--sw-bg-b) 50% 100%);
+}
+
+.legend .legend-color.unassigned {
+  background: var(--activity-card-unassigned-bg);
+  box-shadow: inset 3px 0 0 var(--activity-card-unassigned-accent);
+}
+
+.legend .legend-title {
+  font-weight: 700;
+}
+
+/* Catálogo: el punto del responsable y la muestra del cliente siguen el modo activo. */
+html:root .responsible-type-dot[data-swatch] {
+  background: var(--sw-bg);
+  box-shadow: inset 0 0 0 2px var(--sw-accent);
+}
+
+.catalog-client-swatch {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 11px;
+  border-radius: 4px;
+  background: var(--sw-bg);
+  box-shadow: inset 3px 0 0 var(--sw-accent);
+}
+
   </style>
   <script>
     globalThis.__SIYS_SUPABASE_CONFIG__ = {"enabled":true,"url":"https://toxeasjfwxbniuuwfimz.supabase.co","publishableKey":"sb_publishable_58XBtUycmDw4yqTLuk_k4A_RgBnv64p"};
@@ -3638,6 +3978,7 @@ html .calendar-panel > .month-grid-wrap .day-overflow-arrow { font-size: calc(15
               <button class="menu-action" id="calendarSettingsButton" type="button"><strong>Nombre del cronograma</strong><small>Identificación y coordinador</small></button>
               <button class="menu-action" id="themeButton" type="button" title="Cambiar tema"><strong>Tema: Sistema</strong><small>Cambiar entre sistema, claro y oscuro</small></button>
               <button class="menu-action" id="motionButton" type="button"><strong>Animaciones visuales</strong><small>Transiciones profundas respetando rendimiento y accesibilidad</small></button>
+              <button class="menu-action" id="cardColorsButton" type="button"><strong>Colores de tarjetas</strong><small>Qué representa el color y qué color tiene cada valor</small></button>
               <button class="menu-action" id="helpButton" type="button"><strong>Ayuda y privacidad</strong><small>Uso, almacenamiento y respaldos</small></button>
             </div>
           </details>
@@ -4088,6 +4429,26 @@ html .calendar-panel > .month-grid-wrap .day-overflow-arrow { font-size: calc(15
     </form>
   </dialog>
 
+  <dialog class="modal card-colors-modal" id="cardColorsDialog" aria-labelledby="cardColorsDialogTitle">
+    <form id="cardColorsForm" method="dialog">
+      <header class="modal-header">
+        <div><p class="eyebrow">Apariencia</p><h2 id="cardColorsDialogTitle">Colores de tarjetas</h2></div>
+        <button class="icon-button" type="button" data-close-dialog="cardColorsDialog" aria-label="Cerrar">×</button>
+      </header>
+      <p class="modal-intro">Elige qué representa el color de cada tarjeta y qué color tiene cada valor. Los cambios se aplican al instante y se guardan en este navegador; no modifican el cronograma.</p>
+      <label><span>Colorear tarjetas por</span><select id="cardColorCategory"></select></label>
+      <p class="card-color-hint" id="cardColorHint"></p>
+      <label class="card-color-search" id="cardColorSearchField" hidden><span>Buscar</span><input id="cardColorSearch" type="text" autocomplete="off" placeholder="Escribe para filtrar la lista"></label>
+      <ul class="card-color-list" id="cardColorValues" aria-label="Valores y sus colores"></ul>
+      <p class="card-color-reserved" id="cardColorReserved"></p>
+      <p class="visually-hidden" id="cardColorStatus" role="status" aria-live="polite"></p>
+      <footer class="modal-footer">
+        <button class="button ghost" id="cardColorResetButton" type="button" title="Vuelve a colorear por tipo de responsable con los colores originales">Restablecer colores</button>
+        <button class="button primary" type="button" data-close-dialog="cardColorsDialog">Listo</button>
+      </footer>
+    </form>
+  </dialog>
+
   <dialog class="modal filter-modal" id="filterDialog" aria-labelledby="filterDialogTitle">
     <form id="filterForm" method="dialog">
       <header class="modal-header">
@@ -4416,10 +4777,11 @@ html .calendar-panel > .month-grid-wrap .day-overflow-arrow { font-size: calc(15
         <p>El cronograma se guarda en este navegador. Descarga una copia con regularidad si necesitas conservarla o llevarla a otro equipo.</p>
         <p id="runtimeModeLabel" class="visually-hidden" aria-hidden="true"></p>
       </div>
-      <div class="legend">
+      <div class="legend" id="cardColorLegend">
         <span><i class="legend-color payroll"></i>Nómina</span>
         <span><i class="legend-color contractor"></i>Contratista</span>
         <span><i class="legend-color mixed"></i>Equipo mixto</span>
+        <span><i class="legend-color unassigned"></i>Sin responsable</span>
         <span><i class="legend-color holiday"></i>Festivo</span>
       </div>
     </div>
@@ -85205,7 +85567,7 @@ globalThis.calendaryThreeMotion = calendaryThreeMotion;
 
 
 // SIYS Sync Web executable identity; independent of Calendary CLI and document schema.
-export const WEB_VERSION = "0.20.0-beta.1";
+export const WEB_VERSION = "0.20.0-beta.2";
 
 
 export function importDiff(existing, incoming, fields) {
@@ -86567,6 +86929,506 @@ export function buildActivityPresentation(activity = {}, options = {}) {
       rescheduled
     })
   });
+}
+
+
+// Colores de tarjeta configurables: lógica pura (sin DOM salvo `applyCardColor`,
+// que sólo escribe atributos `data-*`). Cada usuario elige qué categoría
+// representa el color y qué color tiene cada valor; es una preferencia por
+// navegador (`uiPreferences.cardColors`) y no toca el documento.
+//
+// Los hexadecimales de CARD_COLOR_SWATCHES se espejan en
+// `styles/card-colors.css` (tokens `--swatch-<id>-*`); tests/card-colors.test.mjs
+// comprueba que ambos coinciden y calcula todos los contrastes.
+
+export const CARD_COLOR_DEFAULT_CATEGORY = "responsibleType";
+
+export const CARD_COLOR_CATEGORIES = Object.freeze([
+  Object.freeze({
+    key: "responsibleType",
+    label: "Tipo de responsable",
+    hint: "Nómina, contratista o equipo mixto (la combinación de colores de siempre)."
+  }),
+  Object.freeze({
+    key: "serviceType",
+    label: "Tipo de servicio",
+    hint: "Preventivo, correctivo, emergencia, diagnóstico, garantía o administrativo."
+  }),
+  Object.freeze({
+    key: "status",
+    label: "Estado",
+    hint: "Programada, confirmada, en ejecución, terminada y demás estados."
+  }),
+  Object.freeze({
+    key: "responsible",
+    label: "Responsable",
+    hint: "Cada persona tiene su color; con varios responsables la tarjeta se parte en dos."
+  }),
+  Object.freeze({
+    key: "client",
+    label: "Cliente",
+    hint: "Cada cliente tiene su color."
+  })
+]);
+
+// Gris reservado: "sin responsable" (o sin cliente). No es seleccionable.
+export const CARD_COLOR_RESERVED_LABELS = Object.freeze({
+  responsibleType: "Sin responsable",
+  serviceType: "",
+  status: "",
+  responsible: "Sin responsable",
+  client: "Sin cliente"
+});
+
+const swatch = (id, name, light, dark, exportLight, exportDark) => Object.freeze({
+  id,
+  name,
+  light: Object.freeze(light),
+  dark: Object.freeze(dark),
+  export: Object.freeze({ light: Object.freeze(exportLight), dark: Object.freeze(exportDark) })
+});
+
+// Gama curada, ordenada por distinción (también para deuteranopía y
+// protanopía). Verde azulado y naranja son los colores históricos de nómina y
+// contratista. Cada variante define relleno (bg), texto (ink) y franja (accent);
+// `export` son los colores del PNG (relleno tenue y franja).
+export const CARD_COLOR_SWATCHES = Object.freeze([
+  swatch("teal", "Verde azulado",
+    { bg: "#9bc1bc", ink: "#17302d", accent: "#477d77" },
+    { bg: "#4fb6ab", ink: "#031a17", accent: "#9cece3" },
+    { bg: "#e6f1ef", accent: "#58a29a" }, { bg: "#1d3a37", accent: "#4fb6ab" }),
+  swatch("orange", "Naranja",
+    { bg: "#f5aa77", ink: "#4b270e", accent: "#a4480c" },
+    { bg: "#f08a45", ink: "#2a1002", accent: "#ffbf8c" },
+    { bg: "#fff0e4", accent: "#ed7d31" }, { bg: "#3d2a1c", accent: "#f08a45" }),
+  swatch("blue", "Azul",
+    { bg: "#75aef5", ink: "#0c1f35", accent: "#2474cf" },
+    { bg: "#5fa1f3", ink: "#010e23", accent: "#a8ceff" },
+    { bg: "#e1edfd", accent: "#2474cf" }, { bg: "#1c2f46", accent: "#5fa1f3" }),
+  swatch("sky", "Celeste",
+    { bg: "#a6e2fb", ink: "#0a3341", accent: "#0581a3" },
+    { bg: "#70ccee", ink: "#002430", accent: "#7dd9fc" },
+    { bg: "#ebf9fe", accent: "#0581a3" }, { bg: "#0a3341", accent: "#70ccee" }),
+  swatch("coral", "Coral",
+    { bg: "#f08e8b", ink: "#321313", accent: "#c04448" },
+    { bg: "#ef7e7c", ink: "#220606", accent: "#ffb4b1" },
+    { bg: "#fce6e5", accent: "#c04448" }, { bg: "#442322", accent: "#ef7e7c" }),
+  swatch("magenta", "Magenta",
+    { bg: "#d997d2", ink: "#2f182d", accent: "#a64ba0" },
+    { bg: "#d285cb", ink: "#1d081c", accent: "#f0b3ea" },
+    { bg: "#f7e8f5", accent: "#a64ba0" }, { bg: "#3c243a", accent: "#d285cb" }),
+  swatch("rose", "Rosa",
+    { bg: "#fec5da", ink: "#41232f", accent: "#b84379" },
+    { bg: "#eda6c1", ink: "#311420", accent: "#feb0ce" },
+    { bg: "#fff2f7", accent: "#b84379" }, { bg: "#41232f", accent: "#eda6c1" }),
+  swatch("turquoise", "Turquesa",
+    { bg: "#56d3da", ink: "#023538", accent: "#01858a" },
+    { bg: "#24c1c9", ink: "#002527", accent: "#72dee4" },
+    { bg: "#daf5f7", accent: "#01858a" }, { bg: "#023538", accent: "#24c1c9" }),
+  swatch("violet", "Violeta",
+    { bg: "#b9a2ee", ink: "#251c36", accent: "#815ac4" },
+    { bg: "#af92eb", ink: "#170e27", accent: "#d1befe" },
+    { bg: "#f0ebfb", accent: "#815ac4" }, { bg: "#312844", accent: "#af92eb" }),
+  swatch("lilac", "Lila",
+    { bg: "#dadbfc", ink: "#2b2a46", accent: "#6e62cd" },
+    { bg: "#c5c5f7", ink: "#1d1b36", accent: "#c4c4ff" },
+    { bg: "#f7f7fe", accent: "#6e62cd" }, { bg: "#2b2a46", accent: "#c5c5f7" })
+]);
+
+// Tinta única de las tarjetas partidas en dos colores (el texto cruza ambas
+// mitades): cumple 7:1 sobre todos los rellenos de la gama en ambos temas.
+export const CARD_COLOR_SPLIT_INK = "#0d0b0a";
+
+const swatchById = new Map(CARD_COLOR_SWATCHES.map((item) => [item.id, item]));
+
+export const cardColorSwatchById = (id) => swatchById.get(id) ?? null;
+export const isCardColorSwatchId = (id) => typeof id === "string" && swatchById.has(id);
+
+// Asignación predeterminada. Tipo de responsable: los colores de siempre.
+// Servicio y estado: mapa fijo pensado (cada par es distinguible también con
+// daltonismo). Responsable y cliente: asignación persistida sin choques (ver
+// assignCardColors); cardColorHash sólo es el respaldo de un valor aún sin asignar.
+export const CARD_COLOR_DEFAULT_ASSIGNMENTS = Object.freeze({
+  responsibleType: Object.freeze({ payroll: "teal", contractor: "orange" }),
+  serviceType: Object.freeze({
+    preventive: "blue",
+    corrective: "orange",
+    emergency: "coral",
+    diagnostic: "teal",
+    warranty: "magenta",
+    administrative: "lilac"
+  }),
+  status: Object.freeze({
+    scheduled: "sky",
+    confirmed: "blue",
+    in_progress: "orange",
+    completed: "teal",
+    not_executed: "coral",
+    cancelled: "rose",
+    to_schedule: "magenta"
+  })
+});
+
+const HASHED_CATEGORIES = new Set(["responsible", "client"]);
+const RESPONSIBLE_TYPE_ORDER = Object.freeze(["payroll", "contractor"]);
+const MAX_KEY_LENGTH = 160;
+const MAX_OVERRIDES_PER_CATEGORY = 1000;
+
+// FNV-1a de 32 bits: estable entre sesiones, equipos y navegadores.
+export function cardColorHash(text) {
+  let hash = 0x811c9dc5;
+  const value = String(text);
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash >>> 0;
+}
+
+export const isCardColorCategory = (key) => CARD_COLOR_CATEGORIES.some((item) => item.key === key);
+
+export function cardColorCategory(key) {
+  return CARD_COLOR_CATEGORIES.find((item) => item.key === key) ?? CARD_COLOR_CATEGORIES[0];
+}
+
+// --- Preferencias -----------------------------------------------------------
+
+export function defaultCardColorPreferences() {
+  return { category: CARD_COLOR_DEFAULT_CATEGORY, overrides: {}, assignments: {} };
+}
+
+function cleanColorMap(entries) {
+  if (!entries || typeof entries !== "object" || Array.isArray(entries)) return null;
+  const clean = {};
+  let count = 0;
+  for (const [key, id] of Object.entries(entries)) {
+    if (count >= MAX_OVERRIDES_PER_CATEGORY) break;
+    if (!key || key.length > MAX_KEY_LENGTH || !isCardColorSwatchId(id)) continue;
+    clean[key] = id;
+    count += 1;
+  }
+  return count ? clean : null;
+}
+
+export function normalizeCardColorPreferences(raw) {
+  const result = defaultCardColorPreferences();
+  if (!raw || typeof raw !== "object") return result;
+  if (isCardColorCategory(raw.category)) result.category = raw.category;
+  const source = raw.overrides && typeof raw.overrides === "object" ? raw.overrides : {};
+  const assigned = raw.assignments && typeof raw.assignments === "object" ? raw.assignments : {};
+  for (const category of CARD_COLOR_CATEGORIES) {
+    const overrides = cleanColorMap(source[category.key]);
+    if (overrides) result.overrides[category.key] = overrides;
+    const assignments = HASHED_CATEGORIES.has(category.key) ? cleanColorMap(assigned[category.key]) : null;
+    if (assignments) result.assignments[category.key] = assignments;
+  }
+  return result;
+}
+
+export function cardColorPreferencesAreDefault(preferences) {
+  const prefs = normalizeCardColorPreferences(preferences);
+  return prefs.category === CARD_COLOR_DEFAULT_CATEGORY
+    && !Object.keys(prefs.overrides).length
+    && !Object.keys(prefs.assignments).length;
+}
+
+// Colores de tipo de responsable sin cambios: la tarjeta conserva las variantes
+// `payroll`/`contractor`/`mixed`/`unassigned` de siempre.
+export function cardColorUsesLegacyLook(preferences) {
+  const prefs = normalizeCardColorPreferences(preferences);
+  return prefs.category === CARD_COLOR_DEFAULT_CATEGORY && !prefs.overrides[CARD_COLOR_DEFAULT_CATEGORY];
+}
+
+export function defaultCardColorSwatchId(category, key, preferences = null) {
+  if (HASHED_CATEGORIES.has(category)) {
+    const assigned = preferences ? normalizeCardColorPreferences(preferences).assignments[category]?.[key] : null;
+    return assigned ?? CARD_COLOR_SWATCHES[cardColorHash(key) % CARD_COLOR_SWATCHES.length].id;
+  }
+  return CARD_COLOR_DEFAULT_ASSIGNMENTS[category]?.[key] ?? null;
+}
+
+// Prioridad: elección manual, asignación persistida y, sin ninguna, el hash.
+export function cardColorSwatchIdFor(preferences, category, key) {
+  const prefs = normalizeCardColorPreferences(preferences);
+  return prefs.overrides[category]?.[key] ?? defaultCardColorSwatchId(category, String(key), prefs);
+}
+
+// ¿Hay valores de la categoría sin color asignado ni elegido?
+export function cardColorNeedsAssignment(preferences, category, values) {
+  if (!HASHED_CATEGORIES.has(category)) return false;
+  const prefs = normalizeCardColorPreferences(preferences);
+  return values.some((value) => !prefs.assignments[category]?.[value.key] && !prefs.overrides[category]?.[value.key]);
+}
+
+// Asignación persistida sin choques (Responsable y Cliente). Cada valor sin color
+// recibe el color de la gama menos usado entre los valores vigentes del modo
+// (asignaciones y elecciones manuales); en empate, el primero de la gama. Los
+// pendientes se procesan por nombre (localeCompare "es") y luego por id, así que
+// el mismo catálogo da siempre el mismo resultado. Agregar un valor no cambia los
+// ya asignados. Devuelve las mismas preferencias si no hay nada que asignar.
+export function assignCardColors(preferences, category, values) {
+  const prefs = normalizeCardColorPreferences(preferences);
+  if (!HASHED_CATEGORIES.has(category) || !cardColorNeedsAssignment(prefs, category, values)) return prefs;
+  const present = new Set(values.map((value) => value.key));
+  const assigned = { ...(prefs.assignments[category] ?? {}) };
+  const overrides = prefs.overrides[category] ?? {};
+  const counts = new Map(CARD_COLOR_SWATCHES.map((item) => [item.id, 0]));
+  for (const key of present) {
+    const id = overrides[key] ?? assigned[key];
+    if (id) counts.set(id, counts.get(id) + 1);
+  }
+  const pending = values
+    .filter((value) => !assigned[value.key] && !overrides[value.key])
+    .sort((left, right) => textCompare(left.label, right.label) || (left.key < right.key ? -1 : 1));
+  for (const value of pending) {
+    const best = CARD_COLOR_SWATCHES.reduce((pick, item) => (counts.get(item.id) < counts.get(pick.id) ? item : pick));
+    assigned[value.key] = best.id;
+    counts.set(best.id, counts.get(best.id) + 1);
+  }
+  return { ...prefs, assignments: { ...prefs.assignments, [category]: assigned } };
+}
+
+export function withCardColorCategory(preferences, category) {
+  const prefs = normalizeCardColorPreferences(preferences);
+  return { ...prefs, category: isCardColorCategory(category) ? category : prefs.category };
+}
+
+// Un override igual al color predeterminado se elimina: así elegir el color
+// original de un valor vuelve exactamente al estado inicial.
+export function withCardColorOverride(preferences, category, key, swatchId) {
+  const prefs = normalizeCardColorPreferences(preferences);
+  if (!isCardColorCategory(category) || !key || !isCardColorSwatchId(swatchId)) return prefs;
+  const overrides = { ...prefs.overrides };
+  const current = { ...(overrides[category] ?? {}) };
+  // Con colores asignados, elegir el asignado elimina el override; sin asignación se
+  // conserva (si no, el valor podría recibir otro color después).
+  const hashed = HASHED_CATEGORIES.has(category);
+  const baseline = hashed ? prefs.assignments[category]?.[key] : defaultCardColorSwatchId(category, String(key));
+  if (swatchId === baseline) delete current[key];
+  else current[key] = swatchId;
+  if (Object.keys(current).length) overrides[category] = current;
+  else delete overrides[category];
+  return { ...prefs, overrides };
+}
+
+// --- Valores de cada categoría ---------------------------------------------
+
+const textCompare = (left, right) => left.localeCompare(right, "es", { sensitivity: "base" });
+
+export function cardColorValues(category, { responsibles = [], clients = [] } = {}) {
+  if (category === "responsibleType") {
+    return RESPONSIBLE_TYPE_ORDER.map((key) => ({ key, label: RESPONSIBLE_TYPES[key], detail: "" }));
+  }
+  if (category === "serviceType") {
+    return Object.entries(SERVICE_TYPES).map(([key, label]) => ({ key, label, detail: "" }));
+  }
+  if (category === "status") {
+    return Object.entries(ACTIVITY_STATUSES).map(([key, label]) => ({ key, label, detail: "" }));
+  }
+  if (category === "responsible") {
+    return responsibles
+      .filter((item) => item?.id !== undefined && item?.id !== null && item?.name)
+      .map((item) => ({
+        key: String(item.id),
+        label: String(item.name),
+        detail: RESPONSIBLE_TYPES[item.responsibleType] ?? ""
+      }))
+      .sort((left, right) => textCompare(left.label, right.label));
+  }
+  if (category === "client") {
+    return clients
+      .filter((item) => item?.id !== undefined && item?.id !== null && item?.name)
+      .map((item) => ({ key: String(item.id), label: String(item.name), detail: "" }))
+      .sort((left, right) => textCompare(left.label, right.label));
+  }
+  return [];
+}
+
+// --- Resolución del color de una actividad ---------------------------------
+
+const unassignedColor = (category, keys = []) => Object.freeze({
+  category,
+  variant: "unassigned",
+  keys: Object.freeze(keys),
+  swatches: Object.freeze([])
+});
+
+const swatchColor = (category, keys, preferences) => {
+  const first = keys.slice(0, 2);
+  return Object.freeze({
+    category,
+    variant: null,
+    keys: Object.freeze(first),
+    swatches: Object.freeze(first.map((key) => cardColorSwatchIdFor(preferences, category, key)))
+  });
+};
+
+// `responsibles` es la presentación de responsables (activityResponsiblePresentation).
+// Devuelve { variant, swatches, keys }:
+//  - variant (payroll/contractor/mixed/unassigned/unknown) conserva la apariencia
+//    histórica: ocurre en el modo predeterminado sin cambios y para "sin valor".
+//  - swatches (0 a 2 ids de la gama): con dos, la tarjeta se parte en diagonal.
+export function resolveCardColor(activity, responsibles, preferences) {
+  const prefs = normalizeCardColorPreferences(preferences);
+  const { category } = prefs;
+  const entries = Array.isArray(responsibles?.entries) ? responsibles.entries : [];
+
+  if (category === "responsibleType") {
+    if (!entries.length) return unassignedColor(category);
+    const present = new Set(entries.map((entry) => entry.responsibleType));
+    const keys = RESPONSIBLE_TYPE_ORDER.filter((key) => present.has(key));
+    const customized = keys.some((key) => prefs.overrides.responsibleType?.[key]);
+    if (!keys.length || !customized) {
+      return Object.freeze({
+        category,
+        variant: responsibles.visualVariant,
+        keys: Object.freeze(keys),
+        swatches: Object.freeze([])
+      });
+    }
+    return swatchColor(category, keys, prefs);
+  }
+
+  if (category === "serviceType" || category === "status") {
+    const key = category === "serviceType" ? activity?.serviceType : activity?.status;
+    return CARD_COLOR_DEFAULT_ASSIGNMENTS[category][key]
+      ? swatchColor(category, [key], prefs)
+      : unassignedColor(category);
+  }
+
+  if (category === "responsible") {
+    const keys = [...new Set(entries.map((entry) => String(entry.id)))];
+    return keys.length ? swatchColor(category, keys, prefs) : unassignedColor(category);
+  }
+
+  const clientId = activity?.clientId;
+  return clientId === undefined || clientId === null || clientId === ""
+    ? unassignedColor("client")
+    : swatchColor("client", [String(clientId)], prefs);
+}
+
+// Dos valores con el mismo color no necesitan partirse.
+export function cardColorSplitSwatches(color) {
+  const [first, second] = color.swatches;
+  return first && second && first !== second ? [first, second] : first ? [first] : [];
+}
+
+// Clase de la variante histórica ("" cuando el color viene de la gama).
+export const cardColorVariantClass = (color) => color.variant ?? "";
+
+// Escribe la gama en el elemento como `data-swatch` / `data-swatch-b` (el CSS
+// resuelve el tema). La variante histórica va como clase: ver cardColorVariantClass.
+export function applyCardColor(element, color) {
+  delete element.dataset.swatch;
+  delete element.dataset.swatchB;
+  const [first, second] = color.variant ? [] : cardColorSplitSwatches(color);
+  if (first) element.dataset.swatch = first;
+  if (second) element.dataset.swatchB = second;
+  return element;
+}
+
+// --- Exportaciones PNG ------------------------------------------------------
+
+// Colores históricos del PNG (relleno, franja) por variante. Se conservan tal
+// cual para que el modo predeterminado produzca el mismo PNG de siempre.
+const LEGACY_EXPORT_COLORS = Object.freeze({
+  payroll: Object.freeze({ light: ["#e6f1ef", "#58a29a"], dark: ["#1d3a37", "#4fb6ab"] }),
+  contractor: Object.freeze({ light: ["#fff0e4", "#ed7d31"], dark: ["#3d2a1c", "#f08a45"] }),
+  mixed: Object.freeze({ light: ["#f7eee6", "#a87c63"], dark: ["#33302a", "#b5e58f"] }),
+  unassigned: Object.freeze({ light: ["#f0f1ef", "#8b928b"], dark: ["#2e3033", "#a2a7ad"] })
+});
+// Las listas (día y pendientes) siempre usaron la franja del tema claro.
+const LEGACY_LIST_ACCENTS = Object.freeze({
+  payroll: "#58a29a",
+  contractor: "#ed7d31",
+  mixed: "#a87c63",
+  unassigned: "#8b928b"
+});
+
+const legacyVariant = (variant) => LEGACY_EXPORT_COLORS[variant] ? variant : "payroll";
+
+// { bg, bgB | null, accent } para la tarjeta del PNG del mes.
+export function cardColorExportColors(color, dark) {
+  const theme = dark ? "dark" : "light";
+  if (color.variant) {
+    const [bg, accent] = LEGACY_EXPORT_COLORS[legacyVariant(color.variant)][theme];
+    return { bg, bgB: null, accent };
+  }
+  const [first, second] = cardColorSplitSwatches(color).map((id) => swatchById.get(id).export[theme]);
+  return { bg: first.bg, bgB: second?.bg ?? null, accent: first.accent };
+}
+
+// Franja de una fila de los PNG de lista (día y pendientes).
+export function cardColorListAccent(color, dark) {
+  if (color.variant) return LEGACY_LIST_ACCENTS[legacyVariant(color.variant)];
+  return cardColorExportColors(color, dark).accent;
+}
+
+// Leyenda de los PNG: los valores presentes en las actividades, en orden canónico
+// (el de la categoría: servicio MP..AD, estados de ACTIVITY_STATUSES, personas y
+// clientes por nombre; en tipo de responsable: nómina, contratista, mixto) y al final
+// el gris reservado. Devuelve [{ label, color }] con `color` listo para
+// cardColorLegendSwatchColors. `values` es cardColorValues(category, catálogo).
+export function cardColorLegendEntries({ category, values, activities, resolve, preferences, reservedLabel }) {
+  const prefs = normalizeCardColorPreferences(preferences);
+  const legacy = cardColorUsesLegacyLook(prefs);
+  const present = new Set();
+  let reserved = false;
+  for (const activity of activities) {
+    const color = resolve(activity);
+    if (color.variant === "unassigned") reserved = true;
+    else if (category === "responsibleType") {
+      present.add(color.keys.length > 1 ? "mixed" : color.keys[0] ?? "payroll");
+    } else for (const key of color.keys) present.add(key);
+  }
+  const swatchOf = (key) => cardColorSwatchIdFor(prefs, category, key);
+  const entries = values
+    .filter((value) => present.has(value.key))
+    .map((value) => ({
+      label: value.label,
+      color: legacy ? { variant: value.key, swatches: [] } : { variant: null, swatches: [swatchOf(value.key)] }
+    }));
+  if (category === "responsibleType" && present.has("mixed")) {
+    entries.push({
+      label: "Equipo mixto",
+      color: legacy
+        ? { variant: "mixed", swatches: [] }
+        : { variant: null, swatches: RESPONSIBLE_TYPE_ORDER.map(swatchOf) }
+    });
+  }
+  if (reserved) entries.push({ label: reservedLabel || "Sin valor", color: { variant: "unassigned", swatches: [] } });
+  return entries;
+}
+
+// Colores de la muestra de la leyenda: como la tarjeta del PNG, pero el equipo
+// mixto histórico se muestra partido (nómina | contratista).
+export function cardColorLegendSwatchColors(color, dark) {
+  if (color.variant === "mixed") {
+    const theme = dark ? "dark" : "light";
+    return {
+      bg: LEGACY_EXPORT_COLORS.payroll[theme][0],
+      bgB: LEGACY_EXPORT_COLORS.contractor[theme][0],
+      accent: LEGACY_EXPORT_COLORS.mixed[theme][1]
+    };
+  }
+  return cardColorExportColors(color, dark);
+}
+
+// --- Contraste (WCAG 2.x) ---------------------------------------------------
+
+export function cardColorLuminance(hex) {
+  const value = hex.replace("#", "");
+  const [red, green, blue] = [0, 2, 4].map((offset) => {
+    const channel = parseInt(value.slice(offset, offset + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+export function cardColorContrast(first, second) {
+  const a = cardColorLuminance(first);
+  const b = cardColorLuminance(second);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
 
@@ -91521,6 +92383,331 @@ export function createThemePreferences({
 }
 
 
+// Colores de tarjeta: preferencia por navegador (`uiPreferences.cardColors`) que
+// elige qué categoría representa el color y qué color tiene cada valor. Aquí
+// viven el diálogo de configuración, la resolución del color de una actividad
+// para los demás features y la leyenda de Ayuda. La lógica pura está en
+// ui/card-colors.js. app.js aporta las preferencias, el catálogo y el re-render.
+const LIST_SEARCH_THRESHOLD = 8;
+
+export function createCardColors({
+  uiPreferences,
+  showToast,
+  renderAll
+}) {
+  let preferences = readPreferences();
+  const legendOriginalNodes = dom.cardColorLegend
+    ? [...dom.cardColorLegend.children].map((node) => node.cloneNode(true))
+    : [];
+
+  function readPreferences() {
+    return normalizeCardColorPreferences(uiPreferences.read().cardColors);
+  }
+
+  function persist(next) {
+    preferences = normalizeCardColorPreferences(next);
+    try {
+      uiPreferences.update({ cardColors: cardColorPreferencesAreDefault(preferences) ? null : preferences });
+    } catch {
+      showToast("No se pudo guardar la preferencia en este navegador; se aplica sólo en esta sesión.", { type: "error" });
+    }
+    applyCardColorPreference();
+  }
+
+  // --- Lo que consumen los demás features --------------------------------
+
+  function cardColorPreferences() {
+    return preferences;
+  }
+
+  // Responsable y cliente: el primer uso de un valor le asigna (y guarda) el color
+  // menos usado del modo; los demás valores del catálogo se asignan en el mismo paso.
+  function ensureAssignments(category = preferences.category) {
+    const values = catalogValues(category);
+    if (cardColorNeedsAssignment(preferences, category, values)) {
+      persist(assignCardColors(preferences, category, values));
+    }
+  }
+
+  function needsAssignmentFor(activity) {
+    const { category, overrides, assignments } = preferences;
+    const keys = category === "responsible"
+      ? (Array.isArray(activity.responsibleIds) ? activity.responsibleIds : [])
+      : category === "client" && activity.clientId ? [activity.clientId] : [];
+    return keys.some((key) => !assignments[category]?.[String(key)] && !overrides[category]?.[String(key)]);
+  }
+
+  function resolveActivityColor(activity, maps, responsibles = null) {
+    if (needsAssignmentFor(activity)) ensureAssignments();
+    return resolveCardColor(
+      activity,
+      responsibles ?? activityResponsiblePresentation(activity, maps.responsibles),
+      preferences
+    );
+  }
+
+  // Color del chip/punto de un valor en el detalle y el catálogo: una gama de la
+  // preferencia, o null para conservar el aspecto de siempre.
+  function ensureValueAssigned(category, key) {
+    const { assignments, overrides } = preferences;
+    if (!assignments[category]?.[key] && !overrides[category]?.[key]) ensureAssignments(category);
+  }
+
+  function responsibleChipSwatch(responsible) {
+    if (preferences.category === "responsible") {
+      ensureValueAssigned("responsible", String(responsible.id));
+      return cardColorSwatchIdFor(preferences, "responsible", String(responsible.id));
+    }
+    if (preferences.category === "responsibleType" && preferences.overrides.responsibleType?.[responsible.responsibleType]) {
+      return cardColorSwatchIdFor(preferences, "responsibleType", responsible.responsibleType);
+    }
+    return null;
+  }
+
+  function valueBadgeSwatch(category, key) {
+    if (preferences.category !== category || !key) return null;
+    if (category === "responsible" || category === "client") ensureValueAssigned(category, String(key));
+    return cardColorSwatchIdFor(preferences, category, String(key));
+  }
+
+  function valueLabel(category, key, maps) {
+    if (category === "responsibleType") return RESPONSIBLE_TYPES[key] ?? key;
+    if (category === "serviceType") return SERVICE_TYPES[key] ?? key;
+    if (category === "status") return ACTIVITY_STATUSES[key] ?? key;
+    if (category === "responsible") return (maps.responsibles.get(key) ?? maps.responsibles.get(Number(key)))?.name ?? key;
+    return (maps.clients.get(key) ?? maps.clients.get(Number(key)))?.name ?? key;
+  }
+
+  // Convenciones de color de los PNG: el modo activo y los valores presentes en lo
+  // exportado, en orden canónico (ver cardColorLegendEntries). Siempre hay leyenda,
+  // también con el aspecto de siempre (tipo de responsable).
+  function exportLegend(activities, maps) {
+    const { category } = preferences;
+    ensureAssignments(category);
+    const entries = cardColorLegendEntries({
+      category,
+      values: catalogValues(category),
+      activities,
+      resolve: (activity) => resolveActivityColor(activity, maps),
+      preferences,
+      reservedLabel: CARD_COLOR_RESERVED_LABELS[category]
+    });
+    return {
+      title: `Tarjetas · color por ${cardColorCategory(category).label.toLowerCase()}`,
+      entries,
+      legacy: cardColorUsesLegacyLook(preferences)
+    };
+  }
+
+  // --- Leyenda de Ayuda --------------------------------------------------
+
+  const HELP_LEGEND_MAX_VALUES = 12;
+
+  function legendSpan(label, swatchId, swatchB = null, extraClass = "") {
+    const span = createElement("span");
+    const dot = createElement("i", `legend-color ${extraClass}`.trim());
+    if (swatchId) dot.dataset.swatch = swatchId;
+    if (swatchB) dot.dataset.swatchB = swatchB;
+    span.append(dot, label);
+    return span;
+  }
+
+  function applyCardColorPreference() {
+    const legend = dom.cardColorLegend;
+    if (!legend) return;
+    if (cardColorUsesLegacyLook(preferences)) {
+      legend.replaceChildren(...legendOriginalNodes.map((node) => node.cloneNode(true)));
+      return;
+    }
+    const { category } = preferences;
+    ensureAssignments(category);
+    const swatchOf = (key) => cardColorSwatchIdFor(preferences, category, key);
+    const holiday = legendOriginalNodes.at(-1)?.cloneNode(true);
+    const spans = [createElement("span", "legend-title", `Color por ${cardColorCategory(category).label.toLowerCase()}:`)];
+    const values = catalogValues(category);
+    for (const value of values.slice(0, HELP_LEGEND_MAX_VALUES)) spans.push(legendSpan(value.label, swatchOf(value.key)));
+    if (values.length > HELP_LEGEND_MAX_VALUES) {
+      spans.push(createElement("span", "", `y ${values.length - HELP_LEGEND_MAX_VALUES} más`));
+    }
+    if (category === "responsibleType") {
+      spans.push(legendSpan("Equipo mixto", swatchOf("payroll"), swatchOf("contractor")));
+    }
+    const reserved = CARD_COLOR_RESERVED_LABELS[category];
+    if (reserved) spans.push(legendSpan(reserved, null, null, "unassigned"));
+    if (holiday) spans.push(holiday);
+    legend.replaceChildren(...spans);
+  }
+
+  // --- Diálogo -----------------------------------------------------------
+
+  function catalogValues(category) {
+    return cardColorValues(category, {
+      responsibles: appState.appDocument.catalog.responsibles,
+      clients: appState.appDocument.catalog.clients
+    });
+  }
+
+  function announce(text) {
+    dom.cardColorStatus.textContent = text;
+  }
+
+  function sampleText(category, key) {
+    return category === "serviceType" ? SERVICE_CODES[key] ?? "SV" : "Aa";
+  }
+
+  function buildValueRow(value, index, category) {
+    const swatchId = cardColorSwatchIdFor(preferences, category, value.key);
+    const row = createElement("li", "card-color-row");
+    row.dataset.valueKey = value.key;
+    row.dataset.searchText = normalizeKey(`${value.label} ${value.detail}`);
+    const sample = createElement("span", "card-color-sample", sampleText(category, value.key));
+    sample.dataset.swatch = swatchId;
+    sample.setAttribute("aria-hidden", "true");
+    const name = createElement("span", "card-color-name", value.label);
+    if (value.detail) name.append(createElement("small", "", value.detail));
+    const group = createElement("div", "card-color-swatches");
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-label", `Color de ${value.label}`);
+    for (const item of CARD_COLOR_SWATCHES) {
+      const choice = createElement("label", "card-color-choice");
+      choice.dataset.swatch = item.id;
+      choice.title = item.name;
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = `card-color-${index}`;
+      input.value = item.id;
+      input.checked = item.id === swatchId;
+      input.setAttribute("aria-label", item.name);
+      const chip = createElement("span", "card-color-chip");
+      chip.setAttribute("aria-hidden", "true");
+      choice.append(input, chip);
+      group.append(choice);
+    }
+    row.append(sample, name, group);
+    return row;
+  }
+
+  function reservedNote(category) {
+    if (category === "responsibleType") {
+      return "Equipo mixto: la tarjeta se parte en diagonal con los dos colores. Sin responsable: gris reservado.";
+    }
+    if (category === "responsible") {
+      return "Con dos o más responsables la tarjeta se parte en diagonal con los colores de los dos primeros. Sin responsable: gris reservado.";
+    }
+    if (category === "client") {
+      return "Las actividades sin cliente (administrativas) usan el gris reservado.";
+    }
+    return "";
+  }
+
+  function applySearchFilter() {
+    const query = normalizeKey(dom.cardColorSearch.value);
+    let visible = 0;
+    for (const row of dom.cardColorValues.querySelectorAll(".card-color-row")) {
+      const match = !query || row.dataset.searchText.includes(query);
+      row.hidden = !match;
+      if (match) visible += 1;
+    }
+    dom.cardColorValues.querySelector(".card-color-empty")?.remove();
+    if (!visible && dom.cardColorValues.querySelector(".card-color-row")) {
+      dom.cardColorValues.append(createElement("li", "card-color-empty", "Ningún valor coincide con la búsqueda."));
+    }
+  }
+
+  function renderCardColorDialog() {
+    ensureAssignments();
+    const { category } = preferences;
+    dom.cardColorCategory.value = category;
+    dom.cardColorHint.textContent = cardColorCategory(category).hint;
+    const values = catalogValues(category);
+    dom.cardColorSearchField.hidden = values.length <= LIST_SEARCH_THRESHOLD;
+    dom.cardColorSearch.value = "";
+    const rows = values.map((value, index) => buildValueRow(value, index, category));
+    if (!rows.length) {
+      rows.push(createElement("li", "card-color-empty", "No hay valores registrados en el catálogo para esta categoría."));
+    }
+    dom.cardColorValues.replaceChildren(...rows);
+    dom.cardColorReserved.textContent = reservedNote(category);
+    dom.cardColorReserved.hidden = !dom.cardColorReserved.textContent;
+  }
+
+  function openCardColorsDialog() {
+    preferences = readPreferences();
+    renderCardColorDialog();
+    announce("");
+    openDialog("cardColorsDialog");
+    window.requestAnimationFrame(() => dom.cardColorCategory.focus());
+  }
+
+  function handleCategoryChange() {
+    persist(withCardColorCategory(preferences, dom.cardColorCategory.value));
+    renderCardColorDialog();
+    announce(`Las tarjetas se colorean por ${cardColorCategory(preferences.category).label.toLowerCase()}.`);
+    renderAll();
+  }
+
+  function handleSwatchChange(event) {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.type !== "radio") return;
+    const row = input.closest(".card-color-row");
+    if (!row) return;
+    const { category } = preferences;
+    persist(withCardColorOverride(preferences, category, row.dataset.valueKey, input.value));
+    row.querySelector(".card-color-sample").dataset.swatch = cardColorSwatchIdFor(preferences, category, row.dataset.valueKey);
+    announce(`Color de ${row.querySelector(".card-color-name").firstChild.textContent}: ${cardColorSwatchById(input.value)?.name ?? ""}.`);
+    renderAll();
+  }
+
+  function handleReset() {
+    persist(null);
+    renderCardColorDialog();
+    announce("Colores restablecidos.");
+    renderAll();
+    showToast("Colores de tarjetas restablecidos.");
+  }
+
+  function bindCardColorEvents() {
+    dom.cardColorCategory.replaceChildren(...CARD_COLOR_CATEGORIES.map((item) => {
+      const option = document.createElement("option");
+      option.value = item.key;
+      option.textContent = item.label;
+      return option;
+    }));
+    dom.cardColorsButton.addEventListener("click", openCardColorsDialog);
+    // El catálogo puede haber cambiado desde la última vez: la leyenda se rehace al abrir Ayuda.
+    dom.helpButton.addEventListener("click", applyCardColorPreference);
+    dom.cardColorCategory.addEventListener("change", handleCategoryChange);
+    dom.cardColorSearch.addEventListener("input", applySearchFilter);
+    dom.cardColorValues.addEventListener("change", handleSwatchChange);
+    dom.cardColorResetButton.addEventListener("click", handleReset);
+    dom.cardColorsForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      closeDialog("cardColorsDialog");
+    });
+  }
+
+  // Tras `uiPreferences.clear()` (reinicio con preferencias) o un cambio externo.
+  function refreshCardColorPreference() {
+    preferences = readPreferences();
+    applyCardColorPreference();
+  }
+
+  applyCardColorPreference();
+
+  return {
+    cardColorPreferences,
+    resolveActivityColor,
+    responsibleChipSwatch,
+    valueBadgeSwatch,
+    exportLegend,
+    applyCardColorPreference,
+    refreshCardColorPreference,
+    openCardColorsDialog,
+    bindCardColorEvents
+  };
+}
+
+
 // Autenticación cloud (inicio de sesión, alta y cierre de sesión). El estado del
 // diálogo y el waiter pendiente viven en la clausura; app.js sólo aporta el toast.
 export function createCloudSession({ showToast }) {
@@ -92143,6 +93330,8 @@ export function createBackupRestore({
 // filtros activos, la auditoría y el guardado.
 export function createExports({
   currentMonthParts,
+  resolveActivityColor,
+  exportLegend,
   lookupMaps,
   matchesActivityFilters,
   calendarActivitiesForDate,
@@ -92224,7 +93413,7 @@ export function createExports({
       });
       return {
         ...laidOut,
-        accent: accentFor(activity, laidOut)
+        ...accentFor(activity, laidOut)
       };
     });
   }
@@ -92247,24 +93436,28 @@ export function createExports({
     const maps = lookupMaps();
     const logicalWidth = 1320;
     const headerHeight = 176;
-    const legendHeight = 72;
     const measureCanvas = document.createElement("canvas");
     const measureContext = measureCanvas.getContext("2d");
+    // Las filas de Pendiente con el aspecto de siempre llevan la franja ámbar de
+    // "pendiente" (no el color del tipo), así que ahí no hay leyenda de color.
+    const colorLegend = exportLegend(activities, maps);
+    const showColorLegend = !(pending && colorLegend.legacy);
+    const legendLines = showColorLegend ? layoutColorLegend(measureContext, colorLegend, 28, logicalWidth - 28) : [];
+    const legendHeight = showColorLegend ? 82 + legendLines.length * LEGEND_LINE_HEIGHT : 72;
     const pendingAccent = darkExport ? "#ffbf8c" : "#b85f2d";
     const rows = activityListExportRows(
       activities,
       maps,
       measureContext,
       logicalWidth,
-      (_activity, row) => pending
-        ? pendingAccent
-        : row.responsibleVariant === "contractor"
-          ? "#ed7d31"
-          : row.responsibleVariant === "mixed"
-            ? "#a87c63"
-            : row.responsibleVariant === "unassigned"
-              ? "#8b928b"
-              : "#58a29a"
+      (activity) => {
+        if (!showColorLegend) return { accent: pendingAccent, accentB: null };
+        const color = resolveActivityColor(activity, maps);
+        const [first, second] = cardColorSplitSwatches(color).length > 1
+          ? cardColorSplitSwatches(color).map((id) => cardColorExportColors({ variant: null, swatches: [id] }, darkExport).accent)
+          : [cardColorListAccent(color, darkExport), null];
+        return { accent: first, accentB: second };
+      }
     );
     const rowsHeight = rows.reduce((sum, row) => sum + row.height, 0);
     const logicalHeight = headerHeight + rowsHeight + legendHeight;
@@ -92293,7 +93486,11 @@ export function createExports({
       context.strokeStyle = palette.grid;
       context.strokeRect(0, y, logicalWidth, rowHeight);
       context.fillStyle = row.accent;
-      context.fillRect(0, y, 8, rowHeight);
+      context.fillRect(0, y, 8, row.accentB ? Math.ceil(rowHeight / 2) : rowHeight);
+      if (row.accentB) {
+        context.fillStyle = row.accentB;
+        context.fillRect(0, y + Math.ceil(rowHeight / 2), 8, Math.floor(rowHeight / 2));
+      }
       let baseline = y + 25;
       drawExportLines(context, row.lines.title, 28, baseline, { font: "17px Arial", color: palette.text, bold: true, lineHeight: 21 });
       baseline += row.lines.title.length * 21;
@@ -92310,7 +93507,13 @@ export function createExports({
     canvasText(context, pending
       ? "Convención: las tarjetas están sin fecha; los técnicos se muestran con nombre completo."
       : "Los técnicos se muestran con nombre completo y las actividades respetan los filtros activos.", 28, legendY + 29, logicalWidth - 56, { font: "14px Arial", color: palette.text });
-    canvasText(context, "Servicios: MP · MC · EM · DG · GA · AD   |   Estados: ○ Programada · ● Confirmada · ✓ Terminada · × Cancelada", 28, legendY + 54, logicalWidth - 56, { font: "13px Arial", color: palette.secondary });
+    canvasText(context, "Servicios: MP · MC · EM · DG · GA · AD   |   Estados: ○ Programada · ● Confirmada · ▶ En ejecución · ✓ Terminada · ! No ejecutada · × Cancelada", 28, legendY + 54, logicalWidth - 56, { font: "13px Arial", color: palette.secondary });
+    if (showColorLegend) {
+      drawColorLegend(context, colorLegend, legendLines, 28, legendY + 82, palette, (entry) => ({
+        ...cardColorLegendSwatchColors(entry.color, darkExport),
+        accent: cardColorListAccent(entry.color, darkExport)
+      }));
+    }
     const blob = await new Promise((resolve, reject) =>
       canvas.toBlob((value) => value ? resolve(value) : reject(new Error("El navegador no generó la imagen.")), "image/png")
     );
@@ -92353,6 +93556,62 @@ export function createExports({
       auditAction: "day_png_exported",
       auditDetail: `${activities.length} actividad(es) exportada(s) del ${date}`,
       successMessage: "Imagen del día descargada."
+    });
+  }
+
+  // Fondo de la tarjeta: con dos colores se parte en diagonal (como el equipo mixto).
+  function fillExportCard(context, x, y, width, height, bg, bgB) {
+    context.fillStyle = bg;
+    context.fillRect(x, y, width, height);
+    if (!bgB) return;
+    const tilt = height * 0.09;
+    const middle = x + width / 2;
+    context.fillStyle = bgB;
+    context.beginPath();
+    context.moveTo(middle + tilt, y);
+    context.lineTo(x + width, y);
+    context.lineTo(x + width, y + height);
+    context.lineTo(middle - tilt, y + height);
+    context.closePath();
+    context.fill();
+  }
+
+  const LEGEND_LINE_HEIGHT = 24;
+
+  // Reparte las muestras de la leyenda de color en las líneas que hagan falta (la
+  // primera empieza tras el título; las demás, en el margen). Nunca se trunca.
+  function layoutColorLegend(context, legend, x, maxRight) {
+    context.font = "700 13px Arial";
+    const titleWidth = context.measureText(`${legend.title}:`).width;
+    context.font = "12px Arial";
+    const lines = [[]];
+    let cursor = x + titleWidth + 14;
+    for (const entry of legend.entries) {
+      const label = safeText(entry.label, 40);
+      const width = 28 + context.measureText(label).width + 18;
+      if (cursor + width > maxRight && lines.at(-1).length) {
+        lines.push([]);
+        cursor = x;
+      }
+      lines.at(-1).push({ entry, label, x: cursor });
+      cursor += width;
+    }
+    return lines;
+  }
+
+  function drawColorLegend(context, legend, lines, x, y, palette, colorsFor) {
+    canvasText(context, `${legend.title}:`, x, y, 900, { font: "13px Arial", color: palette.text, bold: true });
+    lines.forEach((line, index) => {
+      const baseline = y + index * LEGEND_LINE_HEIGHT;
+      for (const item of line) {
+        const colors = colorsFor(item.entry);
+        fillExportCard(context, item.x, baseline - 11, 22, 14, colors.bg, colors.bgB);
+        context.strokeStyle = palette.grid;
+        context.strokeRect(item.x, baseline - 11, 22, 14);
+        context.fillStyle = colors.accent;
+        context.fillRect(item.x, baseline - 11, 5, 14);
+        canvasText(context, item.label, item.x + 28, baseline, 600, { font: "12px Arial", color: palette.text });
+      }
     });
   }
 
@@ -92412,7 +93671,9 @@ export function createExports({
     const logicalWidth = 1680;
     const headerHeight = 180;
     const weekdayHeight = 48;
-    const legendHeight = 132;
+    const legend = exportLegend(filtered, maps);
+    const legendLines = layoutColorLegend(document.createElement("canvas").getContext("2d"), legend, 24, logicalWidth - 24);
+    const legendHeight = 132 + legendLines.length * LEGEND_LINE_HEIGHT;
     const logicalHeight = headerHeight + weekdayHeight + weekHeights.reduce((sum, value) => sum + value, 0) + legendHeight;
     const scale = 2;
     const canvas = document.createElement("canvas");
@@ -92457,18 +93718,10 @@ export function createExports({
         let cardY = y + 42;
         for (const activity of byDate.get(date) ?? []) {
           const row = exportRows.get(activity.id);
-          const visual = row.responsibleVariant;
-          const colors = visual === "contractor"
-            ? [darkExport ? "#3d2a1c" : "#fff0e4", darkExport ? "#f08a45" : "#ed7d31"]
-            : visual === "mixed"
-              ? [darkExport ? "#33302a" : "#f7eee6", darkExport ? "#b5e58f" : "#a87c63"]
-              : visual === "unassigned"
-                ? [darkExport ? "#2e3033" : "#f0f1ef", darkExport ? "#a2a7ad" : "#8b928b"]
-                : [darkExport ? "#1d3a37" : "#e6f1ef", darkExport ? "#4fb6ab" : "#58a29a"];
+          const colors = cardColorExportColors(resolveActivityColor(activity, maps), darkExport);
           context.globalAlpha = ["completed", "cancelled"].includes(activity.status) ? 0.55 : 1;
-          context.fillStyle = colors[0];
-          context.fillRect(x + 8, cardY, columnWidth - 16, 56);
-          context.fillStyle = colors[1];
+          fillExportCard(context, x + 8, cardY, columnWidth - 16, 56, colors.bg, colors.bgB);
+          context.fillStyle = colors.accent;
           context.fillRect(x + 8, cardY, 5, 56);
           canvasText(context, row.title, x + 20, cardY + 17, columnWidth - 36, { font: "13px Arial", color: palette.text, bold: true });
           canvasText(context, [row.location, row.responsibleNames.join(" · ") || "Sin responsable"].filter(Boolean).join(" · "), x + 20, cardY + 35, columnWidth - 36, { font: "11px Arial", color: palette.secondary });
@@ -92486,7 +93739,8 @@ export function createExports({
     canvasText(context, "Convenciones", 24, y + 28, 220, { font: "18px Arial", color: palette.text, bold: true });
     canvasText(context, "Servicios: MP Preventivo · MC Correctivo · EM Emergencia · DG Diagnóstico · GA Garantía · AD Administrativo", 24, y + 55, logicalWidth - 48, { font: "13px Arial", color: palette.text });
     canvasText(context, "Estados: ○ Programada · ● Confirmada · ▶ En ejecución · ✓ Terminada · ! No ejecutada · × Cancelada", 24, y + 80, logicalWidth - 48, { font: "13px Arial", color: palette.text });
-    canvasText(context, "Tarjetas: color/etiqueta identifica nómina, contratista, mixto o sin responsable · fondo cálido: domingo/festivo · ↪: reprogramada", 24, y + 105, logicalWidth - 48, { font: "13px Arial", color: palette.text });
+    drawColorLegend(context, legend, legendLines, 24, y + 105, palette, (entry) => cardColorLegendSwatchColors(entry.color, darkExport));
+    canvasText(context, "Domingo y festivo: fondo distinto · ↪: reprogramada", 24, y + 105 + legendLines.length * LEGEND_LINE_HEIGHT, logicalWidth - 48, { font: "13px Arial", color: palette.text });
     const blob = await new Promise((resolve, reject) =>
       canvas.toBlob((value) => value ? resolve(value) : reject(new Error("El navegador no generó la imagen.")), "image/png")
     );
@@ -93196,7 +94450,9 @@ export function createCatalogPanel({
   openQuarantineAssignDialog,
   openQuarantineDialog,
   renderResponsiblePicker,
-  showToast
+  showToast,
+  valueBadgeSwatch,
+  cardColorPreferences
 }) {
   function updateCatalogSemantics() {
     const activeTab = appState.catalogTab === "sites"
@@ -93224,7 +94480,9 @@ export function createCatalogPanel({
     dom.dragHint.textContent = appState.catalogTab === "sites"
       ? "Arrastra un cliente o una sede hasta un día."
       : appState.catalogTab === "responsibles"
-        ? "Los colores distinguen nómina y contratistas."
+        ? cardColorPreferences().category === "responsible"
+          ? "Cada responsable tiene su color (Configuración › Colores de tarjetas)."
+          : "Los colores distinguen nómina y contratistas."
         : "Arrastra una tarjeta del calendario hasta la zona Pendiente o un pendiente hasta una fecha.";
     dom.newQuarantineButton.hidden = appState.catalogTab !== "quarantine";
     dom.newCatalogButton.hidden = appState.catalogTab === "quarantine";
@@ -93284,6 +94542,13 @@ export function createCatalogPanel({
       clientRow.dataset.clientId = client.id;
       clientRow.title = "Arrastrar cliente al calendario";
       clientRow.append(createElement("span", "drag-grip", "⋮⋮"));
+      const clientSwatch = valueBadgeSwatch("client", String(client.id));
+      if (clientSwatch) {
+        const swatch = createElement("i", "catalog-client-swatch");
+        swatch.dataset.swatch = clientSwatch;
+        swatch.setAttribute("aria-hidden", "true");
+        clientRow.append(swatch);
+      }
       clientRow.append(createElement("span", "", client.name));
       const editClient = createElement("button", "mini-edit", "✎");
       editClient.type = "button";
@@ -93342,7 +94607,10 @@ export function createCatalogPanel({
     for (const responsible of responsibles) {
       const row = createElement("div", "responsible-row");
       const contractorClass = responsible.responsibleType === "contractor" ? "contractor" : "";
-      row.append(createElement("span", ("responsible-type-dot " + contractorClass).trim()));
+      const dot = createElement("span", ("responsible-type-dot " + contractorClass).trim());
+      const dotSwatch = valueBadgeSwatch("responsible", String(responsible.id));
+      if (dotSwatch) dot.dataset.swatch = dotSwatch;
+      row.append(dot);
       const main = createElement("span", "catalog-main");
       main.append(createElement("strong", "", (responsible.favorite ? "★ " : "") + responsible.name));
       main.append(createElement("small", "", [
@@ -93940,6 +95208,7 @@ export function createBulkSelection({
 // llegan por ctx (los creados más tarde, como envoltorios diferidos).
 export function createCalendarView({
   compactLayoutQuery,
+  resolveActivityColor,
   currentMonthParts,
   lookupMaps,
   matchesActivityFilters,
@@ -93960,10 +95229,6 @@ export function createCalendarView({
   selectMobileAgendaDate,
   renderMobileAgenda
 }) {
-  function responsibleVisualClass(activity, maps) {
-    return activityResponsiblePresentation(activity, maps.responsibles).visualVariant;
-  }
-
   function buildResponsibleSummary(activity, maps) {
     const responsibles = activityResponsiblePresentation(activity, maps.responsibles);
     const summary = createElement("span", "responsible-summary");
@@ -94065,7 +95330,13 @@ export function createCalendarView({
       site?.name || activity.city,
       quarantine ? PLANNING_BUCKETS.quarantine : ""
     ].filter(Boolean).join(" · ");
-    const card = createElement("article", `activity-card ${presentation.responsibles.visualVariant} ${activity.status.replaceAll("_", "-")}${quarantine ? " quarantine-card" : ""}`);
+    const color = resolveActivityColor(activity, maps, presentation.responsibles);
+    const card = createElement("article", [
+      "activity-card",
+      cardColorVariantClass(color),
+      activity.status.replaceAll("_", "-")
+    ].filter(Boolean).join(" ") + (quarantine ? " quarantine-card" : ""));
+    applyCardColor(card, color);
     card.draggable = appState.hasEditControl;
     card.dataset.activityId = activity.id;
     card.dataset.serviceCode = serviceCode;
@@ -94161,10 +95432,12 @@ export function createCalendarView({
         title,
         serviceLabel
       });
+      const color = resolveActivityColor(activity, maps, presentation.responsibles);
       const preview = createElement(
         "span",
-        `day-overflow-card ${responsibleVisualClass(activity, maps)} ${activity.status.replaceAll("_", "-")}`
+        ["day-overflow-card", cardColorVariantClass(color), activity.status.replaceAll("_", "-")].filter(Boolean).join(" ")
       );
+      applyCardColor(preview, color);
       preview.style.setProperty("--stack-index", String(index));
       preview.title = presentation.observationsTooltip;
       const service = createElement("span", "day-overflow-service", serviceCode);
@@ -94872,6 +96145,8 @@ export function createDateActions({
 // las acciones de fecha, Pendiente y el reordenamiento.
 export function createActivityDrawer({
   buildActivityCard,
+  responsibleChipSwatch,
+  valueBadgeSwatch,
   calendarActivitiesForDate,
   applyActivityReorder,
   exportDayImage,
@@ -95049,12 +96324,17 @@ export function createActivityDrawer({
     const body = createElement("div", "detail-grid activity-detail-grid");
     const badgeRow = createElement("div", "responsible-chips");
     const statusBadge = createElement("span", `status-badge ${activity.status}`);
+    const statusSwatch = valueBadgeSwatch("status", activity.status);
+    if (statusSwatch) statusBadge.dataset.swatch = statusSwatch;
     statusBadge.append(
       statusIconElement(activity.status),
       document.createTextNode(presentation.status.label)
     );
     badgeRow.append(statusBadge);
-    badgeRow.append(createElement("span", "service-badge", SERVICE_SHORT_LABELS[activity.serviceType] ?? activity.serviceType));
+    const serviceBadge = createElement("span", "service-badge", SERVICE_SHORT_LABELS[activity.serviceType] ?? activity.serviceType);
+    const serviceSwatch = valueBadgeSwatch("serviceType", activity.serviceType);
+    if (serviceSwatch) serviceBadge.dataset.swatch = serviceSwatch;
+    badgeRow.append(serviceBadge);
     if (activity.history?.some((item) => item.action === "rescheduled")) {
       badgeRow.append(createElement("span", "chip", "↪ Reprogramada"));
     }
@@ -95066,7 +96346,14 @@ export function createActivityDrawer({
         : "Sin fecha · Pendiente"
     ));
     body.append(detailItem("Bandeja", PLANNING_BUCKETS[activity.planningBucket ?? "calendar"]));
-    body.append(detailItem("Cliente", client?.name));
+    const clientSwatch = client ? valueBadgeSwatch("client", client.id) : null;
+    if (clientSwatch) {
+      const clientChip = createElement("span", "chip", client.name);
+      clientChip.dataset.swatch = clientSwatch;
+      body.append(detailItem("Cliente", clientChip));
+    } else {
+      body.append(detailItem("Cliente", client?.name));
+    }
     body.append(detailItem("Sede", site?.name));
     body.append(detailItem("Ciudad", activity.city || site?.city));
 
@@ -95074,8 +96361,10 @@ export function createActivityDrawer({
     if (!presentation.responsibles.entries.length) responsibleChips.append(createElement("span", "chip", "Sin responsable"));
     for (const responsible of presentation.responsibles.entries) {
       const catalogResponsible = maps.responsibles.get(responsible.id) ?? maps.responsibles.get(String(responsible.id));
+      const chipSwatch = responsibleChipSwatch(responsible);
       const typeClass = responsible.visualVariant === "contractor" ? "contractor" : "payroll";
-      const chip = createElement("span", `chip ${typeClass}`, responsible.name);
+      const chip = createElement("span", chipSwatch ? "chip" : `chip ${typeClass}`, responsible.name);
+      if (chipSwatch) chip.dataset.swatch = chipSwatch;
       chip.title = [RESPONSIBLE_TYPES[responsible.responsibleType], catalogResponsible?.baseCity, catalogResponsible?.company]
         .filter(Boolean)
         .join(" · ");
@@ -95706,6 +96995,20 @@ const {
   mutateWithContract
 });
 
+const {
+  cardColorPreferences,
+  resolveActivityColor,
+  responsibleChipSwatch,
+  valueBadgeSwatch,
+  exportLegend,
+  refreshCardColorPreference,
+  bindCardColorEvents
+} = createCardColors({
+  uiPreferences,
+  showToast,
+  renderAll
+});
+
 const { waitForCloudAuthentication, bindCloudSessionEvents } = createCloudSession({ showToast });
 
 const {
@@ -95772,6 +97075,8 @@ const {
   exportCurrentMonthImage
 } = createExports({
   currentMonthParts,
+  resolveActivityColor,
+  exportLegend,
   lookupMaps,
   matchesActivityFilters,
   calendarActivitiesForDate,
@@ -95850,7 +97155,9 @@ const {
   openQuarantineAssignDialog: (...args) => openQuarantineAssignDialog(...args),
   openQuarantineDialog: (...args) => openQuarantineDialog(...args),
   renderResponsiblePicker: (...args) => renderResponsiblePicker(...args),
-  showToast
+  showToast,
+  valueBadgeSwatch,
+  cardColorPreferences
 });
 
 const {
@@ -95894,6 +97201,7 @@ const {
   changeVisibleMonth
 } = createCalendarView({
   compactLayoutQuery,
+  resolveActivityColor,
   currentMonthParts,
   lookupMaps,
   matchesActivityFilters,
@@ -95965,6 +97273,8 @@ const {
   markActivityCompleted
 } = createActivityDrawer({
   buildActivityCard,
+  responsibleChipSwatch,
+  valueBadgeSwatch,
   calendarActivitiesForDate,
   applyActivityReorder,
   exportDayImage,
@@ -96329,6 +97639,7 @@ async function handleResetDataSubmit(event) {
       uiPreferences.clear();
       applyCatalogPreference();
       applyThemePreference();
+      refreshCardColorPreference();
     }
     if (appState.storageAvailable) await replaceCurrentDocument(clone(appState.appDocument));
     editChannel?.postMessage({ type: "data-reset", ownerId: tabId });
@@ -96424,6 +97735,7 @@ function bindPrimaryActionEvents() {
   dom.calendarSettingsButton.addEventListener("click", openCalendarSettingsDialog);
   dom.themeButton.addEventListener("click", cycleThemePreference);
   dom.motionButton.addEventListener("click", toggleMotionPreference);
+  bindCardColorEvents();
   dom.themeForm.addEventListener("submit", handleThemeSubmit);
   dom.dayExportForm.addEventListener("submit", handleDayExportSubmit);
   dom.normalizeTextForm.addEventListener("submit", handleNormalizeTextSubmit);

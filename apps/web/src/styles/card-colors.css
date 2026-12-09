@@ -1,0 +1,338 @@
+/*
+ * Colores de tarjeta configurables (Fase 3).
+ *
+ * El usuario elige qué categoría representa el color de la tarjeta y qué color
+ * tiene cada valor (preferencia por navegador, ver features/card-colors.js). La
+ * gama curada vive en ui/card-colors.js; estos tokens la espejan y
+ * tests/card-colors.test.mjs comprueba que coinciden y calcula todos los
+ * contrastes (texto >= 7:1 con 4,5:1 como mínimo, franja >= 3:1).
+ *
+ * El JS escribe `data-swatch` (y `data-swatch-b` cuando la tarjeta se parte en dos
+ * colores). Con el modo predeterminado (tipo de responsable sin cambios) no hay
+ * atributos y siguen mandando las variantes payroll/contractor/mixed/unassigned.
+ * Se carga la última: gana por orden y por la especificidad de `html:root`.
+ */
+
+:root {
+  --swatch-teal-bg: #9bc1bc;
+  --swatch-teal-ink: #17302d;
+  --swatch-teal-accent: #477d77;
+  --swatch-orange-bg: #f5aa77;
+  --swatch-orange-ink: #4b270e;
+  --swatch-orange-accent: #a4480c;
+  --swatch-blue-bg: #75aef5;
+  --swatch-blue-ink: #0c1f35;
+  --swatch-blue-accent: #2474cf;
+  --swatch-sky-bg: #a6e2fb;
+  --swatch-sky-ink: #0a3341;
+  --swatch-sky-accent: #0581a3;
+  --swatch-coral-bg: #f08e8b;
+  --swatch-coral-ink: #321313;
+  --swatch-coral-accent: #c04448;
+  --swatch-magenta-bg: #d997d2;
+  --swatch-magenta-ink: #2f182d;
+  --swatch-magenta-accent: #a64ba0;
+  --swatch-rose-bg: #fec5da;
+  --swatch-rose-ink: #41232f;
+  --swatch-rose-accent: #b84379;
+  --swatch-turquoise-bg: #56d3da;
+  --swatch-turquoise-ink: #023538;
+  --swatch-turquoise-accent: #01858a;
+  --swatch-violet-bg: #b9a2ee;
+  --swatch-violet-ink: #251c36;
+  --swatch-violet-accent: #815ac4;
+  --swatch-lilac-bg: #dadbfc;
+  --swatch-lilac-ink: #2b2a46;
+  --swatch-lilac-accent: #6e62cd;
+  --swatch-split-ink: #0d0b0a;
+}
+
+/* Tema oscuro G3: la impresión conserva la gama clara. */
+@media screen {
+  html[data-theme="dark"] {
+    --swatch-teal-bg: #4fb6ab;
+    --swatch-teal-ink: #031a17;
+    --swatch-teal-accent: #9cece3;
+    --swatch-orange-bg: #f08a45;
+    --swatch-orange-ink: #2a1002;
+    --swatch-orange-accent: #ffbf8c;
+    --swatch-blue-bg: #5fa1f3;
+    --swatch-blue-ink: #010e23;
+    --swatch-blue-accent: #a8ceff;
+    --swatch-sky-bg: #70ccee;
+    --swatch-sky-ink: #002430;
+    --swatch-sky-accent: #7dd9fc;
+    --swatch-coral-bg: #ef7e7c;
+    --swatch-coral-ink: #220606;
+    --swatch-coral-accent: #ffb4b1;
+    --swatch-magenta-bg: #d285cb;
+    --swatch-magenta-ink: #1d081c;
+    --swatch-magenta-accent: #f0b3ea;
+    --swatch-rose-bg: #eda6c1;
+    --swatch-rose-ink: #311420;
+    --swatch-rose-accent: #feb0ce;
+    --swatch-turquoise-bg: #24c1c9;
+    --swatch-turquoise-ink: #002527;
+    --swatch-turquoise-accent: #72dee4;
+    --swatch-violet-bg: #af92eb;
+    --swatch-violet-ink: #170e27;
+    --swatch-violet-accent: #d1befe;
+    --swatch-lilac-bg: #c5c5f7;
+    --swatch-lilac-ink: #1d1b36;
+    --swatch-lilac-accent: #c4c4ff;
+  }
+}
+
+/* Cada gama expone sus tres colores con nombres comunes. */
+html [data-swatch="teal"] { --sw-bg: var(--swatch-teal-bg); --sw-ink: var(--swatch-teal-ink); --sw-accent: var(--swatch-teal-accent); }
+html [data-swatch="orange"] { --sw-bg: var(--swatch-orange-bg); --sw-ink: var(--swatch-orange-ink); --sw-accent: var(--swatch-orange-accent); }
+html [data-swatch="blue"] { --sw-bg: var(--swatch-blue-bg); --sw-ink: var(--swatch-blue-ink); --sw-accent: var(--swatch-blue-accent); }
+html [data-swatch="sky"] { --sw-bg: var(--swatch-sky-bg); --sw-ink: var(--swatch-sky-ink); --sw-accent: var(--swatch-sky-accent); }
+html [data-swatch="coral"] { --sw-bg: var(--swatch-coral-bg); --sw-ink: var(--swatch-coral-ink); --sw-accent: var(--swatch-coral-accent); }
+html [data-swatch="magenta"] { --sw-bg: var(--swatch-magenta-bg); --sw-ink: var(--swatch-magenta-ink); --sw-accent: var(--swatch-magenta-accent); }
+html [data-swatch="rose"] { --sw-bg: var(--swatch-rose-bg); --sw-ink: var(--swatch-rose-ink); --sw-accent: var(--swatch-rose-accent); }
+html [data-swatch="turquoise"] { --sw-bg: var(--swatch-turquoise-bg); --sw-ink: var(--swatch-turquoise-ink); --sw-accent: var(--swatch-turquoise-accent); }
+html [data-swatch="violet"] { --sw-bg: var(--swatch-violet-bg); --sw-ink: var(--swatch-violet-ink); --sw-accent: var(--swatch-violet-accent); }
+html [data-swatch="lilac"] { --sw-bg: var(--swatch-lilac-bg); --sw-ink: var(--swatch-lilac-ink); --sw-accent: var(--swatch-lilac-accent); }
+html [data-swatch-b="teal"] { --sw-bg-b: var(--swatch-teal-bg); }
+html [data-swatch-b="orange"] { --sw-bg-b: var(--swatch-orange-bg); }
+html [data-swatch-b="blue"] { --sw-bg-b: var(--swatch-blue-bg); }
+html [data-swatch-b="sky"] { --sw-bg-b: var(--swatch-sky-bg); }
+html [data-swatch-b="coral"] { --sw-bg-b: var(--swatch-coral-bg); }
+html [data-swatch-b="magenta"] { --sw-bg-b: var(--swatch-magenta-bg); }
+html [data-swatch-b="rose"] { --sw-bg-b: var(--swatch-rose-bg); }
+html [data-swatch-b="turquoise"] { --sw-bg-b: var(--swatch-turquoise-bg); }
+html [data-swatch-b="violet"] { --sw-bg-b: var(--swatch-violet-bg); }
+html [data-swatch-b="lilac"] { --sw-bg-b: var(--swatch-lilac-bg); }
+
+
+/* Tarjetas del mes, agenda móvil, bandeja Pendiente y mini-tarjetas del desborde. */
+html:root .activity-card[data-swatch],
+html:root .day-overflow-card[data-swatch] {
+  color: var(--sw-ink);
+  border-left-color: var(--sw-accent);
+  background: var(--sw-bg);
+}
+
+/* Tarjeta con varios valores: mismo partido diagonal que el equipo mixto. */
+html:root .activity-card[data-swatch][data-swatch-b],
+html:root .day-overflow-card[data-swatch][data-swatch-b] {
+  color: var(--swatch-split-ink);
+  background: linear-gradient(100deg, var(--sw-bg) 0 50%, var(--sw-bg-b) 50% 100%);
+}
+
+/* En la bandeja Pendiente la franja sigue marcando "pendiente". */
+html:root .activity-card.quarantine-card[data-swatch] {
+  border-left-color: var(--warning);
+}
+
+/* Detalle: etiquetas con el color del valor. */
+html:root .chip[data-swatch],
+html:root .status-badge[data-swatch],
+html:root .service-badge[data-swatch] {
+  color: var(--sw-ink);
+  background: var(--sw-bg);
+  box-shadow: inset 3px 0 0 var(--sw-accent);
+  padding-left: 10px;
+}
+
+/* Configuración: lista de valores, muestras y selector de colores. */
+.card-colors-modal {
+  width: min(720px, calc(100vw - 24px));
+}
+
+.card-color-hint {
+  margin: -6px 20px 10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.card-color-search {
+  display: grid;
+  gap: 5px;
+  margin: 0 20px 10px;
+}
+
+.card-color-search[hidden] {
+  display: none;
+}
+
+.card-color-list {
+  max-height: min(44vh, 380px);
+  margin: 0 20px;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  list-style: none;
+}
+
+.card-color-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.card-color-row:first-child {
+  border-top: 0;
+}
+
+.card-color-row[hidden] {
+  display: none;
+}
+
+.card-color-sample {
+  display: grid;
+  place-items: center;
+  min-height: 30px;
+  border-left: 5px solid var(--sw-accent, var(--activity-card-unassigned-accent));
+  border-radius: 7px;
+  color: var(--sw-ink, var(--activity-card-unassigned-ink));
+  background: var(--sw-bg, var(--activity-card-unassigned-bg));
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.card-color-sample[data-swatch][data-swatch-b] {
+  color: var(--swatch-split-ink);
+  background: linear-gradient(100deg, var(--sw-bg) 0 50%, var(--sw-bg-b) 50% 100%);
+}
+
+.card-color-name {
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
+.card-color-name small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.card-color-swatches {
+  display: grid;
+  grid-template-columns: repeat(10, 26px);
+  gap: 5px;
+}
+
+.card-color-choice {
+  position: relative;
+  display: block;
+  width: 26px;
+  height: 26px;
+}
+
+.card-color-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.card-color-chip {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--sw-accent);
+  border-radius: 8px;
+  color: var(--sw-ink);
+  background: var(--sw-bg);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.card-color-choice input:checked + .card-color-chip {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.card-color-choice input:checked + .card-color-chip::after {
+  content: "\2713";
+}
+
+.card-color-choice input:focus-visible + .card-color-chip {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.card-color-reserved {
+  margin: 10px 20px 14px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.card-color-empty {
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.card-colors-modal .modal-footer .button:first-child {
+  margin-right: auto;
+}
+
+@media (max-width: 560px) {
+  .card-color-row {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .card-color-swatches {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(5, 40px);
+    gap: 8px;
+  }
+
+  .card-color-choice {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Leyenda de Ayuda: muestras de la gama, partida y gris reservado. */
+.legend .legend-color[data-swatch] {
+  background: var(--sw-bg);
+  box-shadow: inset 3px 0 0 var(--sw-accent);
+}
+
+.legend .legend-color[data-swatch][data-swatch-b] {
+  background: linear-gradient(100deg, var(--sw-bg) 0 50%, var(--sw-bg-b) 50% 100%);
+}
+
+.legend .legend-color.unassigned {
+  background: var(--activity-card-unassigned-bg);
+  box-shadow: inset 3px 0 0 var(--activity-card-unassigned-accent);
+}
+
+.legend .legend-title {
+  font-weight: 700;
+}
+
+/* Catálogo: el punto del responsable y la muestra del cliente siguen el modo activo. */
+html:root .responsible-type-dot[data-swatch] {
+  background: var(--sw-bg);
+  box-shadow: inset 0 0 0 2px var(--sw-accent);
+}
+
+.catalog-client-swatch {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 11px;
+  border-radius: 4px;
+  background: var(--sw-bg);
+  box-shadow: inset 3px 0 0 var(--sw-accent);
+}

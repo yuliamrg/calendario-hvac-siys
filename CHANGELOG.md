@@ -64,6 +64,46 @@ no cambian.
   funcional). La imagen se conserva localmente: la auditoría no admite PNG
   versionados.
 
+## [0.20.0-beta.2] - 2026-12-09
+
+Segunda beta de la línea `0.20.0`: agrega los **colores de tarjeta
+configurables**. Es una preferencia por navegador (`uiPreferences`): no cambian
+el esquema (4), el contrato (1), el formato de respaldo (1), la CLI ni la nube.
+Con la configuración predeterminada todo se ve exactamente igual que en
+`0.20.0-beta.1`.
+
+### Colores de tarjetas
+
+- Nuevo **Configuración > Colores de tarjetas**: elige qué categoría representa
+  el color (**Tipo de responsable**, la de siempre; **Tipo de servicio**;
+  **Estado**; **Responsable**; **Cliente**) y el color de cada valor, con una
+  gama curada de 10 colores (verde azulado y naranja originales, azul, celeste,
+  coral, magenta, rosa, turquesa, violeta y lila). Vista previa en vivo,
+  guardado al instante, buscador para listas largas y **Restablecer colores**.
+- Servicio y estado tienen un mapa fijo; responsable y cliente reciben, la primera
+  vez que se usan, el color menos usado del modo (sin repeticiones hasta 10
+  valores) y esa asignación se guarda, así que agregar gente no cambia los
+  colores ya asignados. Una tarjeta con dos o
+  más responsables se parte en diagonal con los colores de los dos primeros.
+  El gris sigue reservado para "sin responsable".
+- Cada color define relleno, texto y franja para el tema claro y el oscuro:
+  texto de 7:1 (los dos colores originales, 6,8:1) y franjas de 3:1 o más
+  contra el fondo de la celda; los siete primeros se distinguen también con
+  deuteranopía y protanopía.
+- Se aplica en las tarjetas del mes, la agenda móvil, la bandeja Pendiente, las
+  mini-tarjetas de "N por ver", el detalle y la leyenda de Ayuda.
+- Los PNG (mes, día y pendientes) usan el modo y los colores elegidos. Su
+  sección Convenciones lleva muestras de color de todos los modos, también el
+  predeterminado (nómina, contratista, mixto partido, sin responsable), en orden
+  canónico, solo con los valores presentes, sin truncar (varias líneas) y con los
+  colores del tema activo; la línea de estados del PNG del día ahora incluye
+  "En ejecución" y "No ejecutada".
+- La leyenda de Ayuda y el catálogo (puntos de Responsables, muestras de
+  Clientes) siguen el modo activo. La asignación de Responsable y Cliente se
+  calcula sobre el catálogo del cronograma actual (varios cronogramas no
+  provocan repeticiones). La preferencia no viaja en los respaldos. La leyenda dejó de decir "fondo cálido:
+  domingo/festivo" (en oscuro ya no es cálido): ahora dice "fondo distinto".
+
 ## [0.20.0-beta.1] - 2026-12-09
 
 Abre la línea `0.20.0`: release de mejora visual que culminará con colores

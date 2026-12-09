@@ -11,7 +11,8 @@ const stylePaths = [
   resolve(root, "apps", "web", "src", "styles", "responsive.css"),
   resolve(root, "apps", "web", "src", "styles", "channel-contract.css"),
   resolve(root, "apps", "web", "src", "styles", "card-scale.css"),
-  resolve(root, "apps", "web", "src", "styles", "theme-dark.css")
+  resolve(root, "apps", "web", "src", "styles", "theme-dark.css"),
+  resolve(root, "apps", "web", "src", "styles", "card-colors.css")
 ];
 const readStyles = () => stylePaths.map((path) => readFileSync(path, "utf8")).join("\n\n");
 

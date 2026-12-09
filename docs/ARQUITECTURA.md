@@ -88,7 +88,7 @@ responsabilidades viven en estas capas (la guardia las clasifica en
 | Capa (guardia) | Ruta | Contenido |
 | --- | --- | --- |
 | `web/ui` | `ui/` | Referencias al DOM (`dom-refs.js`), estado transversal (`app-state.js`), diálogos y utilidades de página (`dialogs.js`), presentación, constantes de calendario, layout de exportación, controlador de mutaciones, movimiento 3D y versión. |
-| `web/features` | `features/` | 18 módulos `createXxx(ctx)`, uno por funcionalidad (tabla siguiente). |
+| `web/features` | `features/` | 19 módulos `createXxx(ctx)`, uno por funcionalidad (tabla siguiente). |
 | `web/application` | `application/` | Comandos de caso de uso sobre el contrato. |
 | `web/import` | `import/` y fachada `importer.js` | Lectura de Excel, Base Operativa y programación. |
 | `web/persistence` | `persistence/` | IndexedDB, cola de guardado, preferencias JSON. |
@@ -143,6 +143,7 @@ dependencias por parámetro y devuelve las funciones que `app.js` necesita
 | Módulo | Responsabilidad |
 | --- | --- |
 | `theme-preferences.js` | Preferencias de vista, tema y movimiento, banco de tarjetas colapsable y normalización de textos visibles. |
+| `card-colors.js` | Colores de tarjeta configurables: diálogo de configuración, resolución del color de una actividad para los demás features y leyenda de Ayuda (lógica pura en `ui/card-colors.js`, preferencia `uiPreferences.cardColors`). |
 | `cloud-session.js` | Autenticación cloud: inicio de sesión, alta y cierre de sesión. |
 | `cloud-calendars.js` | Selector de cronogramas cloud y refresco periódico. |
 | `edit-lock.js` | Bloqueo de edición entre pestañas: reserva local, latido, canal de difusión y estado de control. |
@@ -175,7 +176,7 @@ dependencias por parámetro y devuelve las funciones que `app.js` necesita
 - Servicios compartidos y puentes hacia el contrato: `localDocumentStore`,
   `uiPreferences`, `mutateWithContract`, `mutateWithImport`, `undoLastMutation`,
   `showToast`, `importAdapter`, `lookupMaps` y `matchesActivityFilters`.
-- Los envoltorios diferidos y la instanciación ordenada de los 18 features.
+- Los envoltorios diferidos y la instanciación ordenada de los 19 features.
 
 ### Receta para añadir un módulo de feature
 
@@ -228,7 +229,7 @@ smokes de navegador descritos en [DISTRIBUCION](DISTRIBUCION.md).
   puede depender de UI, persistencia, cloud, CLI ni composición. La UI puede
   usar sus comandos sin conocer cómo se persiste el documento.
 - `WEB_VERSION` vive en `apps/web/src/ui/web-version.js` y `CLI_VERSION` en
-  `apps/cli/src/version.js`; actualmente valen `0.20.0-beta.1` (main, beta; la raíz estable
+  `apps/cli/src/version.js`; actualmente valen `0.20.0-beta.2` (main, beta; la raíz estable
   es `0.19.1`) y `0.18.0-beta.1`, independientes
   de `SCHEMA_VERSION = 4`, `CONTRACT_VERSION = 1` y backup `formatVersion = 1`.
 - `scripts/architecture-check.mjs` prohíbe Platform → Web/CLI, Web → CLI,
@@ -256,7 +257,7 @@ smokes de navegador descritos en [DISTRIBUCION](DISTRIBUCION.md).
   dependencias. Los imports locales se eliminan únicamente en el bundle inline.
 - `apps/web/src/styles.css`, `apps/web/src/styles/responsive.css` y
   `apps/web/src/styles/channel-contract.css`, `apps/web/src/styles/card-scale.css`
-  y `apps/web/src/styles/theme-dark.css` se concatenan en ese orden para
+  `apps/web/src/styles/theme-dark.css` y `apps/web/src/styles/card-colors.css` (gama de colores de tarjeta) se concatenan en ese orden para
   conservar exactamente la cascada del archivo original.
 - Una extracción debe conservar las pruebas existentes y, si crea una API pura
   nueva, añadir pruebas directas cuando aporten cobertura distinta.

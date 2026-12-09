@@ -23,7 +23,9 @@ export function createCatalogPanel({
   openQuarantineAssignDialog,
   openQuarantineDialog,
   renderResponsiblePicker,
-  showToast
+  showToast,
+  valueBadgeSwatch,
+  cardColorPreferences
 }) {
   function updateCatalogSemantics() {
     const activeTab = appState.catalogTab === "sites"
@@ -51,7 +53,9 @@ export function createCatalogPanel({
     dom.dragHint.textContent = appState.catalogTab === "sites"
       ? "Arrastra un cliente o una sede hasta un día."
       : appState.catalogTab === "responsibles"
-        ? "Los colores distinguen nómina y contratistas."
+        ? cardColorPreferences().category === "responsible"
+          ? "Cada responsable tiene su color (Configuración › Colores de tarjetas)."
+          : "Los colores distinguen nómina y contratistas."
         : "Arrastra una tarjeta del calendario hasta la zona Pendiente o un pendiente hasta una fecha.";
     dom.newQuarantineButton.hidden = appState.catalogTab !== "quarantine";
     dom.newCatalogButton.hidden = appState.catalogTab === "quarantine";
@@ -111,6 +115,13 @@ export function createCatalogPanel({
       clientRow.dataset.clientId = client.id;
       clientRow.title = "Arrastrar cliente al calendario";
       clientRow.append(createElement("span", "drag-grip", "⋮⋮"));
+      const clientSwatch = valueBadgeSwatch("client", String(client.id));
+      if (clientSwatch) {
+        const swatch = createElement("i", "catalog-client-swatch");
+        swatch.dataset.swatch = clientSwatch;
+        swatch.setAttribute("aria-hidden", "true");
+        clientRow.append(swatch);
+      }
       clientRow.append(createElement("span", "", client.name));
       const editClient = createElement("button", "mini-edit", "✎");
       editClient.type = "button";
@@ -169,7 +180,10 @@ export function createCatalogPanel({
     for (const responsible of responsibles) {
       const row = createElement("div", "responsible-row");
       const contractorClass = responsible.responsibleType === "contractor" ? "contractor" : "";
-      row.append(createElement("span", ("responsible-type-dot " + contractorClass).trim()));
+      const dot = createElement("span", ("responsible-type-dot " + contractorClass).trim());
+      const dotSwatch = valueBadgeSwatch("responsible", String(responsible.id));
+      if (dotSwatch) dot.dataset.swatch = dotSwatch;
+      row.append(dot);
       const main = createElement("span", "catalog-main");
       main.append(createElement("strong", "", (responsible.favorite ? "★ " : "") + responsible.name));
       main.append(createElement("small", "", [

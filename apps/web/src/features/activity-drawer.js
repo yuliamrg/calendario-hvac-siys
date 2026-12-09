@@ -21,6 +21,8 @@ import { buildActivityPresentation } from "../ui/activity-presentation.js";
 // las acciones de fecha, Pendiente y el reordenamiento.
 export function createActivityDrawer({
   buildActivityCard,
+  responsibleChipSwatch,
+  valueBadgeSwatch,
   calendarActivitiesForDate,
   applyActivityReorder,
   exportDayImage,
@@ -198,12 +200,17 @@ export function createActivityDrawer({
     const body = createElement("div", "detail-grid activity-detail-grid");
     const badgeRow = createElement("div", "responsible-chips");
     const statusBadge = createElement("span", `status-badge ${activity.status}`);
+    const statusSwatch = valueBadgeSwatch("status", activity.status);
+    if (statusSwatch) statusBadge.dataset.swatch = statusSwatch;
     statusBadge.append(
       statusIconElement(activity.status),
       document.createTextNode(presentation.status.label)
     );
     badgeRow.append(statusBadge);
-    badgeRow.append(createElement("span", "service-badge", SERVICE_SHORT_LABELS[activity.serviceType] ?? activity.serviceType));
+    const serviceBadge = createElement("span", "service-badge", SERVICE_SHORT_LABELS[activity.serviceType] ?? activity.serviceType);
+    const serviceSwatch = valueBadgeSwatch("serviceType", activity.serviceType);
+    if (serviceSwatch) serviceBadge.dataset.swatch = serviceSwatch;
+    badgeRow.append(serviceBadge);
     if (activity.history?.some((item) => item.action === "rescheduled")) {
       badgeRow.append(createElement("span", "chip", "↪ Reprogramada"));
     }
@@ -215,7 +222,14 @@ export function createActivityDrawer({
         : "Sin fecha · Pendiente"
     ));
     body.append(detailItem("Bandeja", PLANNING_BUCKETS[activity.planningBucket ?? "calendar"]));
-    body.append(detailItem("Cliente", client?.name));
+    const clientSwatch = client ? valueBadgeSwatch("client", client.id) : null;
+    if (clientSwatch) {
+      const clientChip = createElement("span", "chip", client.name);
+      clientChip.dataset.swatch = clientSwatch;
+      body.append(detailItem("Cliente", clientChip));
+    } else {
+      body.append(detailItem("Cliente", client?.name));
+    }
     body.append(detailItem("Sede", site?.name));
     body.append(detailItem("Ciudad", activity.city || site?.city));
 
@@ -223,8 +237,10 @@ export function createActivityDrawer({
     if (!presentation.responsibles.entries.length) responsibleChips.append(createElement("span", "chip", "Sin responsable"));
     for (const responsible of presentation.responsibles.entries) {
       const catalogResponsible = maps.responsibles.get(responsible.id) ?? maps.responsibles.get(String(responsible.id));
+      const chipSwatch = responsibleChipSwatch(responsible);
       const typeClass = responsible.visualVariant === "contractor" ? "contractor" : "payroll";
-      const chip = createElement("span", `chip ${typeClass}`, responsible.name);
+      const chip = createElement("span", chipSwatch ? "chip" : `chip ${typeClass}`, responsible.name);
+      if (chipSwatch) chip.dataset.swatch = chipSwatch;
       chip.title = [RESPONSIBLE_TYPES[responsible.responsibleType], catalogResponsible?.baseCity, catalogResponsible?.company]
         .filter(Boolean)
         .join(" · ");
