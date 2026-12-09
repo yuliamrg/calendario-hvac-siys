@@ -12,24 +12,20 @@ function state(overrides = {}) {
     catalogCollapsed: false,
     isMobileLayout: false,
     catalogMobileOpen: false,
-    motionEnabled: false,
-    prefersReducedMotion: false,
     hasEditControl: true,
     ...overrides
   };
 }
 
-test("deriveViewClasses maps desktop, motion and access state", () => {
+test("deriveViewClasses maps desktop and access state", () => {
   assert.deepEqual(
     deriveViewClasses(state({
       catalogCollapsed: true,
-      motionEnabled: true,
       hasEditControl: false
     })),
     {
       [VIEW_CLASSES.catalogCollapsed]: true,
       [VIEW_CLASSES.catalogMobileOpen]: false,
-      [VIEW_CLASSES.motionEnhanced]: true,
       [VIEW_CLASSES.readOnly]: true
     }
   );
@@ -53,11 +49,10 @@ test("deriveViewClasses prevents desktop and mobile catalog flags from overlappi
   );
 });
 
-test("deriveViewClasses respects reduced motion", () => {
-  assert.equal(
-    deriveViewClasses(state({ motionEnabled: true, prefersReducedMotion: true }))[VIEW_CLASSES.motionEnhanced],
-    false
-  );
+test("una preferencia motion heredada se ignora sin errores ni clases", () => {
+  const classes = deriveViewClasses(state({ motion: true, motionEnabled: true }));
+  assert.equal("motion-enhanced" in classes, false);
+  assert.equal(Object.hasOwn(VIEW_CLASSES, "motionEnhanced"), false);
 });
 
 test("applyViewClasses applies every projected class and returns the projection", () => {
@@ -66,7 +61,6 @@ test("applyViewClasses applies every projected class and returns the projection"
   const classes = deriveViewClasses(state({
     isMobileLayout: true,
     catalogMobileOpen: true,
-    motionEnabled: true,
     hasEditControl: false
   }));
 
@@ -78,7 +72,6 @@ test("empty state has safe defaults", () => {
   assert.deepEqual(deriveViewClasses(), {
     [VIEW_CLASSES.catalogCollapsed]: false,
     [VIEW_CLASSES.catalogMobileOpen]: false,
-    [VIEW_CLASSES.motionEnhanced]: false,
     [VIEW_CLASSES.readOnly]: false
   });
 });

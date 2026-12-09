@@ -20,15 +20,12 @@ export function createThemePreferences({
       catalogCollapsed: prefs.catalogCollapsed === true,
       isMobileLayout: compactLayoutQuery?.matches ?? false,
       catalogMobileOpen: document.body.classList.contains("catalog-mobile-open"),
-      motionEnabled: prefs.motion === true,
-      prefersReducedMotion: window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true,
       hasEditControl: appState.hasEditControl
     };
   }
 
   function applyViewState() {
     const classes = applyViewClasses(document.body, deriveViewClasses(readViewState()));
-    globalThis.calendaryThreeMotion?.setEnabled(classes["motion-enhanced"]);
     return classes;
   }
 
@@ -96,32 +93,9 @@ export function createThemePreferences({
     event.preventDefault();
     const selected = dom.themeForm.querySelector('input[name="themeMode"]:checked')?.value ?? "system";
     uiPreferences.update({ theme: selected });
-    uiPreferences.update({ motion: dom.motionEnabled.checked });
     applyThemePreference();
-    applyMotionPreference();
     closeDialog("themeDialog");
     showToast(`Tema ${selected === "system" ? "del sistema" : selected === "dark" ? "oscuro" : "claro"} aplicado.`);
-  }
-
-  function motionPreference() {
-    return uiPreferences.read().motion === true;
-  }
-
-  function applyMotionPreference() {
-    const prefs = uiPreferences.read();
-    applyViewState();
-    if (dom.motionEnabled) dom.motionEnabled.checked = prefs.motion === true;
-    if (dom.motionButton) {
-      dom.motionButton.setAttribute("aria-pressed", String(prefs.motion === true));
-      dom.motionButton.querySelector("strong").textContent = `Animaciones visuales: ${prefs.motion === true ? "activas" : "inactivas"}`;
-    }
-  }
-
-  function toggleMotionPreference() {
-    const next = !motionPreference();
-    uiPreferences.update({ motion: next });
-    applyMotionPreference();
-    showToast(next ? "Animaciones visuales activadas." : "Animaciones visuales desactivadas.");
   }
 
   function normalizationCandidate(value, maxLength) {
@@ -192,8 +166,6 @@ export function createThemePreferences({
     applyThemePreference,
     cycleThemePreference,
     handleThemeSubmit,
-    applyMotionPreference,
-    toggleMotionPreference,
     updateNormalizationPreview,
     openNormalizeTextDialog,
     handleNormalizeTextSubmit

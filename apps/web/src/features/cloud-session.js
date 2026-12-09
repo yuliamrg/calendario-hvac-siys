@@ -1,6 +1,6 @@
 import { dom } from "../ui/dom-refs.js";
 import { appState } from "../ui/app-state.js";
-import { showFormErrors, updateMotionSuspension } from "../ui/dialogs.js";
+import { showFormErrors } from "../ui/dialogs.js";
 
 // Autenticación cloud (inicio de sesión, alta y cierre de sesión). El estado del
 // diálogo y el waiter pendiente viven en la clausura; app.js sólo aporta el toast.
@@ -27,7 +27,6 @@ export function createCloudSession({ showToast }) {
     showFormErrors(dom.cloudAuthErrors, message ? [message] : []);
     dom.cloudAuthDialog.hidden = false;
     if (!dom.cloudAuthDialog.open) dom.cloudAuthDialog.showModal();
-    updateMotionSuspension();
     window.setTimeout(() => dom.cloudAuthEmail.focus(), 0);
   }
 
@@ -64,7 +63,6 @@ export function createCloudSession({ showToast }) {
       const waiter = cloudAuthWaiter;
       cloudAuthWaiter = null;
       dom.cloudAuthDialog.close();
-      updateMotionSuspension();
       waiter?.resolve(result.session);
     } catch (error) {
       showFormErrors(dom.cloudAuthErrors, [error.message]);

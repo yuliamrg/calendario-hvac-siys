@@ -1,11 +1,6 @@
 import { dom } from "./dom-refs.js";
 import { createElement, setChildren } from "./presentation.js";
 
-export function updateMotionSuspension() {
-  const modalOpen = Boolean(document.querySelector("dialog[open]"));
-  globalThis.calendaryThreeMotion?.setSuspended(modalOpen || document.hidden);
-}
-
 export function showFormErrors(container, errors) {
   if (!errors.length) {
     container.hidden = true;
@@ -54,13 +49,11 @@ export async function sha256Hex(arrayBuffer) {
 export function closeDialog(id) {
   const dialog = dom[id];
   if (dialog?.open) dialog.close();
-  updateMotionSuspension();
 }
 
 export function openDialog(id) {
   const dialog = dom[id];
   if (!dialog.open) dialog.showModal();
-  updateMotionSuspension();
 }
 
 export function focusReferenceFor(element) {
@@ -107,7 +100,6 @@ export function openMobileMonthPicker() {
   dom.mobileMonthGridHost.append(dom.monthGridWrap);
   dom.mobileMonthTitle.textContent = dom.monthTitle.textContent;
   if (!dom.mobileMonthDialog.open) dom.mobileMonthDialog.showModal();
-  updateMotionSuspension();
 }
 
 export function closeMobileMonthPicker({ restoreFocus = true } = {}) {
@@ -115,6 +107,5 @@ export function closeMobileMonthPicker({ restoreFocus = true } = {}) {
     dom.calendarPanel.insertBefore(dom.monthGridWrap, dom.mobileAgenda);
   }
   if (dom.mobileMonthDialog.open) dom.mobileMonthDialog.close();
-  updateMotionSuspension();
   if (restoreFocus) dom.mobileMonthButton.focus();
 }

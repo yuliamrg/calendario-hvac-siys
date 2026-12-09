@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 const stylesPath = fileURLToPath(new URL("../apps/web/src/styles.css", import.meta.url));
 const themeDarkPath = fileURLToPath(new URL("../apps/web/src/styles/theme-dark.css", import.meta.url));
 const channelContractPath = fileURLToPath(new URL("../apps/web/src/styles/channel-contract.css", import.meta.url));
+const responsivePath = fileURLToPath(new URL("../apps/web/src/styles/responsive.css", import.meta.url));
 const styles = readFileSync(stylesPath, "utf8");
+const responsive = readFileSync(responsivePath, "utf8");
 const channelContract = readFileSync(channelContractPath, "utf8");
 const themeDark = readFileSync(themeDarkPath, "utf8");
 
@@ -41,5 +43,6 @@ test("el indicador play tiene una sola geometría y sigue centrado por la bander
 test("se conservan overflow, reprogramadas y reduced motion", () => {
   assert.match(styles, /\.activity-card\.quarantine-card\s*\{[\s\S]*?overflow:\s*visible;/);
   assert.match(styles, /\.rescheduled-indicator\s*\{/);
-  assert.match(styles, /@media\s*\(prefers-reduced-motion:\s*no-preference\)/);
+  assert.match(responsive, /@media\s*\(prefers-reduced-motion:\s*no-preference\)/);
+  assert.match(responsive, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 });

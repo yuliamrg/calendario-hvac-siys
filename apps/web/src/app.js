@@ -63,8 +63,7 @@ import {
   openDialog,
   openMobileMonthPicker,
   showFormErrors,
-  toggleMobileMore,
-  updateMotionSuspension
+  toggleMobileMore
 } from "./ui/dialogs.js";
 import { createIndexedDocumentStore } from "./persistence/indexed-document-store.js";
 import { createBeforeUnloadGuard, createSaveQueue } from "./persistence/save-queue.js";
@@ -124,8 +123,6 @@ const {
   applyThemePreference,
   cycleThemePreference,
   handleThemeSubmit,
-  applyMotionPreference,
-  toggleMotionPreference,
   updateNormalizationPreview,
   openNormalizeTextDialog,
   handleNormalizeTextSubmit
@@ -876,7 +873,6 @@ function bindPrimaryActionEvents() {
   dom.helpButton.addEventListener("click", () => openDialog("helpDialog"));
   dom.calendarSettingsButton.addEventListener("click", openCalendarSettingsDialog);
   dom.themeButton.addEventListener("click", cycleThemePreference);
-  dom.motionButton.addEventListener("click", toggleMotionPreference);
   bindCardColorEvents();
   dom.themeForm.addEventListener("submit", handleThemeSubmit);
   dom.dayExportForm.addEventListener("submit", handleDayExportSubmit);
@@ -1017,7 +1013,6 @@ function bindGlobalInteractionEvents() {
     }
   });
   for (const dialog of document.querySelectorAll("dialog")) {
-    dialog.addEventListener("close", updateMotionSuspension);
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog) {
         const rectangle = dialog.getBoundingClientRect();
@@ -1044,8 +1039,6 @@ function bindGlobalInteractionEvents() {
   systemThemeQuery?.addEventListener("change", () => {
     if (themePreference() === "system") applyThemePreference();
   });
-  window.matchMedia?.("(prefers-reduced-motion: reduce)")?.addEventListener("change", applyMotionPreference);
-  document.addEventListener("visibilitychange", updateMotionSuspension);
   compactLayoutQuery?.addEventListener("change", () => {
     if (!compactLayoutQuery.matches && dom.mobileMonthDialog.open) {
       closeMobileMonthPicker({ restoreFocus: false });
@@ -1150,7 +1143,6 @@ async function initialize() {
   bindEvents();
   applyCatalogPreference();
   applyThemePreference();
-  applyMotionPreference();
   appState.appDocument = await loadInitialDocument();
   if (CLOUD_MODE && appState.storageAvailable) {
     const canEdit = appState.cloudPersistence?.canEdit() ?? false;
