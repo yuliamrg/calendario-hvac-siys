@@ -299,7 +299,7 @@
     border-right: 1px solid var(--line);
     box-shadow: 18px 0 44px rgba(0, 0, 0, 0.35);
     transform: translateX(-105%);
-    transition: transform 180ms ease;
+    transition: transform var(--motion-base) var(--ease-standard);
   }
 
   body.catalog-mobile-open .catalog-panel {
@@ -626,7 +626,14 @@
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(var(--dist-sm));
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--dist-sm)));
   }
 }
 
@@ -670,6 +677,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+
   *,
   *::before,
   *::after {

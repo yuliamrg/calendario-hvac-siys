@@ -264,8 +264,8 @@ html:root .service-badge[data-swatch] {
 }
 
 .card-color-choice input:focus-visible + .card-color-chip {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .card-color-reserved {

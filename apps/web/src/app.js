@@ -621,12 +621,20 @@ function showToast(message, { type = "normal", undo = false, duration = 5000 } =
     undoButton.type = "button";
     undoButton.addEventListener("click", () => {
       undoLastMutation();
-      toast.remove();
+      dismissToast(toast);
     });
     toast.append(undoButton);
   }
   dom.toastRegion.append(toast);
-  window.setTimeout(() => toast.remove(), duration);
+  window.setTimeout(() => dismissToast(toast), duration);
+}
+
+// Salida del aviso: fundido corto (clase `leaving`) y luego se retira del DOM.
+const TOAST_EXIT_MS = 120;
+function dismissToast(toast) {
+  if (!toast.isConnected || toast.classList.contains("leaving")) return;
+  toast.classList.add("leaving");
+  window.setTimeout(() => toast.remove(), TOAST_EXIT_MS);
 }
 
 function importAdapter(workingDocument, payload, options = {}) {

@@ -457,8 +457,17 @@ export function createCalendarView({
     appState.appDocument.settings.currentDate = toISODate(date);
     appState.mobileAgendaDate = appState.appDocument.settings.currentDate;
     renderCalendar();
+    fadeInCalendarGrid();
     renderHolidayDialogIfOpen();
     scheduleSave();
+  }
+
+  // Fundido corto del contenido de la rejilla al cambiar de mes (solo opacidad; sin escalonado).
+  // La duración sale del token --motion-fast: con prefers-reduced-motion vale 0 ms y no anima.
+  function fadeInCalendarGrid() {
+    const duration = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--motion-fast"));
+    if (!(duration > 0) || typeof dom.calendarGrid.animate !== "function") return;
+    dom.calendarGrid.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration, easing: "cubic-bezier(0.2, 0, 0, 1)" });
   }
 
   return {

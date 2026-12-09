@@ -221,8 +221,8 @@ html[data-channel="stable"] .form-errors {
 
 html[data-channel="beta"] .catalog-list[role="tabpanel"]:focus-visible,
 html[data-channel="stable"] .catalog-list[role="tabpanel"]:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: -3px;
+  outline: var(--focus-ring-width) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 html[data-channel="beta"] .storage-banner.compact-status,
