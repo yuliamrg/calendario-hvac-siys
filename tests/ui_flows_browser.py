@@ -1230,6 +1230,16 @@ def flow_18_colores_de_tarjetas(f: Flow):
     p.evaluate("() => { document.documentElement.dataset.theme = 'dark'; }")
     assert computed_background(p, a1) == rgb_text("#5fa1f3")
     assert computed_background(p, a2) == rgb_text("#af92eb")
+    # impresion: aunque la pantalla este en oscuro, las tarjetas salen con la variante clara
+    p.emulate_media(media="print")
+    assert computed_background(p, a1) == rgb_text("#75aef5"), "impresion: la tarjeta no usa la variante clara"
+    assert computed_background(p, a2) == rgb_text("#b9a2ee")
+    p.emulate_media(media="screen")
+    # el PNG sigue al tema: en oscuro usa los rellenos oscuros de la gama
+    _, month_dark = grab(f, share(f, "exportImageButton"))
+    image_dark = png_info(month_dark)["image"]
+    assert count_color(image_dark, (0x1C, 0x2F, 0x46)) > 0, "PNG oscuro sin relleno azul oscuro"
+    assert count_color(image_dark, (0xE1, 0xED, 0xFD)) == 0, "PNG oscuro con relleno claro"
     p.evaluate("() => { document.documentElement.dataset.theme = 'light'; }")
     # --- PNG del mes, del dia y de pendientes con los colores del usuario
     _, month = grab(f, share(f, "exportImageButton"))
@@ -1238,6 +1248,7 @@ def flow_18_colores_de_tarjetas(f: Flow):
     assert count_color(image, (0xF0, 0xEB, 0xFB)) > 0, "falta el relleno violeta (correctivo)"
     assert count_color(image, (0xE6, 0xF1, 0xEF)) > 0, "falta el relleno verde azulado (diagnostico)"
     assert count_color(image, ORANGE) == 0, "el PNG conserva el naranja de contratista"
+    assert count_color(image, (0xE1, 0xED, 0xFD)) != count_color(image_dark, (0xE1, 0xED, 0xFD))
     f.open_menu("Compartir")
     p.locator("#exportDayImageButton").click()
     expect(p.locator("#dayExportDialog")).to_be_visible(timeout=T)
@@ -1254,6 +1265,28 @@ def flow_18_colores_de_tarjetas(f: Flow):
     expect(p.locator("#cardColorValues .card-color-row")).to_have_count(2, timeout=T)
     expect(f.card("a5")).to_have_attribute("data-swatch-b", re.compile(r".+"), timeout=T)
     assert "linear-gradient" in p.eval_on_selector(a5, "e => getComputedStyle(e).backgroundImage")
+    # catalogo: el punto de cada persona usa su color asignado y distinto
+    close_card_colors(f)
+    p.locator("#responsiblesTab").click()
+    dots = p.eval_on_selector_all("#catalogList .responsible-type-dot", "els => els.map(e => e.dataset.swatch)")
+    assert len(dots) == 2 and all(dots) and len(set(dots)) == 2, dots
+    # Ayuda: leyenda con las muestras del cronograma, ordenadas por nombre
+    f.open_menu("Configuración")
+    p.locator("#helpButton").click()
+    expect(p.locator("#helpDialog")).to_be_visible(timeout=T)
+    legend_text = p.locator("#cardColorLegend").inner_text()
+    assert legend_text.index("Luis Torres") < legend_text.index("María Núñez"), legend_text
+    assert p.locator("#cardColorLegend .legend-color[data-swatch]").count() == 2
+    p.locator('#helpDialog [data-close-dialog="helpDialog"]').last.click()
+    open_card_colors(f)
+    # cliente: muestra de color en cada cliente de la pestaña Clientes y sedes
+    p.select_option("#cardColorCategory", "client")
+    close_card_colors(f)
+    p.locator("#sitesTab").click()
+    swatches = p.eval_on_selector_all("#catalogList .catalog-client-swatch", "els => els.map(e => e.dataset.swatch)")
+    assert len(swatches) == 2 and len(set(swatches)) == 2, swatches
+    open_card_colors(f)
+    p.select_option("#cardColorCategory", "responsible")
     expect(f.card("a1")).to_have_attribute("data-swatch", re.compile(r".+"))
     assert f.card("a1").get_attribute("data-swatch-b") is None
     # --- restablecer: vuelve exactamente al estado de hoy
@@ -1272,6 +1305,28 @@ def flow_18_colores_de_tarjetas(f: Flow):
     _, month_default = grab(f, share(f, "exportImageButton"))
     image_default = png_info(month_default)["image"]
     assert count_color(image_default, TEAL) > 0 and count_color(image_default, ORANGE) > 0
+    # --- "Borrar datos" con preferencias visuales: los colores vuelven al predeterminado,
+    # y la copia de respaldo no lleva la preferencia (es por navegador)
+    open_card_colors(f)
+    p.select_option("#cardColorCategory", "serviceType")
+    close_card_colors(f)
+    assert stored_card_colors(p)["category"] == "serviceType"
+    if p.locator("#accessBanner").is_visible():  # tras recargar, otra pestana aun figura como editora
+        p.locator("#takeControlButton").click()
+        expect(p.locator("#accessBanner")).not_to_be_visible(timeout=T)
+    f.open_menu("Gestionar")
+    p.locator("#resetDataButton").click()
+    expect(p.locator("#resetDataDialog")).to_be_visible(timeout=T)
+    p.fill("#resetConfirmation", "REINICIAR")
+    if not p.locator("#resetPreferences").is_checked():
+        p.locator("#resetPreferences").check()
+    with p.expect_download(timeout=T) as dl:
+        p.locator("#resetDataForm button[type=submit]").click()
+    assert b"cardColors" not in Path(dl.value.path()).read_bytes(), "la copia de respaldo lleva la preferencia"
+    expect(p.locator("#resetDataDialog")).not_to_be_visible(timeout=T)
+    assert stored_card_colors(p) is None
+    open_card_colors(f)
+    expect(p.locator("#cardColorCategory")).to_have_value("responsibleType")
 
 
 def diff_artifact_dirs(dir_a: Path, dir_b: Path) -> dict:
