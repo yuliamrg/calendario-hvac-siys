@@ -10,7 +10,7 @@ const exists = (path) => stat(path).then(() => true, () => false);
 
 async function createFixture() {
   const fixture = await mkdtemp(join(tmpdir(), "siys-build-guard-"));
-  for (const path of ["apps/web", "packages/platform", "node_modules/three/build"]) {
+  for (const path of ["apps/web", "packages/platform"]) {
     await cp(resolve(root, path), join(fixture, path), { recursive: true });
   }
   await mkdir(join(fixture, "scripts"));

@@ -24,7 +24,6 @@ export const applicationModulePaths = Object.freeze([
   "packages/platform/src/domain/calendar-enums.js",
   "packages/platform/src/domain/activity-order.js",
   "packages/platform/src/domain/activity-filters.js",
-  "apps/web/src/ui/three-motion.js",
   "apps/web/src/ui/web-version.js",
   "packages/platform/src/domain/import-merge.js",
   "packages/platform/src/domain/backup-merge.js",
@@ -89,7 +88,6 @@ const stylePaths = [
 const paths = {
   template: resolve(root, webSourceRoot, "index.template.html"),
   vendor: resolve(root, WORKSPACES.web.directory, "vendor", "xlsx.full.min.js"),
-  three: resolve(root, "node_modules", "three", "build", "three.cjs"),
   license: resolve(root, WORKSPACES.web.directory, "vendor", "LICENSE.txt"),
   notice: resolve(root, WORKSPACES.web.directory, "vendor", "NOTICE.txt"),
   brandIcon: resolve(root, webSourceRoot, "assets", "siys-sync-icon.svg"),
@@ -240,12 +238,11 @@ export async function build({ allowNoCloud = allowNoCloudRequested() } = {}) {
   const pagesOutput = resolve(outputDir, "index.html");
   await assertApplicationModuleManifest();
 
-  const [template, styles, applicationModules, vendor, threeModule, license, notice, brandIcon] = await Promise.all([
+  const [template, styles, applicationModules, vendor, license, notice, brandIcon] = await Promise.all([
     readFile(paths.template, "utf8"),
     Promise.all(stylePaths.map((path) => readFile(path, "utf8"))),
     Promise.all(applicationModulePaths.map((modulePath) => readFile(resolve(root, modulePath), "utf8"))),
     readFile(paths.vendor, "utf8"),
-    readFile(paths.three, "utf8"),
     readFile(paths.license, "utf8"),
     readFile(paths.notice, "utf8"),
     readFile(paths.brandIcon)
@@ -273,10 +270,6 @@ SheetJS Community Edition 0.20.3
 ${notice.replaceAll("--", "—")}
 
 ${license.replaceAll("--", "—")}
-
-Three.js 0.185.1
-Copyright © 2010-2026 three.js authors
-Released under the MIT License: https://github.com/mrdoob/three.js/blob/dev/LICENSE
 -->`;
 
   const stripModuleLinks = (source, modulePath) => {
@@ -300,15 +293,10 @@ Released under the MIT License: https://github.com/mrdoob/three.js/blob/dev/LICE
   };
   const escapeInlineScript = (source) => source.replace(/<\/script/gi, "<\\/script");
   const escapeInlineStyle = (source) => source.replace(/<\/style/gi, "<\\/style");
-  const exposeThreeGlobal = (source) => `(function () {
-  const exports = {};
-${source.replace(/ +\t/g, "\t")}
-  globalThis.THREE = exports;
-})();`;
   const appBundle = applicationModules
     .map((source, index) => stripModuleLinks(source, applicationModulePaths[index]))
     .join("\n\n");
-  const vendorBundle = `${vendor}\n${exposeThreeGlobal(threeModule)}`;
+  const vendorBundle = vendor;
   const syntaxCheck = spawnSync(process.execPath, ["--input-type=module", "--check", "-"], {
     input: appBundle,
     encoding: "utf8"

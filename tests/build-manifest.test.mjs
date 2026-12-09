@@ -44,8 +44,7 @@ test("el manifiesto cubre el grafo de app.js con orden dependency-first a travé
   );
 
   const discovered = await discoverApplicationModules();
-  assert.equal(discovered.modules.includes("apps/web/src/ui/three-motion.js"), false);
-  assert.equal(applicationModulePaths.includes("apps/web/src/ui/three-motion.js"), true);
+  assert.equal(applicationModulePaths.some((path) => /three/i.test(path)), false);
   assert.equal(
     discovered.modules.includes("packages/platform/src/supabase/transport.js"),
     true,
