@@ -1,7 +1,9 @@
 # SIYS Sync
 
 Platform Architecture V2 está completa: identidades, estructura física y
-releases independientes. SIYS Sync Web `0.19.1` promueve la beta certificada
+releases independientes. SIYS Sync Web `0.20.0-beta.1` (en `main`, beta) rediseña
+el modo oscuro (tema G3 · Barra de marca) y hace que las tarjetas del mes
+escalen con el zoom; la versión estable vigente es `0.19.1`, que promueve la beta certificada
 `0.19.1-beta.1`, con correcciones compatibles para acceso a Configuración/Ayuda
 en móvil horizontal y rendimiento de catálogos de filtros grandes. Conserva la
 confirmación por generación, protección de salida interactiva y respaldo manual
@@ -22,7 +24,7 @@ Supabase permanece como backend compartido, sin cambios.
 
 Los tags históricos son inmutables. El tag certificado `web-v0.19.1` identifica
 la release Web estable y `stable-version.txt` lo señala. La raíz estable y
-`/beta/` sirven `0.19.1` hasta que empiece otra línea beta. No se crea una
+`/beta/` sirven `0.19.1` hasta que se publique `0.20.0-beta.1`. No se crea una
 GitHub Release para Web.
 
 Para instalar CLI, descargue `calendary-cli-0.18.0-beta.1.zip` de su

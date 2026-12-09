@@ -1,7 +1,7 @@
 # Modelo de datos y estados — esquema 4
 
 Web y CLI tienen identidades independientes, `WEB_VERSION` y `CLI_VERSION`,
-actualmente `0.19.1` en `main` y estable, y `0.18.0-beta.1`. La raíz pública
+actualmente `0.20.0-beta.1` en `main` (beta; la raíz estable es `0.19.1`) y `0.18.0-beta.1`. La raíz pública
 señala `web-v0.19.1` mediante `stable-version.txt`.
 La raíz es
 orquestación privada sin versión y cada producto usa sus tags
@@ -86,7 +86,7 @@ calendarMeta contiene únicamente:
 El valor inicial de revision es 0. `document.appVersion` es metadato legado
 opaco, no compatibilidad de documento/backend, productor ni último escritor.
 `createDefaultDocument(today, now, { appVersion })` acepta un valor explícito;
-Web aporta `WEB_VERSION = "0.19.1"` para documentos nuevos en `main`.
+Web aporta `WEB_VERSION = "0.20.0-beta.1"` para documentos nuevos en `main`.
 Sin valor, o con metadato histórico ausente/inválido al sanear, se conserva la forma con
 `appVersion: ""`, sin inventar una release. Valores históricos válidos se sanean
 y conservan. La compatibilidad depende de `schemaVersion = 4`.

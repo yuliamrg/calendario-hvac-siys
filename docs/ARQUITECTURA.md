@@ -228,8 +228,8 @@ smokes de navegador descritos en [DISTRIBUCION](DISTRIBUCION.md).
   puede depender de UI, persistencia, cloud, CLI ni composición. La UI puede
   usar sus comandos sin conocer cómo se persiste el documento.
 - `WEB_VERSION` vive en `apps/web/src/ui/web-version.js` y `CLI_VERSION` en
-  `apps/cli/src/version.js`; actualmente valen `0.19.1` (estable en la raíz y
-  main) y `0.18.0-beta.1`, independientes
+  `apps/cli/src/version.js`; actualmente valen `0.20.0-beta.1` (main, beta; la raíz estable
+  es `0.19.1`) y `0.18.0-beta.1`, independientes
   de `SCHEMA_VERSION = 4`, `CONTRACT_VERSION = 1` y backup `formatVersion = 1`.
 - `scripts/architecture-check.mjs` prohíbe Platform → Web/CLI, Web → CLI,
   CLI → Web, imports `node:` en dominio/núcleo/contrato y constantes de release
@@ -255,7 +255,8 @@ smokes de navegador descritos en [DISTRIBUCION](DISTRIBUCION.md).
 - El orden de `applicationModulePaths` en `scripts/build.mjs` sigue el grafo de
   dependencias. Los imports locales se eliminan únicamente en el bundle inline.
 - `apps/web/src/styles.css`, `apps/web/src/styles/responsive.css` y
-  `apps/web/src/styles/channel-contract.css` se concatenan en ese orden para
+  `apps/web/src/styles/channel-contract.css`, `apps/web/src/styles/card-scale.css`
+  y `apps/web/src/styles/theme-dark.css` se concatenan en ese orden para
   conservar exactamente la cascada del archivo original.
 - Una extracción debe conservar las pruebas existentes y, si crea una API pura
   nueva, añadir pruebas directas cuando aporten cobertura distinta.

@@ -86,8 +86,13 @@ roles, no introducir colores literales sin justificación.
 | Error | `#f9dddd` / `#8d2b2b` | errores y estados no ejecutados |
 
 Las tarjetas beta usan roles semánticos separados para nómina, contratista,
-mixta y sin responsable. En modo oscuro cada fondo cambia a una superficie
-oscura con texto claro; no se reutilizan los colores pastel del modo claro.
+mixta y sin responsable. En modo oscuro (tema G3 · Barra de marca) las
+tarjetas son sólidas y vivas (teal, naranja y gris) con texto oscuro, sobre
+superficies neutras; la barra superior y los encabezados de semana usan el verde
+SIYS oscuro. No se reutilizan los colores pastel del modo claro. Los temas
+alternativos se conservan en [temas/](design/temas/README.md). Con zoom del
+navegador, la rejilla de mes escala las tarjetas (`styles/card-scale.css`):
+la letra crece y el título admite dos líneas.
 Los campos del detalle usan separación por línea y espacio, no una caja de
 fondo por cada dato.
 

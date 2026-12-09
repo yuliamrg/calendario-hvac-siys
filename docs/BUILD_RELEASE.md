@@ -2,7 +2,7 @@
 
 Platform Architecture V2 está completa. La raíz privada no tiene versión:
 orquesta scripts, npm workspaces, bin y Node >=20. Las autoridades son
-`apps/web/package.json` + `WEB_VERSION` (`0.19.1` estable en main y la raíz) y
+`apps/web/package.json` + `WEB_VERSION` (`0.20.0-beta.1` en main; la raíz estable sigue en `0.19.1`) y
 `apps/cli/package.json` + `CLI_VERSION` (`0.18.0-beta.1`). Platform es `0.0.0`
 interno. Schema 4, Contract 1, backup formatVersion 1 y Supabase no cambian.
 
@@ -58,8 +58,9 @@ simulada de `apps/web/src/ui/export-layout.js`.
 El comando `npm run build` ejecuta `scripts/build.mjs` y:
 
 1. lee `apps/web/src/index.template.html`, los estilos
-   `apps/web/src/styles.css`, `apps/web/src/styles/responsive.css` y
-   `apps/web/src/styles/channel-contract.css`;
+   `apps/web/src/styles.css`, `apps/web/src/styles/responsive.css`,
+   `apps/web/src/styles/channel-contract.css`, `apps/web/src/styles/card-scale.css`
+   y `apps/web/src/styles/theme-dark.css`;
 2. incluye localmente `apps/web/vendor/xlsx.full.min.js`,
    `node_modules/three/build/three.cjs`, `apps/web/vendor/LICENSE.txt`,
    `apps/web/vendor/NOTICE.txt` y `apps/web/src/assets/siys-sync-icon.svg`;
@@ -98,7 +99,7 @@ indicar explícitamente el tag y `--require-stable-tag` comprueba el puntero.
 Los aliases históricos anteriores a workspaces se leen en sus rutas originales.
 
 Pages se ejecuta con push a `main`: la raíz se construye desde el tag
-`web-v0.19.1` señalado por `stable-version.txt` y `/beta/` desde main `0.19.1`.
+`web-v0.19.1` señalado por `stable-version.txt` y `/beta/` desde main `0.20.0-beta.1`.
 Las copias del HTML estable a Pages se comparan byte a byte. Los tags no disparan
 builds ni GitHub Releases; no hay Web GitHub Release.
 
