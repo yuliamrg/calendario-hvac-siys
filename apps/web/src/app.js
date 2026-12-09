@@ -75,6 +75,7 @@ const DATABASE_NAME = RUNTIME_CHANNEL === "beta"
   : "calendario-hvac-siys";
 const DATABASE_VERSION = 1;
 const DOCUMENT_STORE = "documents";
+const GLOBAL_SEARCH_DEBOUNCE_MS = 140;
 const STABLE_LOCAL_MIGRATION_KEY = "siys-sync-stable-local-migration:v1";
 const SUPABASE_CONFIG = globalThis.__SIYS_SUPABASE_CONFIG__ ?? {
   enabled: false,
@@ -917,7 +918,24 @@ function bindCalendarAndCatalogEvents() {
     renderCalendar();
     scheduleSave();
   });
-  dom.globalSearch.addEventListener("input", () => updateFilter("query", dom.globalSearch.value));
+  // Al teclear se espera una pausa corta para no repintar el calendario en cada letra; vaciar el
+  // campo, Enter y salir del campo aplican de inmediato.
+  let globalSearchTimer = null;
+  const applyGlobalSearch = () => {
+    window.clearTimeout(globalSearchTimer);
+    globalSearchTimer = null;
+    const query = dom.globalSearch.value;
+    if (query !== (appState.appDocument.settings.filters.query ?? "")) updateFilter("query", query);
+  };
+  dom.globalSearch.addEventListener("input", () => {
+    window.clearTimeout(globalSearchTimer);
+    if (dom.globalSearch.value === "") applyGlobalSearch();
+    else globalSearchTimer = window.setTimeout(applyGlobalSearch, GLOBAL_SEARCH_DEBOUNCE_MS);
+  });
+  dom.globalSearch.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") applyGlobalSearch();
+  });
+  dom.globalSearch.addEventListener("blur", applyGlobalSearch);
   dom.filterButton.addEventListener("click", openFilterDialog);
   dom.filterForm.addEventListener("submit", handleFilterSubmit);
   dom.clearFiltersButton.addEventListener("click", () => clearAllFilters());

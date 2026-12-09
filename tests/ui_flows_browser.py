@@ -459,6 +459,13 @@ def flow_7_busqueda(f: Flow):
     assert f.visible_ids() == ["a3"], f.visible_ids()
     p.fill("#globalSearch", "zzz-sin-resultados")
     expect(p.locator("#calendarGrid .activity-card")).to_have_count(0, timeout=T)
+    # el debounce no pierde lo escrito: Enter y salir del campo aplican la consulta
+    p.fill("#globalSearch", "Obs A3")
+    p.press("#globalSearch", "Enter")
+    expect(p.locator("#calendarGrid .activity-card")).to_have_count(1, timeout=T)
+    p.fill("#globalSearch", "Sol Sur")
+    p.locator("#todayButton").focus()
+    expect(p.locator("#calendarGrid .activity-card")).to_have_count(2, timeout=T)
     p.fill("#globalSearch", "")
     expect(p.locator("#calendarGrid .activity-card")).to_have_count(4, timeout=T)
 
@@ -812,6 +819,7 @@ def flow_13_csv_pendientes(f: Flow):
     expect(p.locator("#toastRegion")).to_contain_text("pendientes descargado", timeout=T)
     # buildQuarantineCsv tampoco aplica la busqueda activa
     p.fill("#globalSearch", "Pend Q1")
+    p.press("#globalSearch", "Enter")  # Enter aplica la busqueda sin esperar al debounce
     _, data2 = grab(f, share(f, "exportQuarantineCsvButton"))
     assert data2 == data, "el CSV de pendientes cambia con la busqueda activa"
 

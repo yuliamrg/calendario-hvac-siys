@@ -74,10 +74,11 @@ test("escribir en el buscador oculta filas sin desmarcar selecciones ni tocar fi
 test("las búsquedas del diálogo son temporales y ajenas a la búsqueda global", () => {
   assert.match(appSource, /function openFilterDialog\(\) \{\s*renderFilterDialog\(\);/);
   assert.doesNotMatch(searchHandlerSource(), /settings\.filters|dom\.globalSearch|updateFilter\(/);
-  assert.match(
-    appSource,
-    /dom\.globalSearch\.addEventListener\("input", \(\) => updateFilter\("query", dom\.globalSearch\.value\)\)/
-  );
+  assert.match(appSource, /const GLOBAL_SEARCH_DEBOUNCE_MS = 1[2-5]\d;/);
+  assert.match(appSource, /updateFilter\("query", query\)/);
+  assert.match(appSource, /dom\.globalSearch\.addEventListener\("input", \(\) => \{/);
+  assert.match(appSource, /dom\.globalSearch\.addEventListener\("keydown", \(event\) => \{\s*if \(event\.key === "Enter"\) applyGlobalSearch\(\);/);
+  assert.match(appSource, /dom\.globalSearch\.addEventListener\("blur", applyGlobalSearch\)/);
   assert.match(appSource, /dom\.globalSearch\.value = appState\.appDocument\.settings\.filters\.query \?\? ""/);
 });
 
