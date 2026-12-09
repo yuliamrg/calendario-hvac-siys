@@ -92,8 +92,16 @@ Con la configuración predeterminada todo se ve exactamente igual que en
   deuteranopía y protanopía.
 - Se aplica en las tarjetas del mes, la agenda móvil, la bandeja Pendiente, las
   mini-tarjetas de "N por ver", el detalle y la leyenda de Ayuda.
-- Los PNG (mes, día y pendientes) usan el modo y los colores elegidos y su
-  leyenda describe el modo activo. La leyenda dejó de decir "fondo cálido:
+- Los PNG (mes, día y pendientes) usan el modo y los colores elegidos. Su
+  sección Convenciones lleva muestras de color de todos los modos, también el
+  predeterminado (nómina, contratista, mixto partido, sin responsable), en orden
+  canónico, solo con los valores presentes, sin truncar (varias líneas) y con los
+  colores del tema activo; la línea de estados del PNG del día ahora incluye
+  "En ejecución" y "No ejecutada".
+- La leyenda de Ayuda y el catálogo (puntos de Responsables, muestras de
+  Clientes) siguen el modo activo. La asignación de Responsable y Cliente se
+  calcula sobre el catálogo del cronograma actual (varios cronogramas no
+  provocan repeticiones). La preferencia no viaja en los respaldos. La leyenda dejó de decir "fondo cálido:
   domingo/festivo" (en oscuro ya no es cálido): ahora dice "fondo distinto".
 
 ## [0.20.0-beta.1] - 2026-12-09

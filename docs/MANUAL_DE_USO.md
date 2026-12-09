@@ -283,8 +283,20 @@ funciona con teclado (flechas) y cada muestra tiene su nombre. Los cambios se
 aplican al instante, se guardan en este navegador (no en el cronograma ni en las
 copias) y **Restablecer colores** vuelve al estado original. Una tarjeta con
 varios responsables se parte con los colores de los dos primeros; el gris se
-reserva para "sin responsable". Las imágenes PNG usan los mismos colores y
-describen el modo en su leyenda.
+reserva para "sin responsable". Las imágenes PNG (mes, día y
+pendientes) usan los mismos colores, también en tema oscuro, y su sección
+**Convenciones** lleva muestras de color del modo activo, sin truncar: en orden
+fijo (servicio MP a AD, estados, personas y clientes por nombre; el gris al
+final) y sólo con los valores presentes en lo exportado. La leyenda de **Ayuda**
+y el catálogo (puntos de Responsables y muestras de Clientes) siguen el mismo
+modo. En Responsable y Cliente, cada valor recibe la primera vez que se usa el
+color menos usado del cronograma actual y esa asignación se guarda en este
+navegador, así que agregar gente no cambia los colores ya asignados. La
+impresión siempre usa los colores claros.
+
+La preferencia es **por navegador**: no viaja en las copias de respaldo ni en
+Combinar/Recuperar, no se comparte entre equipos y se borra con "Borrar y
+empezar de cero" si se marca *Restablecer también las preferencias visuales*.
 
 ### Estable y beta
 
