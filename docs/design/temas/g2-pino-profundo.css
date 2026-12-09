@@ -1,0 +1,231 @@
+/*
+ * Tema oscuro G2 · Pino profundo. Referencia para un futuro catálogo de temas; NO se compila.
+ * Ver README.md de esta carpeta (tokens, contrastes y cómo aplicarlo).
+ *
+ * Superficies con tinte verde frío (esmeralda oscuro, nunca oliva ni marrón). Más inmersivo y con más identidad de marca; acento verde claro. Tarjetas sólidas vivas.
+ *
+ * Es un reemplazo completo del tema oscuro activo (tokens + reglas de
+ * styles/theme-dark.css), pensado para cargarse después de channel-contract.css.
+ * Todo va dentro de `@media screen`: la impresión conserva el reinicio a claro.
+ *
+ * Profundidad por luminosidad: fondo (#061410) < panel (#0a1d17) < celda (#0f271f) < superficie (#163129) < control (#24473c) < elevado (#1a3a30).
+ */
+@media screen {
+
+  /* channel-contract.css fija estos dos tokens por canal con el mismo peso; aquí
+     se reafirman para el tema oscuro (se carga después y gana por orden). */
+  html[data-theme="dark"] {
+    --activity-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+    --activity-card-selection-outline: #b4f3bb;
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+
+    /* niveles y superficies */
+    --page-bg: #061410;
+    --calendar-bg: #0a1d17;
+    --day-bg: #0f271f;
+    --outside-bg: #081813;
+    --surface: #163129;
+    --surface-2: #24473c;
+    --elevated: #1a3a30;
+    --header-bg: #16362d;
+    --topbar-bg: #0a221a;
+    --input-bg: #24473c;
+    --line: #24473c;
+    --line-strong: #396558;
+    --control-border: #85ada1;
+    --overlay: rgba(4, 5, 8, 0.72);
+    --shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px #396558;
+
+    /* texto */
+    --ink: #eef6f2;
+    --muted: #b2c2bd;
+    --dim: #899f98;
+    --on-accent: #ffffff;
+
+    /* acento */
+    --green: #1f7a3a;
+    --green-700: #7fe08c;
+    --green-800: #b4f3bb;
+    --green-050: #144335;
+    --primary-action: #1f7a3a;
+    --focus: #7fe08c;
+    --interactive-bg: #144335;
+    --interactive-ink: #b4f3bb;
+    --excel-green: #7fe08c;
+
+    /* categorías */
+    --payroll: #56c2b4;
+    --payroll-dark: #a6f1e6;
+    --contractor: #f59a4f;
+    --contractor-dark: #ffc896;
+    --payroll-bg: #56c2b4;
+    --contractor-bg: #f59a4f;
+    --holiday: #f5b94a;
+    --weekend: #24473c;
+
+    /* estados */
+    --danger: #fb8080;
+    --warning: #ffd166;
+    --success-bg: #13392e;
+    --success-ink: #9ff0b8;
+    --warning-bg: #24473c;
+    --warning-ink: #ffd166;
+    --error-bg: #3a1c22;
+    --error-ink: #ffb8b8;
+
+    /* tarjetas (sólidas) */
+    --activity-card-payroll-bg: #56c2b4;
+    --activity-card-payroll-ink: #02201c;
+    --activity-card-payroll-accent: #a6f1e6;
+    --activity-card-contractor-bg: #f59a4f;
+    --activity-card-contractor-ink: #2a1002;
+    --activity-card-contractor-accent: #ffc896;
+    --activity-card-mixed-payroll-bg: #56c2b4;
+    --activity-card-mixed-contractor-bg: #f59a4f;
+    --activity-card-mixed-ink: #1f1208;
+    --activity-card-mixed-accent: #a8f0b0;
+    --activity-card-unassigned-bg: #405951;
+    --activity-card-unassigned-ink: #ffffff;
+    --activity-card-unassigned-accent: #9fb3aa;
+    --activity-card-overflow-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --activity-card-status-ring: rgba(255, 99, 99, 0.95);
+    --activity-card-action-bg: rgba(255, 255, 255, 0.46);
+    --activity-card-reschedule-border: rgba(0, 0, 0, 0.30);
+    --activity-card-reschedule-bg: rgba(255, 255, 255, 0.40);
+    --activity-responsible-avatar-border: rgba(0, 0, 0, 0.28);
+    --activity-responsible-avatar-ink: #06201c;
+    --activity-responsible-avatar-bg: rgba(255, 255, 255, 0.70);
+    --activity-responsible-contractor-ink: #3a1b06;
+    --activity-responsible-contractor-bg: rgba(255, 242, 224, 0.80);
+    --accent-ring: #7fe08c;
+  }
+
+  /* Barra superior: superficie oscura con filo verde de marca. */
+  html[data-theme="dark"] .topbar {
+    color: var(--ink);
+    background: var(--topbar-bg);
+    box-shadow: inset 0 -2px 0 #7fe08c, 0 6px 18px rgba(0, 0, 0, 0.35);
+  }
+  html[data-theme="dark"] .topbar .button:not(.primary),
+  html[data-theme="dark"] .topbar .icon-button {
+    color: var(--ink);
+    border-color: var(--control-border);
+    background: var(--surface-2);
+  }
+  html[data-theme="dark"] .topbar .button.primary {
+    color: #ffffff;
+    border-color: var(--accent-ring);
+    background: var(--primary-action);
+  }
+  html[data-theme="dark"] .save-indicator { color: var(--muted); }
+  html[data-theme="dark"] .save-dot { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08); }
+
+  /* Controles: el hover aclara (el tema claro oscurece con brightness(.96)). */
+  html[data-theme="dark"] .button:hover,
+  html[data-theme="dark"] .icon-button:hover { filter: brightness(1.18); }
+  html[data-theme="dark"] .button.danger { color: #ffffff; border-color: #f87171; background: #b42318; }
+  html[data-theme="dark"] .menu-action:hover,
+  html[data-theme="dark"] .menu-action:focus-visible { background: var(--surface-2); }
+
+  /* Superficies elevadas: diálogos, menús y avisos. */
+  html[data-theme="dark"] dialog {
+    color: var(--ink);
+    background: var(--elevated);
+    border: 1px solid var(--line-strong);
+  }
+  html[data-theme="dark"] dialog::backdrop { background: var(--overlay); }
+  html[data-theme="dark"] .action-menu-panel {
+    color: var(--ink);
+    background: var(--elevated);
+    border-color: var(--line-strong);
+  }
+  html[data-theme="dark"] .toast { color: var(--ink); background: #284d42; border: 1px solid var(--line-strong); }
+  html[data-theme="dark"] .toast.error { color: #ffb8b8; background: #3a1c22; border-color: #fb8080; }
+  html[data-theme="dark"] .toast button { color: var(--ink); border-color: var(--control-border); }
+  html[data-theme="dark"] .edit-scope-panel { background: var(--surface); }
+  html[data-theme="dark"] .modal input[type="text"],
+  html[data-theme="dark"] .modal input[type="date"],
+  html[data-theme="dark"] .modal select,
+  html[data-theme="dark"] .modal textarea,
+  html[data-theme="dark"] .detail-drawer select,
+  html[data-theme="dark"] .status-editor select,
+  html[data-theme="dark"] .filters select,
+  html[data-theme="dark"] .responsible-search input,
+  html[data-theme="dark"] .filter-option-search,
+  html[data-theme="dark"] .cloud-calendar-switcher select {
+    color: var(--ink);
+    background-color: var(--input-bg);
+    border-color: var(--control-border);
+  }
+  html[data-theme="dark"] .modal input::placeholder,
+  html[data-theme="dark"] .modal textarea::placeholder,
+  html[data-theme="dark"] .responsible-search input::placeholder { color: var(--muted); opacity: 1; }
+  html[data-theme="dark"] .selection-bar { color: #ffffff; border: 1px solid var(--line-strong); }
+  html[data-theme="dark"] .selection-bar .button:not(.ghost):not(.danger) { color: var(--ink); background: var(--surface-2); }
+
+  /* Encabezado de semana y rejilla. */
+  html[data-theme="dark"] .weekday-row div {
+    color: var(--muted);
+    background: var(--header-bg);
+    border-right-color: var(--line);
+    letter-spacing: 0.02em;
+  }
+  html[data-theme="dark"] .weekday-row div:nth-last-child(2) { background: var(--header-bg); }
+  html[data-theme="dark"] .weekday-row div:last-child { color: #ffcf70; background: var(--header-bg); }
+  html[data-theme="dark"] .day-cell.outside-month { color: var(--dim); background: var(--outside-bg); }
+  html[data-theme="dark"] .day-cell.outside-month .day-number { color: var(--dim); }
+  html[data-theme="dark"] .day-cell.saturday { background: linear-gradient(rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.025)); }
+  html[data-theme="dark"] .day-cell.sunday { background: linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05)); }
+  html[data-theme="dark"] .day-cell.holiday { background: linear-gradient(rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.075)); box-shadow: inset 0 3px 0 #f5b94a; }
+  html[data-theme="dark"] .day-cell.holiday.today { box-shadow: inset 0 0 0 2px var(--focus), inset 0 3px 0 #f5b94a; }
+  html[data-theme="dark"] .day-cell.today { box-shadow: inset 0 0 0 2px var(--focus); }
+  html[data-theme="dark"] .day-cell.drag-over { background: rgba(127, 224, 140, 0.16); box-shadow: inset 0 0 0 3px var(--focus); }
+  html[data-theme="dark"] .holiday-label { color: #ffcf70; }
+  html[data-theme="dark"] .day-overflow { background: var(--surface); border-color: var(--line-strong); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
+  html[data-theme="dark"] .day-overflow:hover,
+  html[data-theme="dark"] .day-overflow:focus-visible { background: var(--surface-2); border-color: var(--focus); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5); }
+  html[data-theme="dark"] .day-overflow-card { border-color: rgba(255, 255, 255, 0.14); }
+  html[data-theme="dark"] .activity-card.selected { outline-color: var(--activity-card-selection-outline); }
+  html[data-theme="dark"] .activity-card.completed { opacity: 0.86; filter: saturate(0.9); }
+  html[data-theme="dark"] .activity-card.cancelled { opacity: 0.86; }
+  html[data-theme="dark"] .activity-card .quick-open,
+  html[data-theme="dark"] .activity-card .quick-complete { color: #12351a; }
+  html[data-theme="dark"] .activity-card .activity-select { color-scheme: light; accent-color: #1f7a3a; }
+
+  /* Panel de catálogo, segmentados y listas. */
+  html[data-theme="dark"] .catalog-panel { background: var(--surface); border-right-color: var(--line); }
+  html[data-theme="dark"] .segmented,
+  html[data-theme="dark"] .detail-item,
+  html[data-theme="dark"] .status-editor,
+  html[data-theme="dark"] .privacy-note,
+  html[data-theme="dark"] .empty-catalog { background: var(--surface-2); }
+  html[data-theme="dark"] .empty-catalog { border-color: var(--control-border); }
+  html[data-theme="dark"] .segment.active,
+  html[data-theme="dark"] .catalog-site,
+  html[data-theme="dark"] .responsible-row,
+  html[data-theme="dark"] .filter-group,
+  html[data-theme="dark"] .responsible-picker { color: var(--ink); background: var(--surface); }
+  html[data-theme="dark"] .segment.active { background: var(--elevated); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 0 0 1px var(--line-strong); }
+  html[data-theme="dark"] .catalog-site,
+  html[data-theme="dark"] .responsible-row { border-top-color: var(--line); }
+  html[data-theme="dark"] .catalog-site:hover,
+  html[data-theme="dark"] .responsible-row:hover,
+  html[data-theme="dark"] .mini-edit:hover { background: var(--surface-2); }
+  html[data-theme="dark"] .drag-grip { color: var(--dim); }
+  html[data-theme="dark"] .detail-item { background: transparent; }
+
+  /* Avisos y chips. */
+  html[data-theme="dark"] .storage-banner { color: var(--muted); background: var(--surface); border-color: var(--line); }
+  html[data-theme="dark"] .backup-banner,
+  html[data-theme="dark"] .access-banner { color: #ffd166; background: #163129; border-color: #c99a2e; border-left: 4px solid #c99a2e; }
+  html[data-theme="dark"] .filter-chip { color: var(--interactive-ink); background: var(--interactive-bg); border-color: rgba(127, 224, 140, 0.45); }
+  html[data-theme="dark"] .today .day-number { color: #ffffff; background: var(--green); }
+  html[data-theme="dark"] .beta-badge { color: #1d1300; background: #ffd166; border-color: #1d1300; }
+  html[data-theme="dark"] .chip { color: var(--ink); }
+  html[data-theme="dark"] .chip.payroll { color: #02201c; }
+  html[data-theme="dark"] .chip.contractor { color: #2a1002; }
+
+}

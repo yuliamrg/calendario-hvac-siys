@@ -19,3 +19,12 @@ descartados y no deben implementarse:
 - cualquier otro cambio de flujo o navegación que muestre el prototipo
   (tablero de KPIs, menú lateral de módulos, vistas Semana/Día) mientras no se
   apruebe expresamente.
+
+## Temas oscuros (Fase 2)
+
+El tema oscuro activo es G3 · Barra de marca. G1 y G2 se conservan como
+referencia en [temas/](temas/README.md), junto con sus tokens y contrastes.
+
+## Pendientes futuros
+
+- Catálogo de temas (G1, G2…): ver [temas/README.md](temas/README.md#pendiente-futuro).
