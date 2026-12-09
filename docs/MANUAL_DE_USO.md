@@ -174,11 +174,6 @@ catálogos y datos de identificación. Sólo se cambia texto visible a mayúscul
 inicial y resto en minúscula; identificadores, fechas, códigos, estados, tipos e
 historial permanecen protegidos. La operación queda registrada y se puede deshacer.
 
-En **Configuración > Animaciones visuales** se activa una capa opcional de
-movimiento CSS y Three.js. Respeta `prefers-reduced-motion`, usa WebGL sólo si
-está disponible y se desactiva sin afectar la programación cuando el navegador
-no puede renderizarlo.
-
 ## 6. Importar programación con plantilla
 
 1. Pulse **Descargar plantilla de programación** y abra
@@ -301,7 +296,7 @@ empezar de cero" si se marca *Restablecer también las preferencias visuales*.
 ### Estable y beta
 
 La raíz de GitHub Pages y `/beta/` sirven Web `0.19.1` hasta que se publique
-la beta `0.20.0-beta.2`, que rediseña el modo oscuro y hace que las tarjetas del
+la beta `0.20.0-beta.3`, que rediseña el modo oscuro y hace que las tarjetas del
 mes escalen con el zoom del navegador.
 Ambos usan Supabase Auth y la base cloud compartida, con calendarios lógicos
 independientes.

@@ -64,6 +64,23 @@ no cambian.
   funcional). La imagen se conserva localmente: la auditoría no admite PNG
   versionados.
 
+## [0.20.0-beta.3] - 2026-12-09
+
+Tercera beta de la línea `0.20.0`: **retira el efecto de animaciones visuales**
+(three.js). No cambian el esquema (4), el contrato (1), el formato de respaldo
+(1), la CLI ni la nube.
+
+### Retirado
+
+- Se elimina por completo el efecto de "Animaciones visuales": el botón del menú
+  Configuración, la casilla de **Configuración > Tema**, el canvas, las
+  transiciones asociadas y la dependencia `three`. El archivo pasa de ~3,7 MB
+  (3.710.082 bytes) a ~1,6 MB (1.608.885 bytes).
+- La preferencia `motion` que algunos navegadores tengan guardada se ignora sin
+  errores. El soporte de `prefers-reduced-motion` no cambia.
+- Los datos y las exportaciones (PNG, CSV, xlsx, JSON) no cambian, salvo la
+  versión de la aplicación.
+
 ## [0.20.0-beta.2] - 2026-12-09
 
 Segunda beta de la línea `0.20.0`: agrega los **colores de tarjeta
