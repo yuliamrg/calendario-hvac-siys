@@ -51,7 +51,10 @@ html .calendar-panel > .month-grid-wrap {
  * así `cqi` se resuelve contra .month-grid-wrap y no contra sí mismo. */
 html .calendar-panel > .month-grid-wrap > * {
   --cw: calc(max(100cqi, var(--grid-min)) / 7);        /* ancho de una columna */
-  --r: clamp(var(--rmin), calc(var(--cw) / 230.7), 1.18px);
+  /* Techo 1px: en monitores anchos (> 1920 px) al 100 % las tarjetas conservan el
+   * tamaño de un monitor normal en lugar de crecer. El zoom no depende del techo:
+   * su crecimiento viene del piso --rmin. */
+  --r: clamp(var(--rmin), calc(var(--cw) / 230.7), 1px);
 
   --activity-card-height: calc(48 * var(--r));
   --activity-card-radius: calc(8 * var(--r));

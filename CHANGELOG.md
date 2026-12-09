@@ -103,6 +103,12 @@ detalle de la tarjeta sigue siendo un diálogo centrado.
   26 casos son idénticos píxel a píxel; en los 8 restantes (1920 px) difieren
   entre 210 y 1.307 píxeles de borde de texto (0,003-0,03 %).
 
+### Escala
+
+- En monitores anchos (más de 1920 px) al 100 % las tarjetas ya no crecen (antes
+  hasta un 18 %): conservan el tamaño de un monitor normal. El techo de `--r` pasa
+  de 1,18 px a 1 px; el crecimiento de la letra con el zoom del navegador no cambia.
+
 ### Movimiento
 
 - Tokens en `styles.css`: `--motion-fast` (120 ms), `--motion-base` (180 ms),
