@@ -20,6 +20,7 @@ import {
   activityStatusPresentation,
   buildActivityPresentation
 } from "../ui/activity-presentation.js";
+import { applyCardColor, cardColorVariantClass } from "../ui/card-colors.js";
 
 // Vista de calendario: tarjetas de actividad, celdas de día, pila de desborde,
 // navegación del mes y foco/teclado de la cuadrícula (appState.calendarFocusDate).
@@ -27,6 +28,7 @@ import {
 // llegan por ctx (los creados más tarde, como envoltorios diferidos).
 export function createCalendarView({
   compactLayoutQuery,
+  resolveActivityColor,
   currentMonthParts,
   lookupMaps,
   matchesActivityFilters,
@@ -47,10 +49,6 @@ export function createCalendarView({
   selectMobileAgendaDate,
   renderMobileAgenda
 }) {
-  function responsibleVisualClass(activity, maps) {
-    return activityResponsiblePresentation(activity, maps.responsibles).visualVariant;
-  }
-
   function buildResponsibleSummary(activity, maps) {
     const responsibles = activityResponsiblePresentation(activity, maps.responsibles);
     const summary = createElement("span", "responsible-summary");
@@ -152,7 +150,13 @@ export function createCalendarView({
       site?.name || activity.city,
       quarantine ? PLANNING_BUCKETS.quarantine : ""
     ].filter(Boolean).join(" · ");
-    const card = createElement("article", `activity-card ${presentation.responsibles.visualVariant} ${activity.status.replaceAll("_", "-")}${quarantine ? " quarantine-card" : ""}`);
+    const color = resolveActivityColor(activity, maps, presentation.responsibles);
+    const card = createElement("article", [
+      "activity-card",
+      cardColorVariantClass(color),
+      activity.status.replaceAll("_", "-")
+    ].filter(Boolean).join(" ") + (quarantine ? " quarantine-card" : ""));
+    applyCardColor(card, color);
     card.draggable = appState.hasEditControl;
     card.dataset.activityId = activity.id;
     card.dataset.serviceCode = serviceCode;
@@ -248,10 +252,12 @@ export function createCalendarView({
         title,
         serviceLabel
       });
+      const color = resolveActivityColor(activity, maps, presentation.responsibles);
       const preview = createElement(
         "span",
-        `day-overflow-card ${responsibleVisualClass(activity, maps)} ${activity.status.replaceAll("_", "-")}`
+        ["day-overflow-card", cardColorVariantClass(color), activity.status.replaceAll("_", "-")].filter(Boolean).join(" ")
       );
+      applyCardColor(preview, color);
       preview.style.setProperty("--stack-index", String(index));
       preview.title = presentation.observationsTooltip;
       const service = createElement("span", "day-overflow-service", serviceCode);

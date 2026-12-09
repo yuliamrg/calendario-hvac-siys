@@ -66,6 +66,7 @@
               <button class="menu-action" id="calendarSettingsButton" type="button"><strong>Nombre del cronograma</strong><small>Identificación y coordinador</small></button>
               <button class="menu-action" id="themeButton" type="button" title="Cambiar tema"><strong>Tema: Sistema</strong><small>Cambiar entre sistema, claro y oscuro</small></button>
               <button class="menu-action" id="motionButton" type="button"><strong>Animaciones visuales</strong><small>Transiciones profundas respetando rendimiento y accesibilidad</small></button>
+              <button class="menu-action" id="cardColorsButton" type="button"><strong>Colores de tarjetas</strong><small>Qué representa el color y qué color tiene cada valor</small></button>
               <button class="menu-action" id="helpButton" type="button"><strong>Ayuda y privacidad</strong><small>Uso, almacenamiento y respaldos</small></button>
             </div>
           </details>
@@ -516,6 +517,26 @@
     </form>
   </dialog>
 
+  <dialog class="modal card-colors-modal" id="cardColorsDialog" aria-labelledby="cardColorsDialogTitle">
+    <form id="cardColorsForm" method="dialog">
+      <header class="modal-header">
+        <div><p class="eyebrow">Apariencia</p><h2 id="cardColorsDialogTitle">Colores de tarjetas</h2></div>
+        <button class="icon-button" type="button" data-close-dialog="cardColorsDialog" aria-label="Cerrar">×</button>
+      </header>
+      <p class="modal-intro">Elige qué representa el color de cada tarjeta y qué color tiene cada valor. Los cambios se aplican al instante y se guardan en este navegador; no modifican el cronograma.</p>
+      <label><span>Colorear tarjetas por</span><select id="cardColorCategory"></select></label>
+      <p class="card-color-hint" id="cardColorHint"></p>
+      <label class="card-color-search" id="cardColorSearchField" hidden><span>Buscar</span><input id="cardColorSearch" type="text" autocomplete="off" placeholder="Escribe para filtrar la lista"></label>
+      <ul class="card-color-list" id="cardColorValues" aria-label="Valores y sus colores"></ul>
+      <p class="card-color-reserved" id="cardColorReserved"></p>
+      <p class="visually-hidden" id="cardColorStatus" role="status" aria-live="polite"></p>
+      <footer class="modal-footer">
+        <button class="button ghost" id="cardColorResetButton" type="button" title="Vuelve a colorear por tipo de responsable con los colores originales">Restablecer colores</button>
+        <button class="button primary" type="button" data-close-dialog="cardColorsDialog">Listo</button>
+      </footer>
+    </form>
+  </dialog>
+
   <dialog class="modal filter-modal" id="filterDialog" aria-labelledby="filterDialogTitle">
     <form id="filterForm" method="dialog">
       <header class="modal-header">
@@ -844,7 +865,7 @@
         <p>El cronograma se guarda en este navegador. Descarga una copia con regularidad si necesitas conservarla o llevarla a otro equipo.</p>
         <p id="runtimeModeLabel" class="visually-hidden" aria-hidden="true"></p>
       </div>
-      <div class="legend">
+      <div class="legend" id="cardColorLegend">
         <span><i class="legend-color payroll"></i>Nómina</span>
         <span><i class="legend-color contractor"></i>Contratista</span>
         <span><i class="legend-color mixed"></i>Equipo mixto</span>

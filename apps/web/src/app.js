@@ -42,6 +42,7 @@ import { createImportUi } from "./features/import-ui.js";
 import { createCloudCalendars } from "./features/cloud-calendars.js";
 import { createCloudSession } from "./features/cloud-session.js";
 import { createThemePreferences } from "./features/theme-preferences.js";
+import { createCardColors } from "./features/card-colors.js";
 import { createActivityDialog } from "./features/activity-dialog.js";
 import { createActivityDrawer } from "./features/activity-drawer.js";
 import { createDateActions } from "./features/date-actions.js";
@@ -136,6 +137,19 @@ const {
   mutateWithContract
 });
 
+const {
+  resolveActivityColor,
+  responsibleChipSwatch,
+  valueBadgeSwatch,
+  exportLegend,
+  refreshCardColorPreference,
+  bindCardColorEvents
+} = createCardColors({
+  uiPreferences,
+  showToast,
+  renderAll
+});
+
 const { waitForCloudAuthentication, bindCloudSessionEvents } = createCloudSession({ showToast });
 
 const {
@@ -202,6 +216,8 @@ const {
   exportCurrentMonthImage
 } = createExports({
   currentMonthParts,
+  resolveActivityColor,
+  exportLegend,
   lookupMaps,
   matchesActivityFilters,
   calendarActivitiesForDate,
@@ -324,6 +340,7 @@ const {
   changeVisibleMonth
 } = createCalendarView({
   compactLayoutQuery,
+  resolveActivityColor,
   currentMonthParts,
   lookupMaps,
   matchesActivityFilters,
@@ -395,6 +412,8 @@ const {
   markActivityCompleted
 } = createActivityDrawer({
   buildActivityCard,
+  responsibleChipSwatch,
+  valueBadgeSwatch,
   calendarActivitiesForDate,
   applyActivityReorder,
   exportDayImage,
@@ -759,6 +778,7 @@ async function handleResetDataSubmit(event) {
       uiPreferences.clear();
       applyCatalogPreference();
       applyThemePreference();
+      refreshCardColorPreference();
     }
     if (appState.storageAvailable) await replaceCurrentDocument(clone(appState.appDocument));
     editChannel?.postMessage({ type: "data-reset", ownerId: tabId });
@@ -854,6 +874,7 @@ function bindPrimaryActionEvents() {
   dom.calendarSettingsButton.addEventListener("click", openCalendarSettingsDialog);
   dom.themeButton.addEventListener("click", cycleThemePreference);
   dom.motionButton.addEventListener("click", toggleMotionPreference);
+  bindCardColorEvents();
   dom.themeForm.addEventListener("submit", handleThemeSubmit);
   dom.dayExportForm.addEventListener("submit", handleDayExportSubmit);
   dom.normalizeTextForm.addEventListener("submit", handleNormalizeTextSubmit);
