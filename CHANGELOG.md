@@ -64,6 +64,69 @@ no cambian.
   funcional). La imagen se conserva localmente: la auditoría no admite PNG
   versionados.
 
+## [0.20.0-beta.4] - 2026-12-09
+
+Cuarta beta de la línea `0.20.0`: **rendimiento de estilos y movimiento
+funcional**. Sólo presentación y rendimiento: el comportamiento, el esquema (4),
+el contrato (1), el formato de respaldo (1), la CLI y la nube no cambian. El
+detalle de la tarjeta sigue siendo un diálogo centrado.
+
+### Rendimiento
+
+- Las variables de escala de la rejilla (`--r`, `--cw`, `--activity-card-*`,
+  `--read`, `--channel-weekday-height`) se registran con `@property` (`<length>`).
+  Antes cada nodo (~3.000) re-sustituía la cadena `--cw -> --r -> calc()` en cada
+  recálculo de estilos.
+- `Intl.DateTimeFormat` se crea una sola vez por combinación de opciones
+  (`formatDisplayDate`, `formatMonthTitle`, `timestampLabel`, `todayInBogota`,
+  `timestampForFile`) en lugar de una vez por llamada. Mismo resultado.
+- La búsqueda global espera 140 ms de pausa al teclear; Enter, vaciar el campo y
+  salir del campo la aplican al instante.
+- Medidas (Chrome, escritorio 1920x1080, 1.500 actividades, mediana, síncrono
+  script + estilos + layout; antes = `0.20.0-beta.3`):
+
+  | Operación | Antes | Después |
+  |---|---|---|
+  | Cambio de tema claro/oscuro | 223 ms | 34 ms |
+  | Cambio de mes (denso) | 106-131 ms de layout, 188-221 ms hasta el fotograma | 2-3 ms de layout, 55-68 ms hasta el fotograma |
+  | Abrir detalle / diálogo | 78 ms | 13 ms |
+  | Cerrar detalle | 66 ms | 14 ms |
+  | Filtrar por texto (aplicar la consulta) | 32 ms de script + 95 ms de layout | 0,1 ms por tecla; el repintado ocurre una vez tras 140 ms |
+  | Carga hasta `data-ready` | 566 ms | 265 ms |
+
+  Con 300 actividades: tema 342 -> 31 ms, mes 121-131 -> 28-35 ms (hasta el
+  fotograma), detalle 99 -> 26 ms. En móvil (sin rejilla) la ganancia es sólo de
+  script (render del mes ~25 -> ~15 ms).
+- El diseño no cambia: la geometría calculada coincide con la anterior (diferencia
+  máxima de 1,1e-5 px por el redondeo a 6 cifras de las variables registradas) y,
+  en capturas a 1366, 1920 y 2560 px con 1, 1,25, 1,5 y 2 dppx y en móvil, 18 de
+  26 casos son idénticos píxel a píxel; en los 8 restantes (1920 px) difieren
+  entre 210 y 1.307 píxeles de borde de texto (0,003-0,03 %).
+
+### Movimiento
+
+- Tokens en `styles.css`: `--motion-fast` (120 ms), `--motion-base` (180 ms),
+  `--motion-slow` (240 ms), `--ease-standard`, `--ease-exit` y `--dist-sm` (6 px).
+  Con `prefers-reduced-motion: reduce` las duraciones valen 0 ms y la regla global
+  sigue desactivando toda transición y animación.
+- Los `<dialog>` y su fondo entran y salen con fundido + 6 px (`@starting-style` y
+  `transition-behavior: allow-discrete`); sin soporte simplemente no animan. El
+  menú desplegable entra con fundido, el aviso (toast) sale con fundido, el cajón
+  móvil usa los tokens y el cambio de mes hace un fundido corto de la rejilla.
+- `transition: all` se sustituye por propiedades concretas (color, borde, sombra,
+  filtro y transformación) y las duraciones 120/160/180 ms se unifican en tokens.
+
+### Accesibilidad
+
+- El campo de búsqueda global tiene anillo de foco visible (3 px, `--focus`,
+  contraste >= 3:1 en claro y oscuro). El foco de menús, "N por ver", pestañas y
+  selector de colores usa los mismos tokens (`--focus-ring-width/offset`).
+
+### Sin cambios
+
+- Los datos y las exportaciones (PNG, CSV, xlsx, JSON) no cambian, salvo la
+  versión de la aplicación y la sección de convenciones de los PNG de la Fase 3.
+
 ## [0.20.0-beta.3] - 2026-12-09
 
 Tercera beta de la línea `0.20.0`: **retira el efecto de animaciones visuales**

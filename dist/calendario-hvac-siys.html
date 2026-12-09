@@ -9,6 +9,17 @@
   <style>
 :root {
   color-scheme: light;
+  /* Movimiento funcional: solo opacity/transform/color, de 120 a 240 ms. Con
+     prefers-reduced-motion: reduce las duraciones pasan a 0 ms (ver al final). */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 240ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --dist-sm: 6px;
+  /* Anillo de foco único para todos los controles */
+  --focus-ring-width: 3px;
+  --focus-ring-offset: 2px;
   --excel-green: #70ad47;
   --green: #4f7d32;
   --green-700: #4f7d32;
@@ -203,8 +214,14 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Campo de búsqueda global: el input no pinta anillo propio (el borde es de la caja). */
+.search-box:focus-within {
+  outline: var(--focus-ring-width) solid var(--focus);
+  outline-offset: 1px;
 }
 
 [hidden] {
@@ -383,9 +400,23 @@ textarea:focus-visible,
   line-height: 1.3;
 }
 
+.menu-action {
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
 .menu-action:hover,
 .menu-action:focus-visible {
   background: var(--green-050);
+}
+
+.menu-action:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus);
+  outline-offset: -3px;
+}
+
+/* Menú desplegable: entrada con fundido + desplazamiento corto (la salida es inmediata). */
+details.action-menu[open] > .action-menu-panel {
+  animation: menu-in var(--motion-fast) var(--ease-standard);
 }
 
 .danger-text {
@@ -398,7 +429,13 @@ textarea:focus-visible,
 .text-button {
   border: 0;
   cursor: pointer;
-  transition: 120ms ease;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard),
+    filter var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
 }
 
 .button {
@@ -854,7 +891,9 @@ body.catalog-collapsed .catalog-panel {
   padding: 4px;
   border: 1px dashed transparent;
   border-radius: 10px;
-  transition: border-color 120ms ease, background 120ms ease;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
 }
 
 .catalog-list.pending-drop-zone.drag-over {
@@ -1473,7 +1512,10 @@ body.catalog-collapsed .catalog-panel {
   box-shadow: 0 1px 3px rgba(40, 60, 45, 0.1);
   cursor: pointer;
   text-align: left;
-  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+  transition:
+    border-color var(--motion-base) var(--ease-standard),
+    background-color var(--motion-base) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard);
 }
 
 .day-overflow:hover,
@@ -1481,6 +1523,11 @@ body.catalog-collapsed .catalog-panel {
   border-color: var(--focus);
   background: var(--surface);
   box-shadow: 0 3px 8px rgba(40, 60, 45, 0.16);
+}
+
+.day-overflow:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus);
+  outline-offset: 1px;
 }
 
 .day-overflow-stack {
@@ -1510,7 +1557,7 @@ body.catalog-collapsed .catalog-panel {
   font-size: 7px;
   text-align: left;
   transform: translate(calc(var(--stack-index) * 2px), calc(var(--stack-index) * 2px));
-  transition: transform 180ms ease;
+  transition: transform var(--motion-base) var(--ease-standard);
   z-index: calc(4 - var(--stack-index));
 }
 
@@ -1811,6 +1858,58 @@ dialog > form {
 
 dialog::backdrop {
   background: rgba(20, 31, 22, 0.52);
+}
+
+/*
+ * Entrada y salida de todos los <dialog> (detalle centrado, configuración, colores, filtros…):
+ * fundido + desplazamiento corto. `@starting-style` da el estado inicial al abrir y
+ * `transition-behavior: allow-discrete` mantiene el diálogo (y su capa superior) visible
+ * hasta que termina el fundido de salida. Sin soporte del navegador simplemente no anima.
+ * El estado base (cerrado) lleva la salida; `[open]` lleva la entrada.
+ */
+dialog,
+dialog::backdrop {
+  opacity: 0;
+  transition:
+    opacity var(--motion-fast) var(--ease-exit),
+    transform var(--motion-fast) var(--ease-exit),
+    overlay var(--motion-fast) var(--ease-exit) allow-discrete,
+    display var(--motion-fast) var(--ease-exit) allow-discrete;
+}
+
+dialog {
+  transform: translateY(var(--dist-sm));
+}
+
+/* Mientras dura el fundido de salida el diálogo ya cerrado no debe interceptar clics. */
+dialog:not([open]),
+dialog:not([open])::backdrop {
+  pointer-events: none;
+}
+
+dialog[open],
+dialog[open]::backdrop {
+  opacity: 1;
+  transition:
+    opacity var(--motion-base) var(--ease-standard),
+    transform var(--motion-base) var(--ease-standard),
+    overlay var(--motion-base) var(--ease-standard) allow-discrete,
+    display var(--motion-base) var(--ease-standard) allow-discrete;
+}
+
+dialog[open] {
+  transform: none;
+}
+
+@starting-style {
+  dialog[open],
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
+
+  dialog[open] {
+    transform: translateY(var(--dist-sm));
+  }
 }
 
 .modal {
@@ -2215,7 +2314,12 @@ dialog::backdrop {
   border-radius: 10px;
   background: #263c2a;
   box-shadow: var(--shadow);
-  animation: toast-in 160ms ease;
+  animation: toast-in var(--motion-base) var(--ease-standard);
+  transition: opacity var(--motion-fast) var(--ease-exit);
+}
+
+.toast.leaving {
+  opacity: 0;
 }
 
 .toast.error {
@@ -2543,7 +2647,7 @@ dialog::backdrop {
     border-right: 1px solid var(--line);
     box-shadow: 18px 0 44px rgba(0, 0, 0, 0.35);
     transform: translateX(-105%);
-    transition: transform 180ms ease;
+    transition: transform var(--motion-base) var(--ease-standard);
   }
 
   body.catalog-mobile-open .catalog-panel {
@@ -2870,7 +2974,14 @@ dialog::backdrop {
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(var(--dist-sm));
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--dist-sm)));
   }
 }
 
@@ -2914,6 +3025,12 @@ dialog::backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+
   *,
   *::before,
   *::after {
@@ -3147,8 +3264,8 @@ html[data-channel="stable"] .form-errors {
 
 html[data-channel="beta"] .catalog-list[role="tabpanel"]:focus-visible,
 html[data-channel="stable"] .catalog-list[role="tabpanel"]:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: -3px;
+  outline: var(--focus-ring-width) solid var(--focus);
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 html[data-channel="beta"] .storage-banner.compact-status,
@@ -3262,9 +3379,31 @@ html { --zf: 1; --rmin: 1px; }
 @media (min-resolution: 2.4dppx)  { html { --zf: 0.4;   --rmin: 0.795px; } }
 @media (min-resolution: 2.9dppx)  { html { --zf: 0.333; --rmin: 0.760px; } }
 
+/*
+ * Registro tipado (@property): al ser <length> con inherits, el navegador resuelve
+ * cada variable una sola vez por elemento declarante (a px) y los descendientes
+ * heredan el valor ya calculado. Sin registro, cada nodo (~3000) re-sustituía la
+ * cadena --cw -> --r -> calc() en cada recálculo de estilos (cambio de tema, abrir
+ * un diálogo, render del mes). El valor final es el mismo.
+ */
+@property --r { syntax: "<length>"; inherits: true; initial-value: 1px; }
+@property --cw { syntax: "<length>"; inherits: true; initial-value: 100px; }
+@property --activity-card-height { syntax: "<length>"; inherits: true; initial-value: 48px; }
+@property --activity-card-radius { syntax: "<length>"; inherits: true; initial-value: 8px; }
+@property --activity-card-title-size { syntax: "<length>"; inherits: true; initial-value: 11px; }
+@property --activity-card-meta-size { syntax: "<length>"; inherits: true; initial-value: 10px; }
+@property --activity-card-action-size { syntax: "<length>"; inherits: true; initial-value: 17px; }
+@property --activity-responsible-avatar-size { syntax: "<length>"; inherits: true; initial-value: 17px; }
+@property --read { syntax: "<length>"; inherits: true; initial-value: 11px; }
+@property --channel-weekday-height { syntax: "<length>"; inherits: true; initial-value: 32px; }
+
 html .calendar-panel > .month-grid-wrap {
   container-type: inline-size;
   --grid-min: 760px;                                   /* = min-width de .calendar-grid */
+}
+/* Las variables se declaran en los hijos del contenedor (encabezado y rejilla), no en él:
+ * así `cqi` se resuelve contra .month-grid-wrap y no contra sí mismo. */
+html .calendar-panel > .month-grid-wrap > * {
   --cw: calc(max(100cqi, var(--grid-min)) / 7);        /* ancho de una columna */
   --r: clamp(var(--rmin), calc(var(--cw) / 230.7), 1.18px);
 
@@ -3798,8 +3937,8 @@ html:root .service-badge[data-swatch] {
 }
 
 .card-color-choice input:focus-visible + .card-color-chip {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .card-color-reserved {
@@ -5221,13 +5360,16 @@ export function monthGridDates(year, month) {
   return Array.from({ length: 42 }, (_, index) => addDaysISO(gridStart, index));
 }
 
+let bogotaDateFormatter = null;
+
 export function todayInBogota(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
+  bogotaDateFormatter ??= new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Bogota",
     year: "numeric",
     month: "2-digit",
     day: "2-digit"
-  }).formatToParts(now);
+  });
+  const parts = bogotaDateFormatter.formatToParts(now);
   const dateParts = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   return `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
 }
@@ -5350,7 +5492,7 @@ export function activityMatchesFilters(activity, filters, maps) {
 
 
 // SIYS Sync Web executable identity; independent of Calendary CLI and document schema.
-export const WEB_VERSION = "0.20.0-beta.3";
+export const WEB_VERSION = "0.20.0-beta.4";
 
 
 export function importDiff(existing, incoming, fields) {
@@ -6488,23 +6630,39 @@ export function option(value, label) {
   return element;
 }
 
+// Construir un Intl.DateTimeFormat es caro y el calendario formatea fechas por celda y por
+// tarjeta en cada render: se crea una sola vez por combinación de opciones.
+const displayDateFormatters = new Map();
+let monthTitleFormatter = null;
+let timestampFormatter = null;
+
+function displayDateFormatter(day, month, year, weekday) {
+  const key = `${day}|${month}|${year}|${weekday ?? ""}`;
+  let formatter = displayDateFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("es-CO", { timeZone: "UTC", day, month, year, weekday });
+    displayDateFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 export function formatDisplayDate(value, options = {}) {
   const date = parseISODate(value);
-  return new Intl.DateTimeFormat("es-CO", {
-    timeZone: "UTC",
-    day: options.day ?? "numeric",
-    month: options.month ?? "long",
-    year: options.year ?? "numeric",
-    weekday: options.weekday
-  }).format(date);
+  return displayDateFormatter(
+    options.day ?? "numeric",
+    options.month ?? "long",
+    options.year ?? "numeric",
+    options.weekday
+  ).format(date);
 }
 
 export function formatMonthTitle(year, month) {
-  const label = new Intl.DateTimeFormat("es-CO", {
+  monthTitleFormatter ??= new Intl.DateTimeFormat("es-CO", {
     timeZone: "UTC",
     month: "long",
     year: "numeric"
-  }).format(new Date(Date.UTC(year, month - 1, 1)));
+  });
+  const label = monthTitleFormatter.format(new Date(Date.UTC(year, month - 1, 1)));
   return `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
 }
 
@@ -6512,11 +6670,12 @@ export function timestampLabel(value) {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return safeText(value, 80);
-  return new Intl.DateTimeFormat("es-CO", {
+  timestampFormatter ??= new Intl.DateTimeFormat("es-CO", {
     timeZone: "America/Bogota",
     dateStyle: "medium",
     timeStyle: "short"
-  }).format(date);
+  });
+  return timestampFormatter.format(date);
 }
 
 export function displayInitialsFor(name) {
@@ -11870,8 +12029,10 @@ export function downloadBlob(content, mimeType, fileName) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+let fileTimestampFormatter = null;
+
 export function timestampForFile(value = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
+  fileTimestampFormatter ??= new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Bogota",
     year: "numeric",
     month: "2-digit",
@@ -11880,7 +12041,8 @@ export function timestampForFile(value = new Date()) {
     minute: "2-digit",
     second: "2-digit",
     hourCycle: "h23"
-  }).formatToParts(value);
+  });
+  const parts = fileTimestampFormatter.formatToParts(value);
   const part = (type) => parts.find((item) => item.type === type)?.value ?? "00";
   return `${part("year")}-${part("month")}-${part("day")}_${part("hour")}-${part("minute")}-${part("second")}`;
 }
@@ -15377,8 +15539,17 @@ export function createCalendarView({
     appState.appDocument.settings.currentDate = toISODate(date);
     appState.mobileAgendaDate = appState.appDocument.settings.currentDate;
     renderCalendar();
+    fadeInCalendarGrid();
     renderHolidayDialogIfOpen();
     scheduleSave();
+  }
+
+  // Fundido corto del contenido de la rejilla al cambiar de mes (solo opacidad; sin escalonado).
+  // La duración sale del token --motion-fast: con prefers-reduced-motion vale 0 ms y no anima.
+  function fadeInCalendarGrid() {
+    const duration = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--motion-fast"));
+    if (!(duration > 0) || typeof dom.calendarGrid.animate !== "function") return;
+    dom.calendarGrid.animate([{ opacity: 0.55 }, { opacity: 1 }], { duration, easing: "cubic-bezier(0.2, 0, 0, 1)" });
   }
 
   return {
@@ -16672,6 +16843,7 @@ const DATABASE_NAME = RUNTIME_CHANNEL === "beta"
   : "calendario-hvac-siys";
 const DATABASE_VERSION = 1;
 const DOCUMENT_STORE = "documents";
+const GLOBAL_SEARCH_DEBOUNCE_MS = 140;
 const STABLE_LOCAL_MIGRATION_KEY = "siys-sync-stable-local-migration:v1";
 const SUPABASE_CONFIG = globalThis.__SIYS_SUPABASE_CONFIG__ ?? {
   enabled: false,
@@ -17217,12 +17389,20 @@ function showToast(message, { type = "normal", undo = false, duration = 5000 } =
     undoButton.type = "button";
     undoButton.addEventListener("click", () => {
       undoLastMutation();
-      toast.remove();
+      dismissToast(toast);
     });
     toast.append(undoButton);
   }
   dom.toastRegion.append(toast);
-  window.setTimeout(() => toast.remove(), duration);
+  window.setTimeout(() => dismissToast(toast), duration);
+}
+
+// Salida del aviso: fundido corto (clase `leaving`) y luego se retira del DOM.
+const TOAST_EXIT_MS = 120;
+function dismissToast(toast) {
+  if (!toast.isConnected || toast.classList.contains("leaving")) return;
+  toast.classList.add("leaving");
+  window.setTimeout(() => toast.remove(), TOAST_EXIT_MS);
 }
 
 function importAdapter(workingDocument, payload, options = {}) {
@@ -17514,7 +17694,24 @@ function bindCalendarAndCatalogEvents() {
     renderCalendar();
     scheduleSave();
   });
-  dom.globalSearch.addEventListener("input", () => updateFilter("query", dom.globalSearch.value));
+  // Al teclear se espera una pausa corta para no repintar el calendario en cada letra; vaciar el
+  // campo, Enter y salir del campo aplican de inmediato.
+  let globalSearchTimer = null;
+  const applyGlobalSearch = () => {
+    window.clearTimeout(globalSearchTimer);
+    globalSearchTimer = null;
+    const query = dom.globalSearch.value;
+    if (query !== (appState.appDocument.settings.filters.query ?? "")) updateFilter("query", query);
+  };
+  dom.globalSearch.addEventListener("input", () => {
+    window.clearTimeout(globalSearchTimer);
+    if (dom.globalSearch.value === "") applyGlobalSearch();
+    else globalSearchTimer = window.setTimeout(applyGlobalSearch, GLOBAL_SEARCH_DEBOUNCE_MS);
+  });
+  dom.globalSearch.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") applyGlobalSearch();
+  });
+  dom.globalSearch.addEventListener("blur", applyGlobalSearch);
   dom.filterButton.addEventListener("click", openFilterDialog);
   dom.filterForm.addEventListener("submit", handleFilterSubmit);
   dom.clearFiltersButton.addEventListener("click", () => clearAllFilters());
