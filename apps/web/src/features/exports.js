@@ -31,6 +31,7 @@ import {
 } from "../ui/presentation.js";
 import {
   cardColorExportColors,
+  cardColorLegendSwatchColors,
   cardColorListAccent,
   cardColorSplitSwatches
 } from "../ui/card-colors.js";
@@ -146,11 +147,14 @@ export function createExports({
     const maps = lookupMaps();
     const logicalWidth = 1320;
     const headerHeight = 176;
-    // null con los colores de siempre: la leyenda y las franjas no cambian.
-    const colorLegend = exportLegend(activities, maps);
-    const legendHeight = colorLegend ? 98 : 72;
     const measureCanvas = document.createElement("canvas");
     const measureContext = measureCanvas.getContext("2d");
+    // Las filas de Pendiente con el aspecto de siempre llevan la franja ámbar de
+    // "pendiente" (no el color del tipo), así que ahí no hay leyenda de color.
+    const colorLegend = exportLegend(activities, maps);
+    const showColorLegend = !(pending && colorLegend.legacy);
+    const legendLines = showColorLegend ? layoutColorLegend(measureContext, colorLegend, 28, logicalWidth - 28) : [];
+    const legendHeight = showColorLegend ? 82 + legendLines.length * LEGEND_LINE_HEIGHT : 72;
     const pendingAccent = darkExport ? "#ffbf8c" : "#b85f2d";
     const rows = activityListExportRows(
       activities,
@@ -158,7 +162,7 @@ export function createExports({
       measureContext,
       logicalWidth,
       (activity) => {
-        if (pending && !colorLegend) return { accent: pendingAccent, accentB: null };
+        if (!showColorLegend) return { accent: pendingAccent, accentB: null };
         const color = resolveActivityColor(activity, maps);
         const [first, second] = cardColorSplitSwatches(color).length > 1
           ? cardColorSplitSwatches(color).map((id) => cardColorExportColors({ variant: null, swatches: [id] }, darkExport).accent)
@@ -214,8 +218,13 @@ export function createExports({
     canvasText(context, pending
       ? "Convención: las tarjetas están sin fecha; los técnicos se muestran con nombre completo."
       : "Los técnicos se muestran con nombre completo y las actividades respetan los filtros activos.", 28, legendY + 29, logicalWidth - 56, { font: "14px Arial", color: palette.text });
-    canvasText(context, "Servicios: MP · MC · EM · DG · GA · AD   |   Estados: ○ Programada · ● Confirmada · ✓ Terminada · × Cancelada", 28, legendY + 54, logicalWidth - 56, { font: "13px Arial", color: palette.secondary });
-    if (colorLegend) drawColorLegend(context, colorLegend, 28, legendY + 82, logicalWidth - 28, palette, darkExport);
+    canvasText(context, "Servicios: MP · MC · EM · DG · GA · AD   |   Estados: ○ Programada · ● Confirmada · ▶ En ejecución · ✓ Terminada · ! No ejecutada · × Cancelada", 28, legendY + 54, logicalWidth - 56, { font: "13px Arial", color: palette.secondary });
+    if (showColorLegend) {
+      drawColorLegend(context, colorLegend, legendLines, 28, legendY + 82, palette, (entry) => ({
+        ...cardColorLegendSwatchColors(entry.color, darkExport),
+        accent: cardColorListAccent(entry.color, darkExport)
+      }));
+    }
     const blob = await new Promise((resolve, reject) =>
       canvas.toBlob((value) => value ? resolve(value) : reject(new Error("El navegador no generó la imagen.")), "image/png")
     );
@@ -278,35 +287,43 @@ export function createExports({
     context.fill();
   }
 
-  // Leyenda del modo de color activo: título y una muestra por valor usado.
-  function drawColorLegend(context, legend, x, y, maxRight, palette, dark) {
+  const LEGEND_LINE_HEIGHT = 24;
+
+  // Reparte las muestras de la leyenda de color en las líneas que hagan falta (la
+  // primera empieza tras el título; las demás, en el margen). Nunca se trunca.
+  function layoutColorLegend(context, legend, x, maxRight) {
     context.font = "700 13px Arial";
-    const title = `${legend.title}:`;
-    canvasText(context, title, x, y, maxRight - x, { font: "13px Arial", color: palette.text, bold: true });
-    let cursor = x + context.measureText(title).width + 14;
+    const titleWidth = context.measureText(`${legend.title}:`).width;
     context.font = "12px Arial";
-    for (const [index, entry] of legend.entries.entries()) {
-      const colors = cardColorExportColors(
-        entry.swatch ? { variant: null, swatches: [entry.swatch] } : { variant: "unassigned", swatches: [] },
-        dark
-      );
+    const lines = [[]];
+    let cursor = x + titleWidth + 14;
+    for (const entry of legend.entries) {
       const label = safeText(entry.label, 40);
-      const width = 26 + context.measureText(label).width + 16;
-      const remaining = legend.entries.length - index;
-      if (cursor + width > maxRight - (remaining > 1 ? 70 : 0)) {
-        canvasText(context, `+${remaining} más`, cursor, y, 70, { font: "12px Arial", color: palette.text });
-        return;
+      const width = 28 + context.measureText(label).width + 18;
+      if (cursor + width > maxRight && lines.at(-1).length) {
+        lines.push([]);
+        cursor = x;
       }
-      context.fillStyle = colors.bg;
-      context.fillRect(cursor, y - 11, 22, 14);
-      context.strokeStyle = palette.grid;
-      context.strokeRect(cursor, y - 11, 22, 14);
-      context.fillStyle = colors.accent;
-      context.fillRect(cursor, y - 11, 5, 14);
-      canvasText(context, label, cursor + 28, y, maxRight - cursor - 28, { font: "12px Arial", color: palette.text });
-      context.font = "12px Arial";
+      lines.at(-1).push({ entry, label, x: cursor });
       cursor += width;
     }
+    return lines;
+  }
+
+  function drawColorLegend(context, legend, lines, x, y, palette, colorsFor) {
+    canvasText(context, `${legend.title}:`, x, y, 900, { font: "13px Arial", color: palette.text, bold: true });
+    lines.forEach((line, index) => {
+      const baseline = y + index * LEGEND_LINE_HEIGHT;
+      for (const item of line) {
+        const colors = colorsFor(item.entry);
+        fillExportCard(context, item.x, baseline - 11, 22, 14, colors.bg, colors.bgB);
+        context.strokeStyle = palette.grid;
+        context.strokeRect(item.x, baseline - 11, 22, 14);
+        context.fillStyle = colors.accent;
+        context.fillRect(item.x, baseline - 11, 5, 14);
+        canvasText(context, item.label, item.x + 28, baseline, 600, { font: "12px Arial", color: palette.text });
+      }
+    });
   }
 
   function canvasText(context, text, x, y, maxWidth, { font = "24px Arial", color = "#1e2a21", bold = false } = {}) {
@@ -366,7 +383,8 @@ export function createExports({
     const headerHeight = 180;
     const weekdayHeight = 48;
     const legend = exportLegend(filtered, maps);
-    const legendHeight = legend ? 158 : 132;
+    const legendLines = layoutColorLegend(document.createElement("canvas").getContext("2d"), legend, 24, logicalWidth - 24);
+    const legendHeight = 132 + legendLines.length * LEGEND_LINE_HEIGHT;
     const logicalHeight = headerHeight + weekdayHeight + weekHeights.reduce((sum, value) => sum + value, 0) + legendHeight;
     const scale = 2;
     const canvas = document.createElement("canvas");
@@ -432,12 +450,8 @@ export function createExports({
     canvasText(context, "Convenciones", 24, y + 28, 220, { font: "18px Arial", color: palette.text, bold: true });
     canvasText(context, "Servicios: MP Preventivo · MC Correctivo · EM Emergencia · DG Diagnóstico · GA Garantía · AD Administrativo", 24, y + 55, logicalWidth - 48, { font: "13px Arial", color: palette.text });
     canvasText(context, "Estados: ○ Programada · ● Confirmada · ▶ En ejecución · ✓ Terminada · ! No ejecutada · × Cancelada", 24, y + 80, logicalWidth - 48, { font: "13px Arial", color: palette.text });
-    if (legend) {
-      drawColorLegend(context, legend, 24, y + 105, logicalWidth - 24, palette, darkExport);
-      canvasText(context, "Domingo y festivo: fondo distinto · ↪: reprogramada", 24, y + 130, logicalWidth - 48, { font: "13px Arial", color: palette.text });
-    } else {
-      canvasText(context, "Tarjetas: color/etiqueta identifica nómina, contratista, mixto o sin responsable · fondo distinto: domingo/festivo · ↪: reprogramada", 24, y + 105, logicalWidth - 48, { font: "13px Arial", color: palette.text });
-    }
+    drawColorLegend(context, legend, legendLines, 24, y + 105, palette, (entry) => cardColorLegendSwatchColors(entry.color, darkExport));
+    canvasText(context, "Domingo y festivo: fondo distinto · ↪: reprogramada", 24, y + 105 + legendLines.length * LEGEND_LINE_HEIGHT, logicalWidth - 48, { font: "13px Arial", color: palette.text });
     const blob = await new Promise((resolve, reject) =>
       canvas.toBlob((value) => value ? resolve(value) : reject(new Error("El navegador no generó la imagen.")), "image/png")
     );

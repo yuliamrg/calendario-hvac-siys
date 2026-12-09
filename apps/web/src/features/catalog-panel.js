@@ -23,7 +23,8 @@ export function createCatalogPanel({
   openQuarantineAssignDialog,
   openQuarantineDialog,
   renderResponsiblePicker,
-  showToast
+  showToast,
+  valueBadgeSwatch
 }) {
   function updateCatalogSemantics() {
     const activeTab = appState.catalogTab === "sites"
@@ -111,6 +112,13 @@ export function createCatalogPanel({
       clientRow.dataset.clientId = client.id;
       clientRow.title = "Arrastrar cliente al calendario";
       clientRow.append(createElement("span", "drag-grip", "⋮⋮"));
+      const clientSwatch = valueBadgeSwatch("client", String(client.id));
+      if (clientSwatch) {
+        const swatch = createElement("i", "catalog-client-swatch");
+        swatch.dataset.swatch = clientSwatch;
+        swatch.setAttribute("aria-hidden", "true");
+        clientRow.append(swatch);
+      }
       clientRow.append(createElement("span", "", client.name));
       const editClient = createElement("button", "mini-edit", "✎");
       editClient.type = "button";
@@ -169,7 +177,10 @@ export function createCatalogPanel({
     for (const responsible of responsibles) {
       const row = createElement("div", "responsible-row");
       const contractorClass = responsible.responsibleType === "contractor" ? "contractor" : "";
-      row.append(createElement("span", ("responsible-type-dot " + contractorClass).trim()));
+      const dot = createElement("span", ("responsible-type-dot " + contractorClass).trim());
+      const dotSwatch = valueBadgeSwatch("responsible", String(responsible.id));
+      if (dotSwatch) dot.dataset.swatch = dotSwatch;
+      row.append(dot);
       const main = createElement("span", "catalog-main");
       main.append(createElement("strong", "", (responsible.favorite ? "★ " : "") + responsible.name));
       main.append(createElement("small", "", [

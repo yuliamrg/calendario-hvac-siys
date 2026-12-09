@@ -92,10 +92,16 @@ export function createCardColors({
     );
   }
 
-  // Color del chip de un responsable en el detalle: una gama de la preferencia,
-  // o null para conservar la variante de tipo de siempre.
+  // Color del chip/punto de un valor en el detalle y el catálogo: una gama de la
+  // preferencia, o null para conservar el aspecto de siempre.
+  function ensureValueAssigned(category, key) {
+    const { assignments, overrides } = preferences;
+    if (!assignments[category]?.[key] && !overrides[category]?.[key]) ensureAssignments(category);
+  }
+
   function responsibleChipSwatch(responsible) {
     if (preferences.category === "responsible") {
+      ensureValueAssigned("responsible", String(responsible.id));
       return cardColorSwatchIdFor(preferences, "responsible", String(responsible.id));
     }
     if (preferences.category === "responsibleType" && preferences.overrides.responsibleType?.[responsible.responsibleType]) {
@@ -105,9 +111,9 @@ export function createCardColors({
   }
 
   function valueBadgeSwatch(category, key) {
-    return preferences.category === category && key
-      ? cardColorSwatchIdFor(preferences, category, String(key))
-      : null;
+    if (preferences.category !== category || !key) return null;
+    if (category === "responsible" || category === "client") ensureValueAssigned(category, String(key));
+    return cardColorSwatchIdFor(preferences, category, String(key));
   }
 
   function valueLabel(category, key, maps) {
@@ -118,30 +124,36 @@ export function createCardColors({
     return (maps.clients.get(key) ?? maps.clients.get(Number(key)))?.name ?? key;
   }
 
-  // Descripción del modo activo para la leyenda de los PNG: null con el aspecto
-  // de siempre (el PNG conserva su leyenda de texto).
+  // Convenciones de color de los PNG: el modo activo y los valores presentes en lo
+  // exportado, en orden canónico (ver cardColorLegendEntries). Siempre hay leyenda,
+  // también con el aspecto de siempre (tipo de responsable).
   function exportLegend(activities, maps) {
-    if (cardColorUsesLegacyLook(preferences)) return null;
     const { category } = preferences;
-    const entries = cardColorLegendEntries(
+    ensureAssignments(category);
+    const entries = cardColorLegendEntries({
+      category,
+      values: catalogValues(category),
       activities,
-      (activity) => resolveActivityColor(activity, maps),
-      (key, reserved) => reserved
-        ? CARD_COLOR_RESERVED_LABELS[category] || "Sin valor"
-        : valueLabel(category, key, maps)
-    );
+      resolve: (activity) => resolveActivityColor(activity, maps),
+      preferences,
+      reservedLabel: CARD_COLOR_RESERVED_LABELS[category]
+    });
     return {
       title: `Tarjetas · color por ${cardColorCategory(category).label.toLowerCase()}`,
-      entries
+      entries,
+      legacy: cardColorUsesLegacyLook(preferences)
     };
   }
 
   // --- Leyenda de Ayuda --------------------------------------------------
 
-  function legendSpan(label, swatchId) {
+  const HELP_LEGEND_MAX_VALUES = 12;
+
+  function legendSpan(label, swatchId, swatchB = null, extraClass = "") {
     const span = createElement("span");
-    const dot = createElement("i", "legend-color");
+    const dot = createElement("i", `legend-color ${extraClass}`.trim());
     if (swatchId) dot.dataset.swatch = swatchId;
+    if (swatchB) dot.dataset.swatchB = swatchB;
     span.append(dot, label);
     return span;
   }
@@ -154,19 +166,20 @@ export function createCardColors({
       return;
     }
     const { category } = preferences;
+    ensureAssignments(category);
+    const swatchOf = (key) => cardColorSwatchIdFor(preferences, category, key);
     const holiday = legendOriginalNodes.at(-1)?.cloneNode(true);
-    const spans = [];
-    if (category === "responsible" || category === "client") {
-      spans.push(createElement(
-        "span",
-        "",
-        `Color de cada tarjeta por ${cardColorCategory(category).label.toLowerCase()}; los colores se eligen en Configuración › Colores de tarjetas.`
-      ));
-    } else {
-      for (const value of cardColorValues(category)) {
-        spans.push(legendSpan(value.label, cardColorSwatchIdFor(preferences, category, value.key)));
-      }
+    const spans = [createElement("span", "legend-title", `Color por ${cardColorCategory(category).label.toLowerCase()}:`)];
+    const values = catalogValues(category);
+    for (const value of values.slice(0, HELP_LEGEND_MAX_VALUES)) spans.push(legendSpan(value.label, swatchOf(value.key)));
+    if (values.length > HELP_LEGEND_MAX_VALUES) {
+      spans.push(createElement("span", "", `y ${values.length - HELP_LEGEND_MAX_VALUES} más`));
     }
+    if (category === "responsibleType") {
+      spans.push(legendSpan("Equipo mixto", swatchOf("payroll"), swatchOf("contractor")));
+    }
+    const reserved = CARD_COLOR_RESERVED_LABELS[category];
+    if (reserved) spans.push(legendSpan(reserved, null, null, "unassigned"));
     if (holiday) spans.push(holiday);
     legend.replaceChildren(...spans);
   }
@@ -307,6 +320,8 @@ export function createCardColors({
       return option;
     }));
     dom.cardColorsButton.addEventListener("click", openCardColorsDialog);
+    // El catálogo puede haber cambiado desde la última vez: la leyenda se rehace al abrir Ayuda.
+    dom.helpButton.addEventListener("click", applyCardColorPreference);
     dom.cardColorCategory.addEventListener("change", handleCategoryChange);
     dom.cardColorSearch.addEventListener("input", applySearchFilter);
     dom.cardColorValues.addEventListener("change", handleSwatchChange);

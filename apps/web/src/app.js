@@ -296,7 +296,8 @@ const {
   openQuarantineAssignDialog: (...args) => openQuarantineAssignDialog(...args),
   openQuarantineDialog: (...args) => openQuarantineDialog(...args),
   renderResponsiblePicker: (...args) => renderResponsiblePicker(...args),
-  showToast
+  showToast,
+  valueBadgeSwatch
 });
 
 const {

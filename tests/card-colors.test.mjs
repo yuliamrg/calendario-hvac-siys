@@ -17,6 +17,7 @@ import {
   cardColorExportColors,
   cardColorHash,
   cardColorLegendEntries,
+  cardColorLegendSwatchColors,
   cardColorListAccent,
   cardColorPreferencesAreDefault,
   cardColorSwatchIdFor,
@@ -480,21 +481,66 @@ test("el PNG usa los colores elegidos y parte la tarjeta con dos colores", () =>
   assert.equal(cardColorListAccent({ variant: null, swatches: ["coral"] }, true), coral.export.dark.accent);
 });
 
-test("la leyenda del PNG reúne los valores usados, en orden de aparición, con el gris reservado", () => {
+test("la leyenda del PNG usa el orden canónico, sólo valores presentes y el gris al final", () => {
   const prefs = withCardColorCategory(defaultCardColorPreferences(), "serviceType");
-  const activities = [
-    { serviceType: "corrective" }, { serviceType: "preventive" }, { serviceType: "corrective" }, { serviceType: "x" }
-  ];
-  const entries = cardColorLegendEntries(
+  const activities = [{ serviceType: "administrative" }, { serviceType: "corrective" }, { serviceType: "preventive" }, { serviceType: "x" }];
+  const entries = cardColorLegendEntries({
+    category: "serviceType",
+    values: cardColorValues("serviceType"),
     activities,
-    (activity) => resolveCardColor(activity, presentationFor(), prefs),
-    (key, reserved) => reserved ? "Sin valor" : SERVICE_TYPES[key]
-  );
-  assert.deepEqual(entries, [
-    { label: "Mantenimiento correctivo", swatch: "orange" },
-    { label: "Mantenimiento preventivo", swatch: "blue" },
-    { label: "Sin valor", swatch: null }
+    resolve: (activity) => resolveCardColor(activity, presentationFor(), prefs),
+    preferences: prefs,
+    reservedLabel: "Sin valor"
+  });
+  assert.deepEqual(entries.map((item) => item.label), [
+    "Mantenimiento preventivo", "Mantenimiento correctivo", "Administrativo", "Sin valor"
   ]);
+  assert.deepEqual(entries.at(-1).color, { variant: "unassigned", swatches: [] });
+  assert.deepEqual(entries[0].color.swatches, ["blue"]);
+});
+
+test("la leyenda del PNG en estados sigue ACTIVITY_STATUSES y en personas va por nombre", () => {
+  const statusPrefs = withCardColorCategory(defaultCardColorPreferences(), "status");
+  const statuses = Object.keys(ACTIVITY_STATUSES).reverse().map((status) => ({ status }));
+  const byStatus = cardColorLegendEntries({
+    category: "status", values: cardColorValues("status"), activities: statuses,
+    resolve: (activity) => resolveCardColor(activity, presentationFor(), statusPrefs), preferences: statusPrefs
+  });
+  assert.deepEqual(byStatus.map((item) => item.label), Object.values(ACTIVITY_STATUSES));
+
+  const catalog = [{ id: "3", name: "Óscar", responsibleType: "payroll" }, { id: "1", name: "Ana", responsibleType: "payroll" }, { id: "2", name: "Beto", responsibleType: "contractor" }];
+  const prefs = assignCardColors(withCardColorCategory(defaultCardColorPreferences(), "responsible"), "responsible", cardColorValues("responsible", { responsibles: catalog }));
+  const activities = [{ responsibleIds: ["3"] }, { responsibleIds: ["2", "1"] }, { responsibleIds: [] }];
+  const entries = cardColorLegendEntries({
+    category: "responsible",
+    values: cardColorValues("responsible", { responsibles: catalog }),
+    activities,
+    resolve: (activity) => resolveCardColor(activity, activityResponsiblePresentation(activity, catalog), prefs),
+    preferences: prefs,
+    reservedLabel: "Sin responsable"
+  });
+  assert.deepEqual(entries.map((item) => item.label), ["Ana", "Beto", "Óscar", "Sin responsable"]);
+});
+
+test("la leyenda del modo predeterminado incluye nómina, contratista, mixto (partido) y sin responsable", () => {
+  const prefs = defaultCardColorPreferences();
+  const catalog = [{ id: "p", name: "P", responsibleType: "payroll" }, { id: "c", name: "C", responsibleType: "contractor" }];
+  const activities = [{ responsibleIds: [] }, { responsibleIds: ["c", "p"] }, { responsibleIds: ["c"] }, { responsibleIds: ["p"] }];
+  const entries = cardColorLegendEntries({
+    category: "responsibleType",
+    values: cardColorValues("responsibleType"),
+    activities,
+    resolve: (activity) => resolveCardColor(activity, activityResponsiblePresentation(activity, catalog), prefs),
+    preferences: prefs,
+    reservedLabel: "Sin responsable"
+  });
+  assert.deepEqual(entries.map((item) => [item.label, item.color.variant]), [
+    ["Personal de nómina", "payroll"], ["Contratista", "contractor"], ["Equipo mixto", "mixed"], ["Sin responsable", "unassigned"]
+  ]);
+  const mixed = cardColorLegendSwatchColors(entries[2].color, false);
+  assert.equal(mixed.bg, "#e6f1ef");
+  assert.equal(mixed.bgB, "#fff0e4");
+  assert.deepEqual(cardColorLegendSwatchColors(entries[0].color, true), { bg: "#1d3a37", bgB: null, accent: "#4fb6ab" });
 });
 
 // --- Asignación persistida sin choques (responsable y cliente) --------------
@@ -580,4 +626,37 @@ test("restablecer borra overrides y asignaciones y reasigna por nombre", () => {
   );
   const mixed = normalizeCardColorPreferences({ assignments: { responsible: { a: "teal" }, status: { x: "teal" }, client: { b: "nope" } } });
   assert.deepEqual(mixed.assignments, { responsible: { a: "teal" } });
+});
+
+test("varios cronogramas: la asignación se calcula sobre el catálogo actual, sin choques en cada uno", () => {
+  const first = Array.from({ length: 8 }, (_, index) => ({ key: `a-${index}`, label: `Alfa ${index}` }));
+  const second = Array.from({ length: 8 }, (_, index) => ({ key: `b-${index}`, label: `Beta ${index}` }));
+  let prefs = withCardColorCategory(defaultCardColorPreferences(), "responsible");
+  prefs = assignCardColors(prefs, "responsible", first);
+  const firstBefore = assignedColors(prefs, "responsible", first);
+  prefs = assignCardColors(prefs, "responsible", second);
+  assert.equal(new Set(assignedColors(prefs, "responsible", first)).size, 8);
+  assert.equal(new Set(assignedColors(prefs, "responsible", second)).size, 8, "el segundo cronograma repite colores");
+  assert.deepEqual(assignedColors(prefs, "responsible", first), firstBefore, "el primero conserva sus colores por id");
+  // Volver al primero no reasigna nada.
+  assert.equal(cardColorNeedsAssignment(prefs, "responsible", first), false);
+});
+
+test("un responsable eliminado o con otro nombre no rompe la resolución ni la asignación", () => {
+  const catalog = [{ id: "1", name: "Ana", responsibleType: "payroll" }, { id: "2", name: "Beto", responsibleType: "payroll" }];
+  let prefs = assignCardColors(withCardColorCategory(defaultCardColorPreferences(), "responsible"), "responsible", cardColorValues("responsible", { responsibles: catalog }));
+  const before = cardColorSwatchIdFor(prefs, "responsible", "1");
+  // Eliminado: la actividad conserva el id pero el catálogo ya no lo tiene.
+  const activity = { responsibleIds: ["1", "gone"] };
+  const color = resolveCardColor(activity, activityResponsiblePresentation(activity, [catalog[0]]), prefs);
+  assert.deepEqual([...color.keys], ["1"]);
+  // Renombrado: el color sigue a la id, no al nombre.
+  const renamed = [{ ...catalog[0], name: "Zulma" }, catalog[1]];
+  const same = assignCardColors(prefs, "responsible", cardColorValues("responsible", { responsibles: renamed }));
+  assert.equal(cardColorSwatchIdFor(same, "responsible", "1"), before);
+  // Con 2 valores vigentes un tercero toma un color distinto aunque quedara una asignación huérfana.
+  const withGhost = { ...prefs, assignments: { responsible: { ...prefs.assignments.responsible, gone: "lilac" } } };
+  const added = [...cardColorValues("responsible", { responsibles: renamed }), { key: "9", label: "Zoe" }];
+  const next = assignCardColors(withGhost, "responsible", added);
+  assert.equal(new Set(assignedColors(next, "responsible", added)).size, 3);
 });

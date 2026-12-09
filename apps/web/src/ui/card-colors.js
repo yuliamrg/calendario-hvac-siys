@@ -436,25 +436,54 @@ export function cardColorListAccent(color, dark) {
   return cardColorExportColors(color, dark).accent;
 }
 
-// Valores usados por las actividades dadas, en orden de aparición, para la
-// leyenda del PNG: [{ label, swatch | null }] (null = gris reservado).
-export function cardColorLegendEntries(activities, resolve, labelFor) {
-  const seen = new Map();
+// Leyenda de los PNG: los valores presentes en las actividades, en orden canónico
+// (el de la categoría: servicio MP..AD, estados de ACTIVITY_STATUSES, personas y
+// clientes por nombre; en tipo de responsable: nómina, contratista, mixto) y al final
+// el gris reservado. Devuelve [{ label, color }] con `color` listo para
+// cardColorLegendSwatchColors. `values` es cardColorValues(category, catálogo).
+export function cardColorLegendEntries({ category, values, activities, resolve, preferences, reservedLabel }) {
+  const prefs = normalizeCardColorPreferences(preferences);
+  const legacy = cardColorUsesLegacyLook(prefs);
+  const present = new Set();
+  let reserved = false;
   for (const activity of activities) {
     const color = resolve(activity);
-    if (color.variant === "unassigned") {
-      if (!seen.has("")) seen.set("", { label: labelFor("", true), swatch: null });
-      continue;
-    }
-    for (const [index, key] of color.keys.entries()) {
-      if (seen.has(key)) continue;
-      seen.set(key, {
-        label: labelFor(key, false),
-        swatch: color.swatches[index] ?? defaultCardColorSwatchId(color.category, key)
-      });
-    }
+    if (color.variant === "unassigned") reserved = true;
+    else if (category === "responsibleType") {
+      present.add(color.keys.length > 1 ? "mixed" : color.keys[0] ?? "payroll");
+    } else for (const key of color.keys) present.add(key);
   }
-  return [...seen.values()];
+  const swatchOf = (key) => cardColorSwatchIdFor(prefs, category, key);
+  const entries = values
+    .filter((value) => present.has(value.key))
+    .map((value) => ({
+      label: value.label,
+      color: legacy ? { variant: value.key, swatches: [] } : { variant: null, swatches: [swatchOf(value.key)] }
+    }));
+  if (category === "responsibleType" && present.has("mixed")) {
+    entries.push({
+      label: "Equipo mixto",
+      color: legacy
+        ? { variant: "mixed", swatches: [] }
+        : { variant: null, swatches: RESPONSIBLE_TYPE_ORDER.map(swatchOf) }
+    });
+  }
+  if (reserved) entries.push({ label: reservedLabel || "Sin valor", color: { variant: "unassigned", swatches: [] } });
+  return entries;
+}
+
+// Colores de la muestra de la leyenda: como la tarjeta del PNG, pero el equipo
+// mixto histórico se muestra partido (nómina | contratista).
+export function cardColorLegendSwatchColors(color, dark) {
+  if (color.variant === "mixed") {
+    const theme = dark ? "dark" : "light";
+    return {
+      bg: LEGACY_EXPORT_COLORS.payroll[theme][0],
+      bgB: LEGACY_EXPORT_COLORS.contractor[theme][0],
+      accent: LEGACY_EXPORT_COLORS.mixed[theme][1]
+    };
+  }
+  return cardColorExportColors(color, dark);
 }
 
 // --- Contraste (WCAG 2.x) ---------------------------------------------------
