@@ -134,7 +134,7 @@ export function createExports({
   }) {
     const darkExport = document.documentElement.dataset.theme === "dark";
     const palette = darkExport
-      ? { page: "#101713", header: "#315f35", headerText: "#f4faf5", text: "#edf4ee", secondary: "#c1ccc3", row: "#202b23", grid: "#465247" }
+      ? { page: "#111111", header: "#2b5a22", headerText: "#ffffff", text: "#f2f2f2", secondary: "#b4b4b4", row: "#202020", grid: "#444444" }
       : { page: "#f5f7f3", header: "#4f7d32", headerText: "#ffffff", text: "#1e2a21", secondary: "#566057", row: "#ffffff", grid: "#cfd8cf" };
     const maps = lookupMaps();
     const logicalWidth = 1320;
@@ -142,7 +142,7 @@ export function createExports({
     const legendHeight = 72;
     const measureCanvas = document.createElement("canvas");
     const measureContext = measureCanvas.getContext("2d");
-    const pendingAccent = darkExport ? "#f0a16d" : "#b85f2d";
+    const pendingAccent = darkExport ? "#ffbf8c" : "#b85f2d";
     const rows = activityListExportRows(
       activities,
       maps,
@@ -197,7 +197,7 @@ export function createExports({
       y += rowHeight;
     });
     const legendY = headerHeight + rowsHeight;
-    context.fillStyle = darkExport ? "#1b281e" : "#e8eee5";
+    context.fillStyle = darkExport ? "#1b1b1b" : "#e8eee5";
     context.fillRect(0, legendY, logicalWidth, legendHeight);
     canvasText(context, pending
       ? "Convención: las tarjetas están sin fecha; los técnicos se muestran con nombre completo."
@@ -269,9 +269,9 @@ export function createExports({
     const darkExport = document.documentElement.dataset.theme === "dark";
     const palette = darkExport
       ? {
-          page: "#101713", header: "#315f35", headerText: "#f4faf5", headerSubtle: "#d7ead9",
-          meta: "#c4cec6", weekday: "#27352b", day: "#1b241e", nonWorking: "#3a281f",
-          outside: "#151c17", grid: "#465247", text: "#edf4ee", secondary: "#c1ccc3", holiday: "#ffc196"
+          page: "#111111", header: "#2b5a22", headerText: "#ffffff", headerSubtle: "#e6f3dc",
+          meta: "#b4b4b4", weekday: "#244c1d", day: "#1b1b1b", nonWorking: "#262626",
+          outside: "#131313", grid: "#444444", text: "#f2f2f2", secondary: "#b4b4b4", holiday: "#ffc766"
         }
       : {
           page: "#f5f7f3", header: "#4f7d32", headerText: "#ffffff", headerSubtle: "#eaf2e6",
@@ -351,12 +351,12 @@ export function createExports({
           const row = exportRows.get(activity.id);
           const visual = row.responsibleVariant;
           const colors = visual === "contractor"
-            ? [darkExport ? "#4a3022" : "#fff0e4", "#ed7d31"]
+            ? [darkExport ? "#3d2a1c" : "#fff0e4", darkExport ? "#f08a45" : "#ed7d31"]
             : visual === "mixed"
-              ? [darkExport ? "#3c3029" : "#f7eee6", "#a87c63"]
+              ? [darkExport ? "#33302a" : "#f7eee6", darkExport ? "#b5e58f" : "#a87c63"]
               : visual === "unassigned"
-                ? [darkExport ? "#303630" : "#f0f1ef", "#8b928b"]
-                : [darkExport ? "#223b38" : "#e6f1ef", "#58a29a"];
+                ? [darkExport ? "#2e3033" : "#f0f1ef", darkExport ? "#a2a7ad" : "#8b928b"]
+                : [darkExport ? "#1d3a37" : "#e6f1ef", darkExport ? "#4fb6ab" : "#58a29a"];
           context.globalAlpha = ["completed", "cancelled"].includes(activity.status) ? 0.55 : 1;
           context.fillStyle = colors[0];
           context.fillRect(x + 8, cardY, columnWidth - 16, 56);
@@ -371,7 +371,7 @@ export function createExports({
       }
       y += height;
     }
-    context.fillStyle = darkExport ? "#1b281e" : "#e8eee5";
+    context.fillStyle = darkExport ? "#1b1b1b" : "#e8eee5";
     context.fillRect(0, y, logicalWidth, legendHeight);
     context.strokeStyle = palette.grid;
     context.strokeRect(0, y, logicalWidth, legendHeight);

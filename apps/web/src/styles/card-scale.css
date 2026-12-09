@@ -1,0 +1,145 @@
+/*
+ * Escalado de la rejilla de mes (escritorio y tablet) con el zoom del navegador.
+ *
+ * Las medidas de la tarjeta y de la celda se expresan en múltiplos de --r, que
+ * depende del ancho real de la columna (contenedor) y de un piso por zoom.
+ * Al 100 % (1 dppx) el resultado es idéntico al diseño base.
+ *
+ * Con zoom (>= 1,05 dppx) la letra crece en lugar de encogerse: el tamaño físico
+ * del título pasa a ~11 px * zoom^0,75 (100 % -> 11, 150 % -> 15, 200 % -> 18,5 px
+ * físicos), el título admite 2 líneas y la tarjeta crece en alto (min-height).
+ *
+ * Factores por zoom (px físicos = px CSS * dppx):
+ *   --zf   = 1 / dppx    (rótulos de lectura)
+ *   --rmin = dppx^-0,25  (piso de --r)
+ *
+ * Solo aplica a `.calendar-panel > .month-grid-wrap`; la agenda móvil y el
+ * calendario del modal móvil quedan fuera.
+ */
+html { --zf: 1; --rmin: 1px; }
+@media (min-resolution: 1.05dppx) { html { --zf: 0.909; --rmin: 0.976px; } }
+@media (min-resolution: 1.2dppx)  { html { --zf: 0.8;   --rmin: 0.946px; } }
+@media (min-resolution: 1.4dppx)  { html { --zf: 0.667; --rmin: 0.904px; } }
+@media (min-resolution: 1.65dppx) { html { --zf: 0.571; --rmin: 0.870px; } }
+@media (min-resolution: 1.9dppx)  { html { --zf: 0.5;   --rmin: 0.841px; } }
+@media (min-resolution: 2.4dppx)  { html { --zf: 0.4;   --rmin: 0.795px; } }
+@media (min-resolution: 2.9dppx)  { html { --zf: 0.333; --rmin: 0.760px; } }
+
+html .calendar-panel > .month-grid-wrap {
+  container-type: inline-size;
+  --grid-min: 760px;                                   /* = min-width de .calendar-grid */
+  --cw: calc(max(100cqi, var(--grid-min)) / 7);        /* ancho de una columna */
+  --r: clamp(var(--rmin), calc(var(--cw) / 230.7), 1.18px);
+
+  --activity-card-height: calc(48 * var(--r));
+  --activity-card-radius: calc(8 * var(--r));
+  --activity-card-title-size: calc(11 * var(--r));
+  --activity-card-meta-size: calc(10 * var(--r));
+  --activity-card-action-size: calc(17 * var(--r));
+  --activity-responsible-avatar-size: calc(17 * var(--r));
+  /* rótulos de lectura: piso propio (~11 px físicos) para que no se pierdan con el zoom */
+  --read: calc(11px * var(--zf));
+  --channel-weekday-height: max(calc(32 * var(--r)), calc(24px * var(--zf)));
+}
+/* mismo punto de corte de tablet que usa responsive.css */
+@media (min-width: 900px) and (max-width: 1199px) {
+  html .calendar-panel > .month-grid-wrap { --grid-min: 616px; }
+}
+
+/* Encabezado de semana y rejilla. */
+html .calendar-panel > .month-grid-wrap .weekday-row div { font-size: max(calc(12 * var(--r)), var(--read)); padding: calc(8 * var(--r)) calc(6 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .calendar-grid { grid-template-rows: repeat(6, minmax(calc(132 * var(--r)), auto)); }
+html .calendar-panel > .month-grid-wrap .day-cell { min-height: calc(132 * var(--r)); padding: calc(5 * var(--r)); }
+@media (max-height: 820px) and (min-width: 900px) {
+  html .calendar-panel > .month-grid-wrap .calendar-grid { grid-template-rows: repeat(6, minmax(calc(124 * var(--r)), auto)); }
+  html .calendar-panel > .month-grid-wrap .day-cell { min-height: calc(124 * var(--r)); }
+}
+html .calendar-panel > .month-grid-wrap .day-header { min-height: max(calc(25 * var(--r)), calc(22px * var(--zf))); gap: calc(4 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .day-number { width: max(calc(25 * var(--r)), calc(22px * var(--zf))); height: max(calc(25 * var(--r)), calc(22px * var(--zf))); font-size: max(calc(12 * var(--r)), var(--read)); }
+html .calendar-panel > .month-grid-wrap .holiday-label { font-size: max(calc(9 * var(--r)), calc(8px * var(--zf))); max-width: calc(100% - max(calc(28 * var(--r)), calc(24px * var(--zf)))); }
+html .calendar-panel > .month-grid-wrap .day-cards { gap: calc(3 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .day-cell.has-overflow .day-cards { gap: calc(2 * var(--r)); }
+
+/* Tarjeta. */
+html .calendar-panel > .month-grid-wrap .activity-card {
+  grid-template-columns: calc(16 * var(--r)) minmax(0, 1fr) auto;
+  gap: calc(4 * var(--r));
+  padding: calc(5 * var(--r)) calc(6 * var(--r)) calc(5 * var(--r)) calc(5 * var(--r));
+  border-left-width: calc(5 * var(--r));
+}
+html .calendar-panel > .month-grid-wrap .activity-select { width: calc(14 * var(--r)); height: calc(14 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .activity-copy { padding: calc(1 * var(--r)) 0; }
+html .calendar-panel > .month-grid-wrap .activity-head { gap: calc(3 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .service-code { font-size: calc(14 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .rescheduled-indicator {
+  width: calc(16 * var(--r)); height: calc(16 * var(--r)); flex-basis: calc(16 * var(--r)); border-radius: calc(4 * var(--r)); font-size: calc(11 * var(--r));
+}
+html .calendar-panel > .month-grid-wrap .responsible-summary { gap: calc(2 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .responsible-avatar { flex-basis: calc(17 * var(--r)); font-size: calc(7 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .responsible-more,
+html .calendar-panel > .month-grid-wrap .responsible-summary-empty { font-size: calc(9 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .card-flags { gap: calc(1 * var(--r)); font-size: calc(10 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .quick-open .status-icon { font-size: calc(13 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .status-icon-in_progress { width: calc(9 * var(--r)); height: calc(12 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .status-icon-in_progress::before {
+  top: calc(2 * var(--r));
+  transform: translateX(calc(-2 * var(--r)));
+  border-top-width: calc(4 * var(--r));
+  border-bottom-width: calc(4 * var(--r));
+  border-left-width: calc(6 * var(--r));
+}
+
+/* Pila de desborde ("N por ver"). */
+html .calendar-panel > .month-grid-wrap .day-overflow {
+  min-height: calc(32 * var(--r));
+  grid-template-columns: calc(36 * var(--r)) minmax(0, 1fr) calc(16 * var(--r));
+  gap: calc(4 * var(--r));
+  padding: calc(3 * var(--r)) calc(4 * var(--r));
+  border-radius: calc(9 * var(--r));
+}
+html .calendar-panel > .month-grid-wrap .day-overflow-stack { width: calc(36 * var(--r)); height: calc(24 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .day-overflow-card {
+  width: calc(31 * var(--r)); height: calc(17 * var(--r)); gap: calc(2 * var(--r)); padding: calc(1 * var(--r)) calc(2 * var(--r));
+  border-left-width: calc(4 * var(--r)); border-radius: calc(6 * var(--r)); font-size: calc(7 * var(--r));
+  transform: translate(calc(var(--stack-index) * 2 * var(--r)), calc(var(--stack-index) * 2 * var(--r)));
+}
+html .calendar-panel > .month-grid-wrap .day-overflow:hover .day-overflow-card,
+html .calendar-panel > .month-grid-wrap .day-overflow:focus-visible .day-overflow-card {
+  transform: translate(calc(var(--stack-index) * 5 * var(--r)), calc(var(--stack-index) * -1 * var(--r)));
+}
+html .calendar-panel > .month-grid-wrap .day-overflow-service { font-size: calc(7 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .day-overflow-copy { gap: calc(1 * var(--r)); }
+html .calendar-panel > .month-grid-wrap .day-overflow-copy strong { font-size: max(calc(9 * var(--r)), calc(8.5px * var(--zf))); }
+html .calendar-panel > .month-grid-wrap .day-overflow-copy small { font-size: max(calc(8 * var(--r)), calc(7.5px * var(--zf))); }
+html .calendar-panel > .month-grid-wrap .day-overflow-arrow { font-size: calc(15 * var(--r)); }
+
+/* Con zoom: tarjeta en 3 filas y título a todo el ancho (hasta 2 líneas).
+ *   fila 1: [casilla][código] ................. [estado + terminar]
+ *   fila 2: título, de la casilla al borde derecho, sin partir palabras (guion si hace falta)
+ *   fila 3: sede en 1 línea con elipsis + avatares a la derecha
+ * Mismo DOM: .activity-copy y .activity-head pasan a display: contents. */
+@media (min-resolution: 1.05dppx) {
+  html .calendar-panel > .month-grid-wrap .activity-card {
+    height: auto; min-height: calc(48 * var(--r)); max-height: none;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
+    column-gap: calc(3 * var(--r)); row-gap: calc(2 * var(--r));
+    align-items: center; align-content: center;
+  }
+  html .calendar-panel > .month-grid-wrap .activity-copy,
+  html .calendar-panel > .month-grid-wrap .activity-head { display: contents; }
+  html .calendar-panel > .month-grid-wrap .activity-select { grid-column: 1; grid-row: 1; }
+  html .calendar-panel > .month-grid-wrap .service-code { grid-column: 2; grid-row: 1; }
+  html .calendar-panel > .month-grid-wrap .responsible-summary { grid-column: 4; grid-row: 3; justify-self: end; max-width: none; min-width: 0; overflow: hidden; margin-left: 0; }
+  html .calendar-panel > .month-grid-wrap .card-flags { grid-column: 4; grid-row: 1; flex-direction: row; gap: calc(3 * var(--r)); align-self: center; }
+  html .calendar-panel > .month-grid-wrap .activity-title {
+    grid-column: 1 / -1; grid-row: 2;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+    white-space: normal; overflow: hidden; text-overflow: ellipsis;
+    word-break: normal; overflow-wrap: normal; hyphens: auto; -webkit-hyphens: auto;
+  }
+  html .calendar-panel > .month-grid-wrap .activity-location { grid-column: 1 / 4; grid-row: 3; }
+
+  /* tarjetas estrechas: botones de acción más chicos para que la fila 1 no desborde */
+  @container (max-width: 800px) { html .calendar-panel > .month-grid-wrap .activity-card { --activity-card-action-size: calc(14 * var(--r)); } }
+}

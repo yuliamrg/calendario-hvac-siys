@@ -88,11 +88,6 @@ html[data-channel="stable"] .detail-item:last-child {
   border-bottom: 0;
 }
 
-html[data-channel="beta"][data-theme="dark"] .detail-item,
-html[data-channel="stable"][data-theme="dark"] .detail-item {
-  background: transparent;
-}
-
 html[data-channel="beta"] .modal input[type="text"],
 html[data-channel="stable"] .modal input[type="text"],
 html[data-channel="beta"] .modal input[type="date"],

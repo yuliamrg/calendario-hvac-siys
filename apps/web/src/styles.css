@@ -81,57 +81,86 @@
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --green: #5f963f;
-  --green-700: #91c86f;
-  --green-800: #b6dc9f;
-  --green-050: #223020;
-  --payroll: #477a76;
-  --payroll-dark: #8fc5bf;
-  --contractor: #a95622;
-  --contractor-dark: #f0a16d;
-  --holiday: #744426;
-  --weekend: #3c443d;
-  --danger: #e06b6b;
-  --warning: #f0b34c;
-  --ink: #edf4ee;
-  --muted: #b7c2b9;
-  --line: #3d4a40;
-  --surface: #1a231d;
-  --surface-2: #222d25;
-  --page-bg: #101713;
-  --calendar-bg: #131c16;
-  --day-bg: #1b241e;
-  --outside-bg: #151c17;
-  --input-bg: #202a23;
-  --focus: #9ad877;
+
+  /* niveles y superficies */
+  --page-bg: #111111;
+  --calendar-bg: #151515;
+  --day-bg: #1b1b1b;
+  --outside-bg: #131313;
+  --surface: #202020;
+  --surface-2: #2e2e2e;
+  --elevated: #262626;
+  --header-bg: #2b5a22;
+  --topbar-bg: #2b5a22;
+  --input-bg: #2e2e2e;
+  --line: #2f2f2f;
+  --line-strong: #444444;
+  --control-border: #8d8d8d;
+  --overlay: rgba(4, 5, 8, 0.72);
+  --shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px #444444;
+
+  /* texto */
+  --ink: #f2f2f2;
+  --muted: #b4b4b4;
+  --dim: #8d8d8d;
   --on-accent: #ffffff;
-  --overlay: rgba(0, 0, 0, 0.72);
-  --control-border: #657267;
-  --interactive-bg: #2b3b2d;
-  --interactive-ink: #d9f0cf;
-  --primary-action: #355f2e;
-  --success-bg: #294027;
-  --success-ink: #c7edb2;
-  --warning-bg: #4a3517;
-  --warning-ink: #ffe2a8;
-  --error-bg: #4b2929;
-  --error-ink: #ffc1c1;
-  --payroll-bg: #24423f;
-  --contractor-bg: #50311e;
-  --activity-card-payroll-bg: #23423e;
-  --activity-card-payroll-ink: #f3fbf7;
-  --activity-card-payroll-accent: #8fc5bf;
-  --activity-card-contractor-bg: #51301f;
-  --activity-card-contractor-ink: #fff4e8;
-  --activity-card-contractor-accent: #f0a16d;
-  --activity-card-mixed-payroll-bg: #23423e;
-  --activity-card-mixed-contractor-bg: #51301f;
-  --activity-card-mixed-ink: #fff4e8;
-  --activity-card-unassigned-bg: #2b342e;
-  --activity-card-unassigned-ink: #eef6ef;
-  --activity-card-unassigned-accent: #8c968d;
-  --activity-card-selection-outline: #b7e79a;
-  --shadow: 0 14px 40px rgba(0, 0, 0, 0.42);
+
+  /* acento */
+  --green: #2a6b22;
+  --green-700: #8ad664;
+  --green-800: #bde89f;
+  --green-050: #1f2d1d;
+  --primary-action: #2a6b22;
+  --focus: #8ad664;
+  --interactive-bg: #1f2d1d;
+  --interactive-ink: #bde89f;
+  --excel-green: #8ad664;
+
+  /* categorías */
+  --payroll: #4fb6ab;
+  --payroll-dark: #9cece3;
+  --contractor: #f08a45;
+  --contractor-dark: #ffbf8c;
+  --payroll-bg: #4fb6ab;
+  --contractor-bg: #f08a45;
+  --holiday: #f5b94a;
+  --weekend: #2e2e2e;
+
+  /* estados */
+  --danger: #fb8080;
+  --warning: #ffd166;
+  --success-bg: #16301a;
+  --success-ink: #9be8a0;
+  --warning-bg: #2e2e2e;
+  --warning-ink: #ffd166;
+  --error-bg: #3a1c20;
+  --error-ink: #ffb4b4;
+
+  /* tarjetas */
+  --activity-card-payroll-bg: #4fb6ab;
+  --activity-card-payroll-ink: #031a17;
+  --activity-card-payroll-accent: #9cece3;
+  --activity-card-contractor-bg: #f08a45;
+  --activity-card-contractor-ink: #2a1002;
+  --activity-card-contractor-accent: #ffbf8c;
+  --activity-card-mixed-payroll-bg: #4fb6ab;
+  --activity-card-mixed-contractor-bg: #f08a45;
+  --activity-card-mixed-ink: #1f1208;
+  --activity-card-mixed-accent: #b5e58f;
+  --activity-card-unassigned-bg: #4f5358;
+  --activity-card-unassigned-ink: #ffffff;
+  --activity-card-unassigned-accent: #a2a7ad;
+  --activity-card-overflow-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --activity-card-status-ring: rgba(255, 99, 99, 0.95);
+  --activity-card-action-bg: rgba(255, 255, 255, 0.46);
+  --activity-card-reschedule-border: rgba(0, 0, 0, 0.30);
+  --activity-card-reschedule-bg: rgba(255, 255, 255, 0.40);
+  --activity-responsible-avatar-border: rgba(0, 0, 0, 0.28);
+  --activity-responsible-avatar-ink: #06201c;
+  --activity-responsible-avatar-bg: rgba(255, 255, 255, 0.70);
+  --activity-responsible-contractor-ink: #3a1b06;
+  --activity-responsible-contractor-bg: rgba(255, 242, 224, 0.80);
+  --accent-ring: #8ad664;
 }
 
 * {
@@ -1805,76 +1834,6 @@ dialog::backdrop {
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
-}
-
-html[data-theme="dark"] .segmented,
-html[data-theme="dark"] .detail-item,
-html[data-theme="dark"] .status-editor,
-html[data-theme="dark"] .privacy-note,
-html[data-theme="dark"] .empty-catalog {
-  background: var(--surface-2);
-}
-
-html[data-theme="dark"] .segment.active,
-html[data-theme="dark"] .catalog-site,
-html[data-theme="dark"] .responsible-row,
-html[data-theme="dark"] .filter-group,
-html[data-theme="dark"] .responsible-picker {
-  color: var(--ink);
-  background: var(--surface);
-}
-
-html[data-theme="dark"] .catalog-site:hover,
-html[data-theme="dark"] .responsible-row:hover,
-html[data-theme="dark"] .mini-edit:hover {
-  background: #2a392e;
-}
-
-html[data-theme="dark"] .day-cell.saturday {
-  background: linear-gradient(rgba(106, 117, 108, 0.28), rgba(64, 74, 66, 0.2));
-}
-
-html[data-theme="dark"] .day-cell.sunday {
-  background: linear-gradient(rgba(128, 72, 41, 0.48), rgba(70, 45, 31, 0.3));
-}
-
-html[data-theme="dark"] .day-cell.holiday {
-  background: linear-gradient(rgba(139, 78, 42, 0.66), rgba(67, 43, 29, 0.42));
-}
-
-html[data-theme="dark"] .day-cell.drag-over {
-  background: #2d4728;
-}
-
-html[data-theme="dark"] .holiday-label {
-  color: #ffc196;
-}
-
-html[data-theme="dark"] .storage-banner {
-  color: #d9e8d5;
-  background: #243222;
-  border-color: #41523e;
-}
-
-html[data-theme="dark"] .backup-banner,
-html[data-theme="dark"] .access-banner {
-  color: #ffe2a8;
-  background: #4a3517;
-  border-color: #785827;
-}
-
-html[data-theme="dark"] .filter-chip {
-  color: #ccebb9;
-  background: #2b4228;
-  border-color: #587551;
-}
-
-html[data-theme="dark"] .activity-card.selected {
-  outline-color: var(--activity-card-selection-outline);
-}
-
-html[data-theme="dark"] dialog::backdrop {
-  background: rgba(0, 0, 0, 0.7);
 }
 
 .edit-scope-panel label {

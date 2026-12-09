@@ -9,7 +9,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const stylePaths = [
   resolve(root, "apps", "web", "src", "styles.css"),
   resolve(root, "apps", "web", "src", "styles", "responsive.css"),
-  resolve(root, "apps", "web", "src", "styles", "channel-contract.css")
+  resolve(root, "apps", "web", "src", "styles", "channel-contract.css"),
+  resolve(root, "apps", "web", "src", "styles", "card-scale.css"),
+  resolve(root, "apps", "web", "src", "styles", "theme-dark.css")
 ];
 const readStyles = () => stylePaths.map((path) => readFileSync(path, "utf8")).join("\n\n");
 
@@ -263,7 +265,7 @@ test("el contrato visual promovido se aplica a beta y estable", () => {
   assert.match(css, /html\[data-channel="beta"\] \.weekday-row,[\s\S]*html\[data-channel="stable"\] \.weekday-row \{[\s\S]*flex: 0 0 auto/);
   assert.match(css, /--channel-weekday-height: 32px/);
   assert.match(css, /html\[data-channel="beta"\] \.month-grid-wrap,[\s\S]*html\[data-channel="stable"\] \.month-grid-wrap \{[\s\S]*overflow: auto/);
-  assert.match(css, /--activity-card-payroll-bg: #23423e/);
+  assert.match(css, /--activity-card-payroll-bg: #4fb6ab/);
   assert.match(css, /\.search-box input \{[\s\S]*background: transparent/);
   assert.match(css, /\.selection-bar \.button:not\(\.ghost\):not\(\.danger\)/);
 });
