@@ -2,8 +2,8 @@
 
 ## [Unreleased]
 
-Cambios ya integrados en `main` que no tienen versión asignada. Web continúa
-en `0.19.1`; Calendary CLI continúa en `0.18.0-beta.1` hasta que se publique
+Cambios ya integrados en `main` que no tienen versión asignada. Web abre la
+línea `0.20.0-beta.1` (sección siguiente); Calendary CLI continúa en `0.18.0-beta.1` hasta que se publique
 su siguiente versión. Platform `0.0.0`, Schema 4, Contract 1 y backup format 1
 no cambian.
 
@@ -63,6 +63,49 @@ no cambian.
   `docs/design/` un prototipo visual de referencia (no es especificación
   funcional). La imagen se conserva localmente: la auditoría no admite PNG
   versionados.
+
+## [0.20.0-beta.1] - 2026-12-09
+
+Abre la línea `0.20.0`: release de mejora visual que culminará con colores
+configurables, una capacidad nueva. Los cambios de estilo entran en la beta
+según [VERSIONAMIENTO](docs/VERSIONAMIENTO.md#3-cómo-se-organiza-una-línea-beta).
+Es solo presentación: no cambian comportamiento, flujos, DOM, esquema (4),
+contrato (1) ni formato de respaldo (1). Calendary CLI continúa en
+`0.18.0-beta.1`.
+
+### Modo oscuro rediseñado
+
+- Reemplaza el tema oscuro de tono oliva por **G3 · Barra de marca**:
+  superficies neutras escalonadas por luminosidad, y barra superior y
+  encabezados de semana en verde SIYS oscuro sólido con texto blanco, como el
+  tema claro.
+- Corrige contrastes WCAG: encabezado de semana y pastilla "hoy" pasan de
+  3,55:1 a 8,11:1 y 6,51:1; texto de tarjetas, chips y estados quedan en 7:1 o
+  más; bordes de control, foco y franjas en 3:1 o más.
+- Tarjetas sólidas (nómina teal, contratista naranja, sin responsable gris)
+  con texto oscuro; los tokens y las reglas oscuras antiguas se sustituyen, no
+  se apilan (`styles/theme-dark.css`).
+- La impresión conserva el reinicio a claro. El selector Claro/Oscuro/Sistema
+  no cambia.
+- Conserva los temas alternativos G1 · Grafito + verde y G2 · Pino profundo, con
+  tokens y contrastes, en [docs/design/temas](docs/design/temas/README.md) como
+  base de un futuro catálogo de temas (no se compilan).
+
+### Escalado de tarjetas con el zoom
+
+- Nuevo `styles/card-scale.css`, solo para la rejilla de mes de escritorio y
+  tablet: al 100 % el resultado es idéntico al anterior; con zoom del
+  navegador (>= 1,05 dppx) la letra crece en lugar de encogerse (título de ~11
+  px físicos a ~18,5 px al 200 %).
+- Con zoom, la tarjeta se organiza en tres filas (casilla y código, título hasta
+  dos líneas a todo el ancho, sede y responsables) y crece en alto. Mismo DOM.
+- El modo claro solo cambia con zoom, igual que el oscuro. La agenda móvil queda
+  fuera.
+
+### Exportación PNG
+
+- El PNG en tema oscuro usa la paleta G3 (fondos, encabezados, nómina,
+  contratista, mixta y sin responsable, y texto). El PNG en claro es idéntico.
 
 ## [0.19.1] - 2026-10-06
 

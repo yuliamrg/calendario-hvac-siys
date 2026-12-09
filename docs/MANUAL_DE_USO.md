@@ -276,8 +276,9 @@ canal, SIYS Sync muestra una advertencia, pero el archivo sigue siendo portable.
 
 ### Estable y beta
 
-La raíz de GitHub Pages y `/beta/` sirven Web `0.19.1` hasta que empiece otra
-línea beta.
+La raíz de GitHub Pages y `/beta/` sirven Web `0.19.1` hasta que se publique
+la beta `0.20.0-beta.1`, que rediseña el modo oscuro y hace que las tarjetas del
+mes escalen con el zoom del navegador.
 Ambos usan Supabase Auth y la base cloud compartida, con calendarios lógicos
 independientes.
 La versión visible y el `channel` del respaldo deben comprobarse antes de

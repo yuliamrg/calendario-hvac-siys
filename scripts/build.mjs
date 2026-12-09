@@ -78,7 +78,9 @@ export const applicationModulePaths = Object.freeze([
 const stylePaths = [
   "styles.css",
   "styles/responsive.css",
-  "styles/channel-contract.css"
+  "styles/channel-contract.css",
+  "styles/card-scale.css",
+  "styles/theme-dark.css"
 ].map((relativePath) => resolve(root, webSourceRoot, relativePath));
 
 const paths = {

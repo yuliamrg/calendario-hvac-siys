@@ -39,6 +39,8 @@ no sustituyen las fuentes del código actual.
   publicada, más los cambios sin versión en `[Unreleased]`.
 - [Referencias de diseño](design/README.md): prototipo visual exploratorio,
   sólo como referencia (no es especificación funcional).
+- [Catálogo de temas oscuros](design/temas/README.md): G3 activo, G1 y G2 como
+  referencia, con tokens y contrastes WCAG.
 - [Plan de refactor de app.js](PLAN_REFACTOR_APP.md): plan vigente de la
   modularización de la Web (en curso).
 - Planes históricos, sólo como contexto:

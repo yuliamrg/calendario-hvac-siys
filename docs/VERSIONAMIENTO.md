@@ -16,7 +16,7 @@ está en [MODELO_ESTADOS.md](MODELO_ESTADOS.md) y el empaquetado se explica en
 ## 1. Fuentes de versión y artefactos
 
 - Web: `apps/web/package.json.version` = `WEB_VERSION` en
-  `apps/web/src/ui/web-version.js`, hoy `0.19.1` en `main` y estable; el tag
+  `apps/web/src/ui/web-version.js`, hoy `0.20.0-beta.1` en `main` (beta); la Web estable es `0.19.1` y su tag
   certificado `web-v0.19.1` está señalado por `stable-version.txt`.
 - CLI: `apps/cli/package.json.version` = `CLI_VERSION` en
   `apps/cli/src/version.js`, hoy `0.18.0-beta.1`.
@@ -237,6 +237,17 @@ commits aceptados, no se mueven ni se reescriben después de publicar.
 CI completa permanece sin optimización por paths porque Platform afecta ambos.
 
 ## 9. Corte actual y migración
+
+Estado actual: Web `0.20.0-beta.1` en `main`. Abre la línea `0.20.0` como
+release de mejora visual que culminará con colores configurables, una
+capacidad nueva (sección 2: capacidad visible, nueva línea MINOR en `beta.1`).
+Los cambios de estilo de esta línea (modo oscuro rediseñado, escalado de las
+tarjetas con el zoom, PNG oscuro) entran en la beta sin cambiar el contrato
+público (sección 3). La raíz y `/beta/` siguen sirviendo `0.19.1` hasta que se
+publique esta beta; `stable-version.txt` sigue en `web-v0.19.1` y CLI en
+`0.18.0-beta.1`.
+
+El resto de esta sección conserva el corte anterior como historia.
 
 Workstream 3 completó Architecture V2 e integró versionado, tags y releases
 independientes sin cambiar el comportamiento de producto. Web estable `0.19.1`
