@@ -3886,8 +3886,36 @@ html:root .service-badge[data-swatch] {
   }
 }
 
-/* Leyenda de Ayuda cuando el color no es el de siempre. */
+/* Leyenda de Ayuda: muestras de la gama, partida y gris reservado. */
 .legend .legend-color[data-swatch] {
+  background: var(--sw-bg);
+  box-shadow: inset 3px 0 0 var(--sw-accent);
+}
+
+.legend .legend-color[data-swatch][data-swatch-b] {
+  background: linear-gradient(100deg, var(--sw-bg) 0 50%, var(--sw-bg-b) 50% 100%);
+}
+
+.legend .legend-color.unassigned {
+  background: var(--activity-card-unassigned-bg);
+  box-shadow: inset 3px 0 0 var(--activity-card-unassigned-accent);
+}
+
+.legend .legend-title {
+  font-weight: 700;
+}
+
+/* Catálogo: el punto del responsable y la muestra del cliente siguen el modo activo. */
+html:root .responsible-type-dot[data-swatch] {
+  background: var(--sw-bg);
+  box-shadow: inset 0 0 0 2px var(--sw-accent);
+}
+
+.catalog-client-swatch {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 11px;
+  border-radius: 4px;
   background: var(--sw-bg);
   box-shadow: inset 3px 0 0 var(--sw-accent);
 }
@@ -4753,6 +4781,7 @@ html:root .service-badge[data-swatch] {
         <span><i class="legend-color payroll"></i>Nómina</span>
         <span><i class="legend-color contractor"></i>Contratista</span>
         <span><i class="legend-color mixed"></i>Equipo mixto</span>
+        <span><i class="legend-color unassigned"></i>Sin responsable</span>
         <span><i class="legend-color holiday"></i>Festivo</span>
       </div>
     </div>
@@ -87335,25 +87364,54 @@ export function cardColorListAccent(color, dark) {
   return cardColorExportColors(color, dark).accent;
 }
 
-// Valores usados por las actividades dadas, en orden de aparición, para la
-// leyenda del PNG: [{ label, swatch | null }] (null = gris reservado).
-export function cardColorLegendEntries(activities, resolve, labelFor) {
-  const seen = new Map();
+// Leyenda de los PNG: los valores presentes en las actividades, en orden canónico
+// (el de la categoría: servicio MP..AD, estados de ACTIVITY_STATUSES, personas y
+// clientes por nombre; en tipo de responsable: nómina, contratista, mixto) y al final
+// el gris reservado. Devuelve [{ label, color }] con `color` listo para
+// cardColorLegendSwatchColors. `values` es cardColorValues(category, catálogo).
+export function cardColorLegendEntries({ category, values, activities, resolve, preferences, reservedLabel }) {
+  const prefs = normalizeCardColorPreferences(preferences);
+  const legacy = cardColorUsesLegacyLook(prefs);
+  const present = new Set();
+  let reserved = false;
   for (const activity of activities) {
     const color = resolve(activity);
-    if (color.variant === "unassigned") {
-      if (!seen.has("")) seen.set("", { label: labelFor("", true), swatch: null });
-      continue;
-    }
-    for (const [index, key] of color.keys.entries()) {
-      if (seen.has(key)) continue;
-      seen.set(key, {
-        label: labelFor(key, false),
-        swatch: color.swatches[index] ?? defaultCardColorSwatchId(color.category, key)
-      });
-    }
+    if (color.variant === "unassigned") reserved = true;
+    else if (category === "responsibleType") {
+      present.add(color.keys.length > 1 ? "mixed" : color.keys[0] ?? "payroll");
+    } else for (const key of color.keys) present.add(key);
   }
-  return [...seen.values()];
+  const swatchOf = (key) => cardColorSwatchIdFor(prefs, category, key);
+  const entries = values
+    .filter((value) => present.has(value.key))
+    .map((value) => ({
+      label: value.label,
+      color: legacy ? { variant: value.key, swatches: [] } : { variant: null, swatches: [swatchOf(value.key)] }
+    }));
+  if (category === "responsibleType" && present.has("mixed")) {
+    entries.push({
+      label: "Equipo mixto",
+      color: legacy
+        ? { variant: "mixed", swatches: [] }
+        : { variant: null, swatches: RESPONSIBLE_TYPE_ORDER.map(swatchOf) }
+    });
+  }
+  if (reserved) entries.push({ label: reservedLabel || "Sin valor", color: { variant: "unassigned", swatches: [] } });
+  return entries;
+}
+
+// Colores de la muestra de la leyenda: como la tarjeta del PNG, pero el equipo
+// mixto histórico se muestra partido (nómina | contratista).
+export function cardColorLegendSwatchColors(color, dark) {
+  if (color.variant === "mixed") {
+    const theme = dark ? "dark" : "light";
+    return {
+      bg: LEGACY_EXPORT_COLORS.payroll[theme][0],
+      bgB: LEGACY_EXPORT_COLORS.contractor[theme][0],
+      accent: LEGACY_EXPORT_COLORS.mixed[theme][1]
+    };
+  }
+  return cardColorExportColors(color, dark);
 }
 
 // --- Contraste (WCAG 2.x) ---------------------------------------------------
@@ -92388,10 +92446,16 @@ export function createCardColors({
     );
   }
 
-  // Color del chip de un responsable en el detalle: una gama de la preferencia,
-  // o null para conservar la variante de tipo de siempre.
+  // Color del chip/punto de un valor en el detalle y el catálogo: una gama de la
+  // preferencia, o null para conservar el aspecto de siempre.
+  function ensureValueAssigned(category, key) {
+    const { assignments, overrides } = preferences;
+    if (!assignments[category]?.[key] && !overrides[category]?.[key]) ensureAssignments(category);
+  }
+
   function responsibleChipSwatch(responsible) {
     if (preferences.category === "responsible") {
+      ensureValueAssigned("responsible", String(responsible.id));
       return cardColorSwatchIdFor(preferences, "responsible", String(responsible.id));
     }
     if (preferences.category === "responsibleType" && preferences.overrides.responsibleType?.[responsible.responsibleType]) {
@@ -92401,9 +92465,9 @@ export function createCardColors({
   }
 
   function valueBadgeSwatch(category, key) {
-    return preferences.category === category && key
-      ? cardColorSwatchIdFor(preferences, category, String(key))
-      : null;
+    if (preferences.category !== category || !key) return null;
+    if (category === "responsible" || category === "client") ensureValueAssigned(category, String(key));
+    return cardColorSwatchIdFor(preferences, category, String(key));
   }
 
   function valueLabel(category, key, maps) {
@@ -92414,30 +92478,36 @@ export function createCardColors({
     return (maps.clients.get(key) ?? maps.clients.get(Number(key)))?.name ?? key;
   }
 
-  // Descripción del modo activo para la leyenda de los PNG: null con el aspecto
-  // de siempre (el PNG conserva su leyenda de texto).
+  // Convenciones de color de los PNG: el modo activo y los valores presentes en lo
+  // exportado, en orden canónico (ver cardColorLegendEntries). Siempre hay leyenda,
+  // también con el aspecto de siempre (tipo de responsable).
   function exportLegend(activities, maps) {
-    if (cardColorUsesLegacyLook(preferences)) return null;
     const { category } = preferences;
-    const entries = cardColorLegendEntries(
+    ensureAssignments(category);
+    const entries = cardColorLegendEntries({
+      category,
+      values: catalogValues(category),
       activities,
-      (activity) => resolveActivityColor(activity, maps),
-      (key, reserved) => reserved
-        ? CARD_COLOR_RESERVED_LABELS[category] || "Sin valor"
-        : valueLabel(category, key, maps)
-    );
+      resolve: (activity) => resolveActivityColor(activity, maps),
+      preferences,
+      reservedLabel: CARD_COLOR_RESERVED_LABELS[category]
+    });
     return {
       title: `Tarjetas · color por ${cardColorCategory(category).label.toLowerCase()}`,
-      entries
+      entries,
+      legacy: cardColorUsesLegacyLook(preferences)
     };
   }
 
   // --- Leyenda de Ayuda --------------------------------------------------
 
-  function legendSpan(label, swatchId) {
+  const HELP_LEGEND_MAX_VALUES = 12;
+
+  function legendSpan(label, swatchId, swatchB = null, extraClass = "") {
     const span = createElement("span");
-    const dot = createElement("i", "legend-color");
+    const dot = createElement("i", `legend-color ${extraClass}`.trim());
     if (swatchId) dot.dataset.swatch = swatchId;
+    if (swatchB) dot.dataset.swatchB = swatchB;
     span.append(dot, label);
     return span;
   }
@@ -92450,19 +92520,20 @@ export function createCardColors({
       return;
     }
     const { category } = preferences;
+    ensureAssignments(category);
+    const swatchOf = (key) => cardColorSwatchIdFor(preferences, category, key);
     const holiday = legendOriginalNodes.at(-1)?.cloneNode(true);
-    const spans = [];
-    if (category === "responsible" || category === "client") {
-      spans.push(createElement(
-        "span",
-        "",
-        `Color de cada tarjeta por ${cardColorCategory(category).label.toLowerCase()}; los colores se eligen en Configuración › Colores de tarjetas.`
-      ));
-    } else {
-      for (const value of cardColorValues(category)) {
-        spans.push(legendSpan(value.label, cardColorSwatchIdFor(preferences, category, value.key)));
-      }
+    const spans = [createElement("span", "legend-title", `Color por ${cardColorCategory(category).label.toLowerCase()}:`)];
+    const values = catalogValues(category);
+    for (const value of values.slice(0, HELP_LEGEND_MAX_VALUES)) spans.push(legendSpan(value.label, swatchOf(value.key)));
+    if (values.length > HELP_LEGEND_MAX_VALUES) {
+      spans.push(createElement("span", "", `y ${values.length - HELP_LEGEND_MAX_VALUES} más`));
     }
+    if (category === "responsibleType") {
+      spans.push(legendSpan("Equipo mixto", swatchOf("payroll"), swatchOf("contractor")));
+    }
+    const reserved = CARD_COLOR_RESERVED_LABELS[category];
+    if (reserved) spans.push(legendSpan(reserved, null, null, "unassigned"));
     if (holiday) spans.push(holiday);
     legend.replaceChildren(...spans);
   }
@@ -92603,6 +92674,8 @@ export function createCardColors({
       return option;
     }));
     dom.cardColorsButton.addEventListener("click", openCardColorsDialog);
+    // El catálogo puede haber cambiado desde la última vez: la leyenda se rehace al abrir Ayuda.
+    dom.helpButton.addEventListener("click", applyCardColorPreference);
     dom.cardColorCategory.addEventListener("change", handleCategoryChange);
     dom.cardColorSearch.addEventListener("input", applySearchFilter);
     dom.cardColorValues.addEventListener("change", handleSwatchChange);
@@ -93363,11 +93436,14 @@ export function createExports({
     const maps = lookupMaps();
     const logicalWidth = 1320;
     const headerHeight = 176;
-    // null con los colores de siempre: la leyenda y las franjas no cambian.
-    const colorLegend = exportLegend(activities, maps);
-    const legendHeight = colorLegend ? 98 : 72;
     const measureCanvas = document.createElement("canvas");
     const measureContext = measureCanvas.getContext("2d");
+    // Las filas de Pendiente con el aspecto de siempre llevan la franja ámbar de
+    // "pendiente" (no el color del tipo), así que ahí no hay leyenda de color.
+    const colorLegend = exportLegend(activities, maps);
+    const showColorLegend = !(pending && colorLegend.legacy);
+    const legendLines = showColorLegend ? layoutColorLegend(measureContext, colorLegend, 28, logicalWidth - 28) : [];
+    const legendHeight = showColorLegend ? 82 + legendLines.length * LEGEND_LINE_HEIGHT : 72;
     const pendingAccent = darkExport ? "#ffbf8c" : "#b85f2d";
     const rows = activityListExportRows(
       activities,
@@ -93375,7 +93451,7 @@ export function createExports({
       measureContext,
       logicalWidth,
       (activity) => {
-        if (pending && !colorLegend) return { accent: pendingAccent, accentB: null };
+        if (!showColorLegend) return { accent: pendingAccent, accentB: null };
         const color = resolveActivityColor(activity, maps);
         const [first, second] = cardColorSplitSwatches(color).length > 1
           ? cardColorSplitSwatches(color).map((id) => cardColorExportColors({ variant: null, swatches: [id] }, darkExport).accent)
@@ -93431,8 +93507,13 @@ export function createExports({
     canvasText(context, pending
       ? "Convención: las tarjetas están sin fecha; los técnicos se muestran con nombre completo."
       : "Los técnicos se muestran con nombre completo y las actividades respetan los filtros activos.", 28, legendY + 29, logicalWidth - 56, { font: "14px Arial", color: palette.text });
-    canvasText(context, "Servicios: MP · MC · EM · DG · GA · AD   |   Estados: ○ Programada · ● Confirmada · ✓ Terminada · × Cancelada", 28, legendY + 54, logicalWidth - 56, { font: "13px Arial", color: palette.secondary });
-    if (colorLegend) drawColorLegend(context, colorLegend, 28, legendY + 82, logicalWidth - 28, palette, darkExport);
+    canvasText(context, "Servicios: MP · MC · EM · DG · GA · AD   |   Estados: ○ Programada · ● Confirmada · ▶ En ejecución · ✓ Terminada · ! No ejecutada · × Cancelada", 28, legendY + 54, logicalWidth - 56, { font: "13px Arial", color: palette.secondary });
+    if (showColorLegend) {
+      drawColorLegend(context, colorLegend, legendLines, 28, legendY + 82, palette, (entry) => ({
+        ...cardColorLegendSwatchColors(entry.color, darkExport),
+        accent: cardColorListAccent(entry.color, darkExport)
+      }));
+    }
     const blob = await new Promise((resolve, reject) =>
       canvas.toBlob((value) => value ? resolve(value) : reject(new Error("El navegador no generó la imagen.")), "image/png")
     );
@@ -93495,35 +93576,43 @@ export function createExports({
     context.fill();
   }
 
-  // Leyenda del modo de color activo: título y una muestra por valor usado.
-  function drawColorLegend(context, legend, x, y, maxRight, palette, dark) {
+  const LEGEND_LINE_HEIGHT = 24;
+
+  // Reparte las muestras de la leyenda de color en las líneas que hagan falta (la
+  // primera empieza tras el título; las demás, en el margen). Nunca se trunca.
+  function layoutColorLegend(context, legend, x, maxRight) {
     context.font = "700 13px Arial";
-    const title = `${legend.title}:`;
-    canvasText(context, title, x, y, maxRight - x, { font: "13px Arial", color: palette.text, bold: true });
-    let cursor = x + context.measureText(title).width + 14;
+    const titleWidth = context.measureText(`${legend.title}:`).width;
     context.font = "12px Arial";
-    for (const [index, entry] of legend.entries.entries()) {
-      const colors = cardColorExportColors(
-        entry.swatch ? { variant: null, swatches: [entry.swatch] } : { variant: "unassigned", swatches: [] },
-        dark
-      );
+    const lines = [[]];
+    let cursor = x + titleWidth + 14;
+    for (const entry of legend.entries) {
       const label = safeText(entry.label, 40);
-      const width = 26 + context.measureText(label).width + 16;
-      const remaining = legend.entries.length - index;
-      if (cursor + width > maxRight - (remaining > 1 ? 70 : 0)) {
-        canvasText(context, `+${remaining} más`, cursor, y, 70, { font: "12px Arial", color: palette.text });
-        return;
+      const width = 28 + context.measureText(label).width + 18;
+      if (cursor + width > maxRight && lines.at(-1).length) {
+        lines.push([]);
+        cursor = x;
       }
-      context.fillStyle = colors.bg;
-      context.fillRect(cursor, y - 11, 22, 14);
-      context.strokeStyle = palette.grid;
-      context.strokeRect(cursor, y - 11, 22, 14);
-      context.fillStyle = colors.accent;
-      context.fillRect(cursor, y - 11, 5, 14);
-      canvasText(context, label, cursor + 28, y, maxRight - cursor - 28, { font: "12px Arial", color: palette.text });
-      context.font = "12px Arial";
+      lines.at(-1).push({ entry, label, x: cursor });
       cursor += width;
     }
+    return lines;
+  }
+
+  function drawColorLegend(context, legend, lines, x, y, palette, colorsFor) {
+    canvasText(context, `${legend.title}:`, x, y, 900, { font: "13px Arial", color: palette.text, bold: true });
+    lines.forEach((line, index) => {
+      const baseline = y + index * LEGEND_LINE_HEIGHT;
+      for (const item of line) {
+        const colors = colorsFor(item.entry);
+        fillExportCard(context, item.x, baseline - 11, 22, 14, colors.bg, colors.bgB);
+        context.strokeStyle = palette.grid;
+        context.strokeRect(item.x, baseline - 11, 22, 14);
+        context.fillStyle = colors.accent;
+        context.fillRect(item.x, baseline - 11, 5, 14);
+        canvasText(context, item.label, item.x + 28, baseline, 600, { font: "12px Arial", color: palette.text });
+      }
+    });
   }
 
   function canvasText(context, text, x, y, maxWidth, { font = "24px Arial", color = "#1e2a21", bold = false } = {}) {
@@ -93583,7 +93672,8 @@ export function createExports({
     const headerHeight = 180;
     const weekdayHeight = 48;
     const legend = exportLegend(filtered, maps);
-    const legendHeight = legend ? 158 : 132;
+    const legendLines = layoutColorLegend(document.createElement("canvas").getContext("2d"), legend, 24, logicalWidth - 24);
+    const legendHeight = 132 + legendLines.length * LEGEND_LINE_HEIGHT;
     const logicalHeight = headerHeight + weekdayHeight + weekHeights.reduce((sum, value) => sum + value, 0) + legendHeight;
     const scale = 2;
     const canvas = document.createElement("canvas");
@@ -93649,12 +93739,8 @@ export function createExports({
     canvasText(context, "Convenciones", 24, y + 28, 220, { font: "18px Arial", color: palette.text, bold: true });
     canvasText(context, "Servicios: MP Preventivo · MC Correctivo · EM Emergencia · DG Diagnóstico · GA Garantía · AD Administrativo", 24, y + 55, logicalWidth - 48, { font: "13px Arial", color: palette.text });
     canvasText(context, "Estados: ○ Programada · ● Confirmada · ▶ En ejecución · ✓ Terminada · ! No ejecutada · × Cancelada", 24, y + 80, logicalWidth - 48, { font: "13px Arial", color: palette.text });
-    if (legend) {
-      drawColorLegend(context, legend, 24, y + 105, logicalWidth - 24, palette, darkExport);
-      canvasText(context, "Domingo y festivo: fondo distinto · ↪: reprogramada", 24, y + 130, logicalWidth - 48, { font: "13px Arial", color: palette.text });
-    } else {
-      canvasText(context, "Tarjetas: color/etiqueta identifica nómina, contratista, mixto o sin responsable · fondo distinto: domingo/festivo · ↪: reprogramada", 24, y + 105, logicalWidth - 48, { font: "13px Arial", color: palette.text });
-    }
+    drawColorLegend(context, legend, legendLines, 24, y + 105, palette, (entry) => cardColorLegendSwatchColors(entry.color, darkExport));
+    canvasText(context, "Domingo y festivo: fondo distinto · ↪: reprogramada", 24, y + 105 + legendLines.length * LEGEND_LINE_HEIGHT, logicalWidth - 48, { font: "13px Arial", color: palette.text });
     const blob = await new Promise((resolve, reject) =>
       canvas.toBlob((value) => value ? resolve(value) : reject(new Error("El navegador no generó la imagen.")), "image/png")
     );
@@ -94364,7 +94450,8 @@ export function createCatalogPanel({
   openQuarantineAssignDialog,
   openQuarantineDialog,
   renderResponsiblePicker,
-  showToast
+  showToast,
+  valueBadgeSwatch
 }) {
   function updateCatalogSemantics() {
     const activeTab = appState.catalogTab === "sites"
@@ -94452,6 +94539,13 @@ export function createCatalogPanel({
       clientRow.dataset.clientId = client.id;
       clientRow.title = "Arrastrar cliente al calendario";
       clientRow.append(createElement("span", "drag-grip", "⋮⋮"));
+      const clientSwatch = valueBadgeSwatch("client", String(client.id));
+      if (clientSwatch) {
+        const swatch = createElement("i", "catalog-client-swatch");
+        swatch.dataset.swatch = clientSwatch;
+        swatch.setAttribute("aria-hidden", "true");
+        clientRow.append(swatch);
+      }
       clientRow.append(createElement("span", "", client.name));
       const editClient = createElement("button", "mini-edit", "✎");
       editClient.type = "button";
@@ -94510,7 +94604,10 @@ export function createCatalogPanel({
     for (const responsible of responsibles) {
       const row = createElement("div", "responsible-row");
       const contractorClass = responsible.responsibleType === "contractor" ? "contractor" : "";
-      row.append(createElement("span", ("responsible-type-dot " + contractorClass).trim()));
+      const dot = createElement("span", ("responsible-type-dot " + contractorClass).trim());
+      const dotSwatch = valueBadgeSwatch("responsible", String(responsible.id));
+      if (dotSwatch) dot.dataset.swatch = dotSwatch;
+      row.append(dot);
       const main = createElement("span", "catalog-main");
       main.append(createElement("strong", "", (responsible.favorite ? "★ " : "") + responsible.name));
       main.append(createElement("small", "", [
@@ -97054,7 +97151,8 @@ const {
   openQuarantineAssignDialog: (...args) => openQuarantineAssignDialog(...args),
   openQuarantineDialog: (...args) => openQuarantineDialog(...args),
   renderResponsiblePicker: (...args) => renderResponsiblePicker(...args),
-  showToast
+  showToast,
+  valueBadgeSwatch
 });
 
 const {
