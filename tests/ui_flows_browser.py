@@ -1270,6 +1270,7 @@ def flow_18_colores_de_tarjetas(f: Flow):
     p.locator("#responsiblesTab").click()
     dots = p.eval_on_selector_all("#catalogList .responsible-type-dot", "els => els.map(e => e.dataset.swatch)")
     assert len(dots) == 2 and all(dots) and len(set(dots)) == 2, dots
+    expect(p.locator("#dragHint")).to_have_text("Cada responsable tiene su color (Configuración › Colores de tarjetas).")
     # Ayuda: leyenda con las muestras del cronograma, ordenadas por nombre
     f.open_menu("Configuración")
     p.locator("#helpButton").click()
@@ -1295,6 +1296,10 @@ def flow_18_colores_de_tarjetas(f: Flow):
     expect(f.card("a1")).to_have_class(re.compile(r"payroll"), timeout=T)
     expect(f.card("a2")).to_have_class(re.compile(r"contractor"))
     expect(f.card("a5")).to_have_class(re.compile(r"mixed"))
+    close_card_colors(f)
+    p.locator("#responsiblesTab").click()
+    expect(p.locator("#dragHint")).to_have_text("Los colores distinguen nómina y contratistas.")
+    open_card_colors(f)
     assert f.card("a1").get_attribute("data-swatch") is None
     assert computed_background(p, a1) == rgb_text("#9bc1bc")
     assert stored_card_colors(p) is None

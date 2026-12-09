@@ -138,6 +138,7 @@ const {
 });
 
 const {
+  cardColorPreferences,
   resolveActivityColor,
   responsibleChipSwatch,
   valueBadgeSwatch,
@@ -297,7 +298,8 @@ const {
   openQuarantineDialog: (...args) => openQuarantineDialog(...args),
   renderResponsiblePicker: (...args) => renderResponsiblePicker(...args),
   showToast,
-  valueBadgeSwatch
+  valueBadgeSwatch,
+  cardColorPreferences
 });
 
 const {

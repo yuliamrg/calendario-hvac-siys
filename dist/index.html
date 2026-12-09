@@ -94451,7 +94451,8 @@ export function createCatalogPanel({
   openQuarantineDialog,
   renderResponsiblePicker,
   showToast,
-  valueBadgeSwatch
+  valueBadgeSwatch,
+  cardColorPreferences
 }) {
   function updateCatalogSemantics() {
     const activeTab = appState.catalogTab === "sites"
@@ -94479,7 +94480,9 @@ export function createCatalogPanel({
     dom.dragHint.textContent = appState.catalogTab === "sites"
       ? "Arrastra un cliente o una sede hasta un día."
       : appState.catalogTab === "responsibles"
-        ? "Los colores distinguen nómina y contratistas."
+        ? cardColorPreferences().category === "responsible"
+          ? "Cada responsable tiene su color (Configuración › Colores de tarjetas)."
+          : "Los colores distinguen nómina y contratistas."
         : "Arrastra una tarjeta del calendario hasta la zona Pendiente o un pendiente hasta una fecha.";
     dom.newQuarantineButton.hidden = appState.catalogTab !== "quarantine";
     dom.newCatalogButton.hidden = appState.catalogTab === "quarantine";
@@ -96993,6 +96996,7 @@ const {
 });
 
 const {
+  cardColorPreferences,
   resolveActivityColor,
   responsibleChipSwatch,
   valueBadgeSwatch,
@@ -97152,7 +97156,8 @@ const {
   openQuarantineDialog: (...args) => openQuarantineDialog(...args),
   renderResponsiblePicker: (...args) => renderResponsiblePicker(...args),
   showToast,
-  valueBadgeSwatch
+  valueBadgeSwatch,
+  cardColorPreferences
 });
 
 const {
