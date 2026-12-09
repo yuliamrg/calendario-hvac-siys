@@ -1,7 +1,6 @@
 export const VIEW_CLASSES = Object.freeze({
   catalogCollapsed: "catalog-collapsed",
   catalogMobileOpen: "catalog-mobile-open",
-  motionEnhanced: "motion-enhanced",
   readOnly: "read-only"
 });
 
@@ -10,8 +9,6 @@ export function deriveViewClasses(state = {}) {
     catalogCollapsed = false,
     isMobileLayout = false,
     catalogMobileOpen = false,
-    motionEnabled = false,
-    prefersReducedMotion = false,
     hasEditControl = true
   } = state;
 
@@ -19,7 +16,6 @@ export function deriveViewClasses(state = {}) {
 
   classes[VIEW_CLASSES.catalogCollapsed] = !isMobileLayout && catalogCollapsed;
   classes[VIEW_CLASSES.catalogMobileOpen] = isMobileLayout && catalogMobileOpen;
-  classes[VIEW_CLASSES.motionEnhanced] = motionEnabled && !prefersReducedMotion;
   classes[VIEW_CLASSES.readOnly] = !hasEditControl;
 
   return classes;

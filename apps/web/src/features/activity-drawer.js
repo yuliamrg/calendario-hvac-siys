@@ -10,7 +10,7 @@ import {
 } from "@siys-sync/platform/core.js";
 import { dom } from "../ui/dom-refs.js";
 import { appState } from "../ui/app-state.js";
-import { focusReferenceFor, resolveFocusReference, updateMotionSuspension } from "../ui/dialogs.js";
+import { focusReferenceFor, resolveFocusReference } from "../ui/dialogs.js";
 import { createElement, formatDisplayDate, option, timestampLabel } from "../ui/presentation.js";
 import { SERVICE_SHORT_LABELS } from "../ui/calendar-constants.js";
 import { buildActivityPresentation } from "../ui/activity-presentation.js";
@@ -49,7 +49,6 @@ export function createActivityDrawer({
     dom.detailDrawer.classList.remove("open");
     dom.detailDrawer.setAttribute("aria-hidden", "true");
     if (dom.detailDrawer.open) dom.detailDrawer.close();
-    updateMotionSuspension();
     appState.activeDrawer = null;
     drawerReturnFocus = null;
     if (focusTarget && document.activeElement !== focusTarget) {
@@ -63,7 +62,6 @@ export function createActivityDrawer({
     if (!dom.detailDrawer.open) dom.detailDrawer.showModal();
     dom.detailDrawer.classList.add("open");
     dom.detailDrawer.setAttribute("aria-hidden", "false");
-    updateMotionSuspension();
     if (!wasOpen) {
       window.requestAnimationFrame(() => dom.closeDrawerButton.focus());
     }

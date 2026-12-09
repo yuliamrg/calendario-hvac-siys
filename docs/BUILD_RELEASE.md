@@ -2,7 +2,7 @@
 
 Platform Architecture V2 está completa. La raíz privada no tiene versión:
 orquesta scripts, npm workspaces, bin y Node >=20. Las autoridades son
-`apps/web/package.json` + `WEB_VERSION` (`0.20.0-beta.2` en main; la raíz estable sigue en `0.19.1`) y
+`apps/web/package.json` + `WEB_VERSION` (`0.20.0-beta.3` en main; la raíz estable sigue en `0.19.1`) y
 `apps/cli/package.json` + `CLI_VERSION` (`0.18.0-beta.1`). Platform es `0.0.0`
 interno. Schema 4, Contract 1, backup formatVersion 1 y Supabase no cambian.
 
@@ -27,7 +27,7 @@ orden dependencia-primero para los 34 módulos del navegador, tomados de
   `persistence/json-preferences.js`;
 - Web aplicación: `apps/web/src/application/calendar-commands.js`,
   `application/import-commands.js`;
-- Web interfaz: `apps/web/src/ui/web-version.js`, `ui/three-motion.js`,
+- Web interfaz: `apps/web/src/ui/web-version.js`,
   `ui/calendar-constants.js`, `ui/presentation.js`,
   `ui/activity-presentation.js`, `ui/export-layout.js`,
   `ui/mutation-controller.js`, `ui/view-state.js`;
@@ -35,10 +35,7 @@ orden dependencia-primero para los 34 módulos del navegador, tomados de
 
 `ui/activity-presentation.js` precede a `ui/export-layout.js` porque el segundo
 reutiliza la presentación de actividad. `importer.js` precede a `app.js` y
-reexporta las fachadas de `import/`. `ui/three-motion.js` es una entrada
-explícita de efectos laterales: instala `globalThis.calendaryThreeMotion` y
-`app.js` consume ese global, aunque no exista un import estático entre ambos.
-
+reexporta las fachadas de `import/`.
 La validación exportada por `scripts/build.mjs` recorre los imports `import` y
 `export ... from` de `apps/web/src/app.js` y sus dependencias, resuelve rutas
 relativas dentro del workspace y los especificadores
@@ -62,7 +59,7 @@ El comando `npm run build` ejecuta `scripts/build.mjs` y:
    `apps/web/src/styles/channel-contract.css`, `apps/web/src/styles/card-scale.css`
    `apps/web/src/styles/theme-dark.css` y `apps/web/src/styles/card-colors.css`;
 2. incluye localmente `apps/web/vendor/xlsx.full.min.js`,
-   `node_modules/three/build/three.cjs`, `apps/web/vendor/LICENSE.txt`,
+   `apps/web/vendor/LICENSE.txt`,
    `apps/web/vendor/NOTICE.txt` y `apps/web/src/assets/siys-sync-icon.svg`;
 3. valida los marcadores de la plantilla, la ausencia de dependencias remotas,
    la sintaxis del bundle JavaScript y la ausencia de marcadores sin resolver;
@@ -99,7 +96,7 @@ indicar explícitamente el tag y `--require-stable-tag` comprueba el puntero.
 Los aliases históricos anteriores a workspaces se leen en sus rutas originales.
 
 Pages se ejecuta con push a `main`: la raíz se construye desde el tag
-`web-v0.19.1` señalado por `stable-version.txt` y `/beta/` desde main `0.20.0-beta.2`.
+`web-v0.19.1` señalado por `stable-version.txt` y `/beta/` desde main `0.20.0-beta.3`.
 Las copias del HTML estable a Pages se comparan byte a byte. Los tags no disparan
 builds ni GitHub Releases; no hay Web GitHub Release.
 

@@ -21,7 +21,7 @@ async function normalizeTree(path, eol) {
 test("build Web con LF y CRLF conserva exactamente el HTML certificado", async () => {
   const fixture = await mkdtemp(join(tmpdir(), "siys-web-eol-"));
   try {
-    for (const path of ["apps/web", "packages/platform", "node_modules/three/build"]) {
+    for (const path of ["apps/web", "packages/platform"]) {
       await cp(resolve(root, path), join(fixture, path), { recursive: true });
     }
     await mkdir(join(fixture, "scripts"));
@@ -29,7 +29,7 @@ test("build Web con LF y CRLF conserva exactamente el HTML certificado", async (
     const certified = await readFile(join(root, "dist/index.html"));
     const config = JSON.parse(certified.toString().match(/globalThis\.__SIYS_SUPABASE_CONFIG__ = (\{[^\n]+\});/)[1]);
     const env = { ...process.env, SIYS_SUPABASE_URL: config.url, SIYS_SUPABASE_PUBLISHABLE_KEY: config.publishableKey };
-    const expected = "a469c62ffc18dfc64da2f37b197f907ae9ac6af6659ad90e559c350674b41159";
+    const expected = "4832feec63c5befe8f331be0371499fdca49ae6e6a3c6bf0c814ec9908fa8725";
     // This regression only certifies the current Web artifact/configuration.
     assert.equal(createHash("sha256").update(certified).digest("hex"), expected);
     for (const eol of ["\n", "\r\n"]) {

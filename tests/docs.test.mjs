@@ -149,18 +149,15 @@ test("la actividad conserva un solo buscador de responsables y unifica la amplia
   assert.match(app, /const operation = toDate \? "activity\.extend-range"/);
 });
 
-test("los formularios tienen un solo dueño de scroll y suspenden la animación pesada", () => {
+test("los formularios tienen un solo dueño de scroll", () => {
   const app = readWebSources();
-  const motion = readFileSync(resolve(root, "apps", "web", "src", "ui", "three-motion.js"), "utf8");
   const css = readStyles();
   assert.match(css, /dialog:has\(> form\)\[open\]\s*\{[\s\S]*?overflow:\s*hidden/);
   assert.match(css, /dialog > form\s*\{[\s\S]*?overflow-y:\s*auto/);
   assert.match(css, /dialog > form\s*\{[\s\S]*?overscroll-behavior-y:\s*contain/);
   assert.match(css, /\.modal-footer\s*\{[\s\S]*?position:\s*sticky/);
   assert.doesNotMatch(css, /backdrop-filter/);
-  assert.match(app, /function updateMotionSuspension\(\)/);
-  assert.match(app, /calendaryThreeMotion\?\.setSuspended/);
-  assert.match(motion, /function setSuspended\(value\)/);
+  assert.doesNotMatch(app, /updateMotionSuspension|calendaryThreeMotion|THREE/);
 });
 
 test("la lista cloud de cronogramas tiene refresco y la provisión es idempotente", () => {
