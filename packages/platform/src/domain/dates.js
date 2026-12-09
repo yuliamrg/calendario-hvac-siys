@@ -79,13 +79,16 @@ export function monthGridDates(year, month) {
   return Array.from({ length: 42 }, (_, index) => addDaysISO(gridStart, index));
 }
 
+let bogotaDateFormatter = null;
+
 export function todayInBogota(now = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
+  bogotaDateFormatter ??= new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Bogota",
     year: "numeric",
     month: "2-digit",
     day: "2-digit"
-  }).formatToParts(now);
+  });
+  const parts = bogotaDateFormatter.formatToParts(now);
   const dateParts = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   return `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
 }
