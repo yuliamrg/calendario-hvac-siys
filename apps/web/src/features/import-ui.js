@@ -20,6 +20,7 @@ import {
   sha256Hex,
   showFormErrors
 } from "../ui/dialogs.js";
+import { ensureXlsx } from "../ui/xlsx-loader.js";
 import { createElement } from "../ui/presentation.js";
 
 // Plantillas Excel e importación de programación y de Base Operativa con sus
@@ -35,7 +36,20 @@ export function createImportUi({
   let pendingImport = null;
   let pendingProgrammingImport = null;
 
-  function downloadBaseTemplate() {
+  // SheetJS se evalúa la primera vez que se necesita; si no carga se avisa y la
+  // acción se cancela (el siguiente intento vuelve a probar).
+  async function loadXlsxForTemplate() {
+    try {
+      return await ensureXlsx();
+    } catch (error) {
+      showToast(`No se pudo generar la plantilla: ${error.message}.`, { type: "error", duration: 9000 });
+      return null;
+    }
+  }
+
+  async function downloadBaseTemplate() {
+    const XLSX = await loadXlsxForTemplate();
+    if (!XLSX) return;
     const workbook = XLSX.utils.book_new();
     const sheets = {
       dm_ciudad: [["id", "Zona", "Ciudad"]],
@@ -74,7 +88,9 @@ export function createImportUi({
     showToast("Plantilla de Base Operativa descargada.");
   }
 
-  function downloadProgrammingTemplate() {
+  async function downloadProgrammingTemplate() {
+    const XLSX = await loadXlsxForTemplate();
+    if (!XLSX) return;
     const workbook = XLSX.utils.book_new();
     const example = [
       PROGRAMMING_COLUMNS,
@@ -150,6 +166,7 @@ export function createImportUi({
     event.target.value = "";
     if (!file) return;
     try {
+      const XLSX = await ensureXlsx();
       const workbook = XLSX.read(await file.arrayBuffer(), { type: "array", raw: true, cellDates: true });
       const preview = parseProgrammingWorkbook(workbook, appState.appDocument);
       pendingProgrammingImport = preview;
@@ -263,6 +280,7 @@ export function createImportUi({
       setSaveIndicator("saving", "Leyendo Excel…");
       const arrayBuffer = await file.arrayBuffer();
       const hash = await sha256Hex(arrayBuffer.slice(0));
+      const XLSX = await ensureXlsx();
       const workbook = XLSX.read(arrayBuffer, {
         type: "array",
         raw: false,
