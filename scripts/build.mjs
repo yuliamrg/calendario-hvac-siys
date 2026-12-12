@@ -53,6 +53,7 @@ export const applicationModulePaths = Object.freeze([
   "apps/web/src/persistence/save-queue.js",
   "apps/web/src/ui/dom-refs.js",
   "apps/web/src/ui/app-state.js",
+  "apps/web/src/ui/xlsx-loader.js",
   "apps/web/src/ui/dialogs.js",
   "apps/web/src/features/theme-preferences.js",
   "apps/web/src/features/card-colors.js",
@@ -214,6 +215,22 @@ export async function assertApplicationModuleManifest(options = {}) {
   return report;
 }
 
+// SheetJS viaja dentro de <script type="text/plain" id="xlsxVendorSource">: el
+// navegador no lo compila y ui/xlsx-loader.js lo evalúa bajo demanda. El texto
+// debe poder viajar en HTML sin cerrar el elemento y recuperarse idéntico:
+// "</script" se escribe "<\/script" (el cargador lo revierte). Para que la
+// reversión sea exacta, la fuente no puede contener ya "<\/script", y un
+// "<script" literal podría activar el estado de doble escape del tokenizador.
+export function escapeInertVendorSource(source) {
+  if (/<\\\/script/i.test(source)) {
+    throw new Error("El vendor XLSX contiene \"<\\/script\": el escape inerte no sería reversible.");
+  }
+  if (/<script/i.test(source)) {
+    throw new Error("El vendor XLSX contiene \"<script\": no puede embeberse como texto inerte.");
+  }
+  return source.replace(/<\/(script)/gi, "<\\/$1");
+}
+
 export const readSupabaseConfig = (env = process.env) => {
   const url = env.SIYS_SUPABASE_URL?.trim() ?? "";
   const publishableKey = env.SIYS_SUPABASE_PUBLISHABLE_KEY?.trim() ?? "";
@@ -296,7 +313,7 @@ ${license.replaceAll("--", "—")}
   const appBundle = applicationModules
     .map((source, index) => stripModuleLinks(source, applicationModulePaths[index]))
     .join("\n\n");
-  const vendorBundle = vendor;
+  const vendorBundle = escapeInertVendorSource(vendor);
   const syntaxCheck = spawnSync(process.execPath, ["--input-type=module", "--check", "-"], {
     input: appBundle,
     encoding: "utf8"
@@ -313,7 +330,7 @@ ${license.replaceAll("--", "—")}
 
   const html = slottedTemplate
     .replace(slots.css, () => escapeInlineStyle(styles.join("\n\n")))
-    .replace(slots.vendor, () => escapeInlineScript(vendorBundle))
+    .replace(slots.vendor, () => vendorBundle)
     .replace(slots.app, () => escapeInlineScript(appBundle))
     .replace(slots.license, () => licenseComment)
     .replace("__SIYS_SUPABASE_CONFIG_VALUE__", () => JSON.stringify(supabaseConfig))

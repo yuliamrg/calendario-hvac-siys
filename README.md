@@ -1,7 +1,7 @@
 # SIYS Sync
 
 Platform Architecture V2 está completa: identidades, estructura física y
-releases independientes. SIYS Sync Web `0.20.0-beta.4` (en `main`, beta) rediseña
+releases independientes. SIYS Sync Web `0.20.0-beta.5` (en `main`, beta) rediseña
 el modo oscuro (tema G3 · Barra de marca) y hace que las tarjetas del mes
 escalen con el zoom; la versión estable vigente es `0.19.1`, que promueve la beta certificada
 `0.19.1-beta.1`, con correcciones compatibles para acceso a Configuración/Ayuda
@@ -24,7 +24,7 @@ Supabase permanece como backend compartido, sin cambios.
 
 Los tags históricos son inmutables. El tag certificado `web-v0.19.1` identifica
 la release Web estable y `stable-version.txt` lo señala. La raíz estable y
-`/beta/` sirven `0.19.1` hasta que se publique `0.20.0-beta.4`. No se crea una
+`/beta/` sirven `0.19.1` hasta que se publique `0.20.0-beta.5`. No se crea una
 GitHub Release para Web.
 
 Para instalar CLI, descargue `calendary-cli-0.18.0-beta.1.zip` de su
@@ -294,7 +294,9 @@ La matriz y la ruta e2e de la CLI están documentadas en
 
 El HTML incorpora localmente SheetJS Community Edition 0.20.3 para leer
 archivos Excel. Su licencia y aviso se encuentran en `apps/web/vendor/` y
-también están incluidos dentro del HTML generado.
+también están incluidos dentro del HTML generado. La librería se evalúa sólo la
+primera vez que se importa o se descarga una plantilla Excel (no al arrancar) y
+no requiere red.
 
 Documentación:
 
