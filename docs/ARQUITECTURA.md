@@ -62,7 +62,11 @@ ninguno; Web y CLI no se importan entre sí.
    (`--backup-file`, `--payload-file`) o salida (`--csv-output`).
 9. **Distribución (`scripts/build.mjs`)**: valida el manifiesto y la sintaxis,
    concatena los módulos en orden de dependencia e inserta código, estilos,
-   icono, SheetJS y sus avisos de licencia en el HTML final.
+   icono, SheetJS y sus avisos de licencia en el HTML final. SheetJS no se
+   ejecuta al arrancar: viaja inerte en `<script type="text/plain"
+   id="xlsxVendorSource">` (con `</script` escrito `<\/script`) y
+   `ui/xlsx-loader.js` (`ensureXlsx()`) lo evalúa la primera vez que se
+   importa o se genera una plantilla Excel, sin red.
 
 ```text
 CLI --------------------> contrato ----> núcleo ----> dominio
@@ -87,7 +91,7 @@ responsabilidades viven en estas capas (la guardia las clasifica en
 
 | Capa (guardia) | Ruta | Contenido |
 | --- | --- | --- |
-| `web/ui` | `ui/` | Referencias al DOM (`dom-refs.js`), estado transversal (`app-state.js`), diálogos y utilidades de página (`dialogs.js`), presentación, constantes de calendario, layout de exportación, controlador de mutaciones, movimiento 3D y versión. |
+| `web/ui` | `ui/` | Referencias al DOM (`dom-refs.js`), estado transversal (`app-state.js`), diálogos y utilidades de página (`dialogs.js`), carga diferida de SheetJS (`xlsx-loader.js`), presentación, constantes de calendario, layout de exportación, controlador de mutaciones, movimiento 3D y versión. |
 | `web/features` | `features/` | 19 módulos `createXxx(ctx)`, uno por funcionalidad (tabla siguiente). |
 | `web/application` | `application/` | Comandos de caso de uso sobre el contrato. |
 | `web/import` | `import/` y fachada `importer.js` | Lectura de Excel, Base Operativa y programación. |
@@ -229,7 +233,7 @@ smokes de navegador descritos en [DISTRIBUCION](DISTRIBUCION.md).
   puede depender de UI, persistencia, cloud, CLI ni composición. La UI puede
   usar sus comandos sin conocer cómo se persiste el documento.
 - `WEB_VERSION` vive en `apps/web/src/ui/web-version.js` y `CLI_VERSION` en
-  `apps/cli/src/version.js`; actualmente valen `0.20.0-beta.4` (main, beta; la raíz estable
+  `apps/cli/src/version.js`; actualmente valen `0.20.0-beta.5` (main, beta; la raíz estable
   es `0.19.1`) y `0.18.0-beta.1`, independientes
   de `SCHEMA_VERSION = 4`, `CONTRACT_VERSION = 1` y backup `formatVersion = 1`.
 - `scripts/architecture-check.mjs` prohíbe Platform → Web/CLI, Web → CLI,

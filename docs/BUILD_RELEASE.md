@@ -2,7 +2,7 @@
 
 Platform Architecture V2 está completa. La raíz privada no tiene versión:
 orquesta scripts, npm workspaces, bin y Node >=20. Las autoridades son
-`apps/web/package.json` + `WEB_VERSION` (`0.20.0-beta.4` en main; la raíz estable sigue en `0.19.1`) y
+`apps/web/package.json` + `WEB_VERSION` (`0.20.0-beta.5` en main; la raíz estable sigue en `0.19.1`) y
 `apps/cli/package.json` + `CLI_VERSION` (`0.18.0-beta.1`). Platform es `0.0.0`
 interno. Schema 4, Contract 1, backup formatVersion 1 y Supabase no cambian.
 
@@ -60,7 +60,13 @@ El comando `npm run build` ejecuta `scripts/build.mjs` y:
    `apps/web/src/styles/theme-dark.css` y `apps/web/src/styles/card-colors.css`;
 2. incluye localmente `apps/web/vendor/xlsx.full.min.js`,
    `apps/web/vendor/LICENSE.txt`,
-   `apps/web/vendor/NOTICE.txt` y `apps/web/src/assets/siys-sync-icon.svg`;
+   `apps/web/vendor/NOTICE.txt` y `apps/web/src/assets/siys-sync-icon.svg`.
+   `xlsx.full.min.js` se emite **inerte** dentro de
+   `<script type="text/plain" id="xlsxVendorSource">`, con `</script` escrito
+   `<\/script` (el build rechaza un vendor que ya contenga `<\/script` o
+   `<script`): el navegador no lo compila al arrancar y `ensureXlsx()`
+   (`ui/xlsx-loader.js`) lo evalúa en un `<script>` en línea la primera vez que
+   se usa Excel, sin red, Blob URL ni `eval`;
 3. valida los marcadores de la plantilla, la ausencia de dependencias remotas,
    la sintaxis del bundle JavaScript y la ausencia de marcadores sin resolver;
 4. escribe dos HTML autocontenidos e idénticos:
@@ -96,7 +102,7 @@ indicar explícitamente el tag y `--require-stable-tag` comprueba el puntero.
 Los aliases históricos anteriores a workspaces se leen en sus rutas originales.
 
 Pages se ejecuta con push a `main`: la raíz se construye desde el tag
-`web-v0.19.1` señalado por `stable-version.txt` y `/beta/` desde main `0.20.0-beta.4`.
+`web-v0.19.1` señalado por `stable-version.txt` y `/beta/` desde main `0.20.0-beta.5`.
 Las copias del HTML estable a Pages se comparan byte a byte. Los tags no disparan
 builds ni GitHub Releases; no hay Web GitHub Release.
 

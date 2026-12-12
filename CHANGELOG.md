@@ -64,6 +64,52 @@ no cambian.
   funcional). La imagen se conserva localmente: la auditoría no admite PNG
   versionados.
 
+## [0.20.0-beta.5] - 2026-12-12
+
+Quinta beta de la línea `0.20.0`: **SheetJS se carga sólo cuando se necesita**.
+Sólo rendimiento de arranque: el comportamiento, la apariencia, el esquema (4), el
+contrato (1), el formato de respaldo (1), la CLI y la nube no cambian.
+
+### Rendimiento
+
+- La librería SheetJS (`xlsx.full.min.js`, ~0,95 MB en el HTML) ya no se
+  compila ni se ejecuta al abrir la página. El HTML sigue siendo único y
+  autocontenido (sin CDN, sin archivos externos, sin red): la librería viaja
+  inerte en `<script type="text/plain" id="xlsxVendorSource">` y
+  `ensureXlsx()` (`ui/xlsx-loader.js`) la evalúa la primera vez que se importa
+  programación o Base Operativa, o se descarga una plantilla Excel, inyectando un
+  `<script>` en línea (el mismo tipo de script en línea que ya usa la página; no
+  hay `eval`, `new Function`, Blob URL ni red). La carga es única aunque se pida
+  varias veces a la vez y libera el texto una vez evaluado.
+- Si la evaluación falla, el aviso lo dice con claridad ("No se pudo importar el
+  Excel / generar la plantilla: no se pudo cargar el componente de Excel ...;
+  vuelve a intentarlo") y la siguiente acción lo reintenta.
+- El build escribe `</script` como `<\/script` de forma reversible (rechaza un
+  vendor que ya contenga `<\/script` o `<script`), y una prueba comprueba que el
+  texto recuperado del HTML es byte a byte el del vendor (mismo SHA-256).
+- Medidas (Chrome, Windows, mediana de 7 cargas alternando antes/después en el
+  mismo contexto; antes = `0.20.0-beta.4`; long tasks hasta `data-ready`):
+
+  | Escenario | `data-ready` antes -> después | Long tasks antes -> después |
+  |---|---|---|
+  | Escritorio 1920x1080, 300 act. | 741 -> 645 ms | 2 / 165 ms -> 1 / 61 ms |
+  | Escritorio 1920x1080, 1.500 act. | 837 -> 715 ms | 2 / 191 ms -> 1 / 82 ms |
+  | Móvil 390x844, 300 act. | 392 -> 295 ms | 2 / 148 ms -> 1 / 53 ms |
+  | Móvil 390x844, 1.500 act. | 597 -> 532 ms | 2 / 199 ms -> 1 / 100 ms |
+
+  `domInteractive` baja ~100 ms en escritorio y ~85 ms en móvil. El tamaño del
+  HTML no cambia (1,617 -> 1,619 MB: +2,6 KB del cargador). La primera
+  importación o plantilla de la sesión paga la evaluación diferida (~90-100 ms,
+  una vez por carga de página): plantilla 36 -> 124 ms y primera importación de
+  programación 161 -> 264 ms en escritorio; 31 -> 101 ms y 81 -> 159 ms en móvil.
+  Las siguientes ya no pagan nada (33 ms la segunda plantilla).
+
+### Sin cambios
+
+- Las plantillas, las importaciones y los CSV, xlsx, JSON y PNG exportados salen
+  idénticos (salvo la versión de la aplicación y la sección de convenciones de
+  los PNG de la Fase 3).
+
 ## [0.20.0-beta.4] - 2026-12-09
 
 Cuarta beta de la línea `0.20.0`: **rendimiento de estilos y movimiento
