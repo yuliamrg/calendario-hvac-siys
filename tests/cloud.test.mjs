@@ -680,3 +680,135 @@ test("el write de un documento existente es una sola transacción sin segundo PA
 
   assert.equal(calls.filter(({ options }) => options.method === "PATCH").length, 0);
 });
+
+test("cambiar contraseña verifica la actual y conserva la sesión vigente", async () => {
+  const calls = [];
+  const session = {
+    access_token: "access-1",
+    refresh_token: "refresh-1",
+    expires_in: 3600,
+    user: { id: "user-1", email: "test@example.com" }
+  };
+  const verificationSession = {
+    access_token: "verify-access",
+    refresh_token: "verify-refresh",
+    expires_in: 3600,
+    user: { id: "user-1", email: "test@example.com" }
+  };
+  let passwordCalls = 0;
+  let passwordUpdates = 0;
+  const persistence = createSupabasePersistence({
+    enabled: true,
+    url: "https://example.supabase.co",
+    publishableKey: "sb_publishable_demo"
+  }, {
+    fetchImpl: async (url, options = {}) => {
+      calls.push({ url, options });
+      if (url.includes("/auth/v1/token?grant_type=password")) {
+        passwordCalls += 1;
+        const body = JSON.parse(options.body);
+        assert.equal(body.email, "test@example.com");
+        assert.equal(body.password, "actual-123");
+        return response(passwordCalls === 1 ? session : verificationSession);
+      }
+      if (url.includes("/auth/v1/logout")) return response(null, 204);
+      if (url.includes("/auth/v1/user")) {
+        assert.equal(options.method, "PUT");
+        assert.equal(options.headers.Authorization, "Bearer access-1");
+        assert.deepEqual(JSON.parse(options.body), { password: "nueva-456" });
+        passwordUpdates += 1;
+        return response({ id: "user-1", email: "test@example.com" });
+      }
+      throw new Error(`Ruta no simulada: ${url}`);
+    },
+    storage: storageMock()
+  });
+
+  await persistence.signIn("test@example.com", "actual-123");
+  const updated = await persistence.changePassword("actual-123", "nueva-456");
+
+  assert.equal(updated.email, "test@example.com");
+  assert.equal(passwordUpdates, 1);
+  assert.equal(persistence.getSession().access_token, "access-1");
+  const verificationLogout = calls.find(({ url }) => url.includes("/auth/v1/logout"));
+  assert.equal(verificationLogout.options.headers.Authorization, "Bearer verify-access");
+});
+
+test("cambiar contraseña rechaza una contraseña actual incorrecta sin actualizar", async () => {
+  let passwordUpdates = 0;
+  const persistence = createSupabasePersistence({
+    enabled: true,
+    url: "https://example.supabase.co",
+    publishableKey: "sb_publishable_demo"
+  }, {
+    fetchImpl: async (url, options = {}) => {
+      if (url.includes("/auth/v1/token?grant_type=password")) {
+        const body = JSON.parse(options.body);
+        if (body.password === "incorrecta") return response({ msg: "Invalid login credentials" }, 400);
+        return response({
+          access_token: "access-1",
+          refresh_token: "refresh-1",
+          expires_in: 3600,
+          user: { id: "user-1", email: "test@example.com" }
+        });
+      }
+      if (url.includes("/auth/v1/user")) {
+        passwordUpdates += 1;
+        return response({ id: "user-1", email: "test@example.com" });
+      }
+      throw new Error(`Ruta no simulada: ${url}`);
+    },
+    storage: storageMock()
+  });
+
+  await persistence.signIn("test@example.com", "actual-123");
+  await assert.rejects(
+    persistence.changePassword("incorrecta", "nueva-456"),
+    (error) => error instanceof SupabaseCloudError && error.code === "current_password_invalid"
+  );
+  assert.equal(passwordUpdates, 0);
+});
+
+test("cambiar contraseña exige una sesión restaurada", async () => {
+  const persistence = createSupabasePersistence({
+    enabled: true,
+    url: "https://example.supabase.co",
+    publishableKey: "sb_publishable_demo"
+  }, {
+    fetchImpl: async () => response({}, 500),
+    storage: storageMock()
+  });
+
+  await assert.rejects(
+    persistence.changePassword("actual-123", "nueva-456"),
+    (error) => error.code === "auth_required"
+  );
+});
+
+test("cambiar contraseña valida la nueva antes de llamar a Supabase", async () => {
+  const calls = [];
+  const persistence = createSupabasePersistence({
+    enabled: true,
+    url: "https://example.supabase.co",
+    publishableKey: "sb_publishable_demo"
+  }, {
+    fetchImpl: async (url) => {
+      calls.push(url);
+      return response({
+        access_token: "access-1",
+        refresh_token: "refresh-1",
+        expires_in: 3600,
+        user: { id: "user-1", email: "test@example.com" }
+      });
+    },
+    storage: storageMock()
+  });
+
+  await persistence.signIn("test@example.com", "actual-123");
+  const before = calls.length;
+  await assert.rejects(
+    persistence.changePassword("actual-123", "corta"),
+    (error) => error.code === "invalid_password_change"
+  );
+  assert.equal(calls.length, before);
+});

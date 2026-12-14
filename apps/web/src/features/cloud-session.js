@@ -37,6 +37,57 @@ export function createCloudSession({ showToast }) {
     });
   }
 
+  function openCloudPasswordDialog() {
+    if (!dom.cloudPasswordDialog) return;
+    const email = appState.cloudPersistence?.getUser()?.email;
+    dom.cloudPasswordAccount.textContent = email ? `Cuenta: ${email}` : "";
+    dom.cloudPasswordForm?.reset();
+    showFormErrors(dom.cloudPasswordErrors, []);
+    dom.cloudPasswordDialog.hidden = false;
+    if (!dom.cloudPasswordDialog.open) dom.cloudPasswordDialog.showModal();
+    window.setTimeout(() => dom.cloudPasswordCurrent?.focus(), 0);
+  }
+
+  function closeCloudPasswordDialog() {
+    if (dom.cloudPasswordDialog?.open) dom.cloudPasswordDialog.close();
+  }
+
+  async function handleCloudPasswordSubmit(event) {
+    event.preventDefault();
+    if (!appState.cloudPersistence) return;
+    const currentPassword = dom.cloudPasswordCurrent.value;
+    const newPassword = dom.cloudPasswordNew.value;
+    const confirmation = dom.cloudPasswordConfirm.value;
+    const errors = [];
+    if (!currentPassword || !newPassword || !confirmation) {
+      errors.push("Completa la contraseña actual, la nueva y su confirmación.");
+    } else if (newPassword.length < 6) {
+      errors.push("La nueva contraseña debe tener al menos 6 caracteres.");
+    } else if (newPassword !== confirmation) {
+      errors.push("La confirmación no coincide con la nueva contraseña.");
+    } else if (newPassword === currentPassword) {
+      errors.push("La nueva contraseña debe ser diferente de la actual.");
+    }
+    if (errors.length) {
+      showFormErrors(dom.cloudPasswordErrors, errors);
+      return;
+    }
+    dom.cloudPasswordSubmitButton.disabled = true;
+    showFormErrors(dom.cloudPasswordErrors, []);
+    try {
+      await appState.cloudPersistence.changePassword(currentPassword, newPassword);
+      dom.cloudPasswordForm.reset();
+      closeCloudPasswordDialog();
+      showToast("Contraseña actualizada. Úsala la próxima vez que inicies sesión.", {
+        duration: 9000
+      });
+    } catch (error) {
+      showFormErrors(dom.cloudPasswordErrors, [error.message]);
+    } finally {
+      dom.cloudPasswordSubmitButton.disabled = false;
+    }
+  }
+
   async function handleCloudAuthSubmit(event) {
     event.preventDefault();
     if (!appState.cloudPersistence) return;
@@ -83,6 +134,9 @@ export function createCloudSession({ showToast }) {
       setCloudAuthMode(cloudAuthMode === "sign-up" ? "sign-in" : "sign-up");
       showFormErrors(dom.cloudAuthErrors, []);
     });
+    dom.cloudChangePasswordButton?.addEventListener("click", openCloudPasswordDialog);
+    dom.cloudPasswordForm?.addEventListener("submit", handleCloudPasswordSubmit);
+    dom.cloudPasswordCancelButton?.addEventListener("click", closeCloudPasswordDialog);
     dom.cloudSignOutButton?.addEventListener("click", () => {
       handleCloudSignOut().catch((error) => showToast(`No se pudo cerrar sesión: ${error.message}`, { type: "error" }));
     });

@@ -2,11 +2,11 @@
 
 `WEB_VERSION` (`apps/web/src/ui/web-version.js`) y `CLI_VERSION`
 (`apps/cli/src/version.js`) son independientes y actualmente valen
-`0.20.0-beta.5` en `main` (beta) y `0.18.0-beta.1`; la raíz estable usa `web-v0.19.1`.
+`0.20.0-beta.5` en `main` (beta) y `0.18.0-beta.1`; la raíz estable usa `web-v0.19.2`.
 El repositorio usa npm workspaces privados `apps/web`, `apps/cli` y
 `packages/platform`, con Platform Architecture V2 completa. La raíz es
 orquestación privada sin versión. Cada producto se identifica con sus tags
-`web-v...` o `cli-v...`; el puntero de la raíz usa `web-v0.19.1`.
+`web-v...` o `cli-v...`; el puntero de la raíz usa `web-v0.19.2`.
 
 `document.appVersion` es metadato legado opaco: no determina compatibilidad,
 backend, productor o último escritor. Se conserva saneado; ausente/inválido
@@ -91,15 +91,15 @@ calendario lógico distinto. El archivo sólo debe volver al
 mismo canal y perfil del que salió, salvo que se haya autorizado un traslado
 explícito.
 
-El puntero estable `stable-version.txt` contiene `web-v0.19.1`; Web estable es
-`0.19.1` y CLI sigue en
+El puntero estable `stable-version.txt` contiene `web-v0.19.2`; Web estable es
+`0.19.2` y CLI sigue en
 `0.18.0-beta.1`. `schemaVersion`
 vigente es 4 y `formatVersion` de la envoltura de respaldo es 1. Estos datos
 locales no prueban qué versión o contenido están sirviendo las URLs públicas.
 
 | Canal | URL | Referencia de versión | Regla |
 |---|---|---|---|
-| Estable | `https://yuliamrg.github.io/calendario-hvac-siys/` | `stable-version.txt` → `web-v0.19.1` | Supabase/Auth si el despliegue recibe configuración |
+| Estable | `https://yuliamrg.github.io/calendario-hvac-siys/` | `stable-version.txt` → `web-v0.19.2` | Supabase/Auth si el despliegue recibe configuración |
 | Beta | `https://yuliamrg.github.io/calendario-hvac-siys/beta/` | `main` → `0.20.0-beta.5`; leer encabezado y JSON | Supabase/Auth si el despliegue recibe configuración; calendario beta separado |
 | Local | `dist/calendario-hvac-siys.html` | Leer la etiqueta de la interfaz | IndexedDB y sin autenticación |
 

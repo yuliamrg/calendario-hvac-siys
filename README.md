@@ -3,13 +3,11 @@
 Platform Architecture V2 está completa: identidades, estructura física y
 releases independientes. SIYS Sync Web `0.20.0-beta.5` (en `main`, beta) rediseña
 el modo oscuro (tema G3 · Barra de marca) y hace que las tarjetas del mes
-escalen con el zoom; la versión estable vigente es `0.19.1`, que promueve la beta certificada
-`0.19.1-beta.1`, con correcciones compatibles para acceso a Configuración/Ayuda
-en móvil horizontal y rendimiento de catálogos de filtros grandes. Conserva la
-confirmación por generación, protección de salida interactiva y respaldo manual
-recuperable de `0.19.0`; el reset destructivo permanece bloqueado si
-`flushSave()` falla.
-La beta anterior `0.19.0-beta.1` agregó búsqueda temporal en los filtros.
+escalen con el zoom; la versión estable vigente es `0.19.2`, un parche de
+continuidad sobre `0.19.1` que agrega **Cambiar contraseña** a la sesión cloud.
+Conserva la confirmación por generación, protección de salida interactiva y
+respaldo manual recuperable de `0.19.0`; el reset destructivo permanece
+bloqueado si `flushSave()` falla.
 Calendary CLI permanece independiente en `0.18.0-beta.1`.
 
 | Producto | Autoridad | Tag | Distribución |
@@ -22,10 +20,10 @@ La raíz privada no tiene versión: orquesta npm workspaces, scripts, bin y
 Node >=20. `npm run cli` y los comandos habituales siguen funcionando.
 Supabase permanece como backend compartido, sin cambios.
 
-Los tags históricos son inmutables. El tag certificado `web-v0.19.1` identifica
-la release Web estable y `stable-version.txt` lo señala. La raíz estable y
-`/beta/` sirven `0.19.1` hasta que se publique `0.20.0-beta.5`. No se crea una
-GitHub Release para Web.
+Los tags históricos son inmutables. El tag certificado `web-v0.19.2` identifica
+la release Web estable y `stable-version.txt` lo señala. La raíz estable sirve
+`0.19.2` y `/beta/` sirve `0.20.0-beta.5`. No se crea una GitHub Release para
+Web.
 
 Para instalar CLI, descargue `calendary-cli-0.18.0-beta.1.zip` de su
 [GitHub Release](https://github.com/yuliamrg/calendario-hvac-siys/releases),

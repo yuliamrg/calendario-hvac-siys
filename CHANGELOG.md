@@ -7,6 +7,14 @@ línea `0.20.0-beta.1` (sección siguiente); Calendary CLI continúa en `0.18.0-
 su siguiente versión. Platform `0.0.0`, Schema 4, Contract 1 y backup format 1
 no cambian.
 
+### Web
+
+- Agrega **Cambiar contraseña** a la sesión cloud. El usuario confirma su
+  contraseña actual y define una nueva de al menos seis caracteres; el cambio
+  se aplica a la cuenta de Supabase sin cerrar la sesión.
+- El mismo cambio se publica como parche estable `0.19.2` sobre `0.19.1`, sin
+  incorporar las demás capacidades de la línea `0.20.0`.
+
 ### CLI
 
 - Agrega `cloud export-backup`, una operación de solo lectura que exige
@@ -63,6 +71,16 @@ no cambian.
   `docs/design/` un prototipo visual de referencia (no es especificación
   funcional). La imagen se conserva localmente: la auditoría no admite PNG
   versionados.
+
+## [0.19.2] - 2026-12-14
+
+### Cambio de contraseña en estable
+
+- Publica en la raíz estable el cambio de contraseña autoservicio ya integrado
+  en `main`. Es un parche de continuidad sobre `0.19.1` y no incorpora el resto
+  de la línea beta `0.20.0`.
+- `stable-version.txt` apunta a `web-v0.19.2`. La recuperación por correo sigue
+  requiriendo configuración SMTP y no forma parte de este parche.
 
 ## [0.20.0-beta.5] - 2026-12-12
 

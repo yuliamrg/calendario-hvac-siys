@@ -148,7 +148,7 @@ dependencias por parámetro y devuelve las funciones que `app.js` necesita
 | --- | --- |
 | `theme-preferences.js` | Preferencias de vista, tema y movimiento, banco de tarjetas colapsable y normalización de textos visibles. |
 | `card-colors.js` | Colores de tarjeta configurables: diálogo de configuración, resolución del color de una actividad para los demás features y leyenda de Ayuda (lógica pura en `ui/card-colors.js`, preferencia `uiPreferences.cardColors`). |
-| `cloud-session.js` | Autenticación cloud: inicio de sesión, alta y cierre de sesión. |
+| `cloud-session.js` | Autenticación cloud: inicio de sesión, alta, cambio de contraseña y cierre de sesión. |
 | `cloud-calendars.js` | Selector de cronogramas cloud y refresco periódico. |
 | `edit-lock.js` | Bloqueo de edición entre pestañas: reserva local, latido, canal de difusión y estado de control. |
 | `backup-restore.js` | Descarga, recordatorio, restauración y combinación de respaldos JSON; estado del almacenamiento. |
@@ -234,7 +234,7 @@ smokes de navegador descritos en [DISTRIBUCION](DISTRIBUCION.md).
   usar sus comandos sin conocer cómo se persiste el documento.
 - `WEB_VERSION` vive en `apps/web/src/ui/web-version.js` y `CLI_VERSION` en
   `apps/cli/src/version.js`; actualmente valen `0.20.0-beta.5` (main, beta; la raíz estable
-  es `0.19.1`) y `0.18.0-beta.1`, independientes
+  es `0.19.2`) y `0.18.0-beta.1`, independientes
   de `SCHEMA_VERSION = 4`, `CONTRACT_VERSION = 1` y backup `formatVersion = 1`.
 - `scripts/architecture-check.mjs` prohíbe Platform → Web/CLI, Web → CLI,
   CLI → Web, imports `node:` en dominio/núcleo/contrato y constantes de release

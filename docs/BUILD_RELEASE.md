@@ -2,7 +2,7 @@
 
 Platform Architecture V2 está completa. La raíz privada no tiene versión:
 orquesta scripts, npm workspaces, bin y Node >=20. Las autoridades son
-`apps/web/package.json` + `WEB_VERSION` (`0.20.0-beta.5` en main; la raíz estable sigue en `0.19.1`) y
+`apps/web/package.json` + `WEB_VERSION` (`0.20.0-beta.5` en main; la raíz estable es `0.19.2`) y
 `apps/cli/package.json` + `CLI_VERSION` (`0.18.0-beta.1`). Platform es `0.0.0`
 interno. Schema 4, Contract 1, backup formatVersion 1 y Supabase no cambian.
 
@@ -102,7 +102,7 @@ indicar explícitamente el tag y `--require-stable-tag` comprueba el puntero.
 Los aliases históricos anteriores a workspaces se leen en sus rutas originales.
 
 Pages se ejecuta con push a `main`: la raíz se construye desde el tag
-`web-v0.19.1` señalado por `stable-version.txt` y `/beta/` desde main `0.20.0-beta.5`.
+`web-v0.19.2` señalado por `stable-version.txt` y `/beta/` desde main `0.20.0-beta.5`.
 Las copias del HTML estable a Pages se comparan byte a byte. Los tags no disparan
 builds ni GitHub Releases; no hay Web GitHub Release.
 
@@ -191,7 +191,9 @@ estable `0.19.0` tiene
 certificada `0.19.1-beta.1` tiene
 `D2DB060977E2EB74ED0560DECDFA012202F81C73D72CFDDFBAB6FE6605E829D2` y la
 promoción `0.19.1` tiene
-`E3DB1EF75202C3B201A0A658B7FD172FFDFD179EC3F353529181AB4C12025B20`. La
+`E3DB1EF75202C3B201A0A658B7FD172FFDFD179EC3F353529181AB4C12025B20`. El parche
+estable `0.19.2` tiene
+`E681ECBF35F7B47F87953BB603907D881ACB96B94DC05804EF069447AB9213D2`. La
 verificación definitiva del hash corresponde a CI con esa configuración.
 Sin configuración Supabase se produce intencionalmente otro HTML local.
 
@@ -200,7 +202,7 @@ Sin configuración Supabase se produce intencionalmente otro HTML local.
 Tags `v...`: historial inmutable. Los tags históricos `web-v0.17.0`,
 `web-v0.18.0-beta.2`, `web-v0.18.0` y `web-v0.19.0` conservan sus commits,
 resueltos mediante `git rev-parse <tag>^{commit}`. El tag certificado
-`web-v0.19.1` identifica la release Web estable actual.
+`web-v0.19.2` identifica la release Web estable actual.
 La release CLI `cli-v0.18.0-beta.1` ya está publicada y no se mueve. La
 promoción actualiza identidad, documentación normativa y artefactos; después de
 crear y verificar el tag, un PR aislado mueve el puntero estable. Su merge

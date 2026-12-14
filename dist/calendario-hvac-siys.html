@@ -4104,6 +4104,7 @@ html:root .responsible-type-dot[data-swatch] {
         </div>
       </div>
       <button class="button small" id="requestPersistenceButton" type="button" hidden>Proteger almacenamiento</button>
+      <button class="button small ghost" id="cloudChangePasswordButton" type="button" hidden>Cambiar contraseña</button>
       <button class="button small ghost" id="cloudSignOutButton" type="button" hidden>Cerrar sesión</button>
     </section>
 
@@ -4123,6 +4124,27 @@ html:root .responsible-type-dot[data-swatch] {
         <footer class="modal-footer">
           <button class="button ghost" id="cloudAuthModeButton" type="button">Crear una cuenta</button>
           <button class="button primary" id="cloudAuthSubmitButton" type="submit">Iniciar sesión</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog class="modal compact-modal" id="cloudPasswordDialog" aria-labelledby="cloudPasswordDialogTitle" hidden>
+      <form id="cloudPasswordForm" novalidate>
+        <header class="modal-header">
+          <div>
+            <p class="eyebrow">Seguridad de la cuenta</p>
+            <h2 id="cloudPasswordDialogTitle">Cambiar contraseña</h2>
+          </div>
+        </header>
+        <p class="modal-intro" id="cloudPasswordAccount"></p>
+        <p class="modal-intro">Confirma tu contraseña actual y define una nueva de al menos seis caracteres.</p>
+        <div class="form-errors" id="cloudPasswordErrors" role="alert" hidden></div>
+        <label><span>Contraseña actual</span><input id="cloudPasswordCurrent" type="password" autocomplete="current-password" required></label>
+        <label><span>Nueva contraseña</span><input id="cloudPasswordNew" type="password" autocomplete="new-password" minlength="6" required></label>
+        <label><span>Confirmar nueva contraseña</span><input id="cloudPasswordConfirm" type="password" autocomplete="new-password" minlength="6" required></label>
+        <footer class="modal-footer">
+          <button class="button ghost" id="cloudPasswordCancelButton" type="button">Cancelar</button>
+          <button class="button primary" id="cloudPasswordSubmitButton" type="submit">Actualizar contraseña</button>
         </footer>
       </form>
     </dialog>
@@ -11624,6 +11646,76 @@ export function createSupabasePersistence(config, {
     return { session: nextSession, requiresConfirmation: !nextSession };
   }
 
+  async function changePassword(currentPassword, newPassword) {
+    const current = String(currentPassword ?? "");
+    const next = String(newPassword ?? "");
+    if (!(await restoreSession())?.access_token) throw new SupabaseCloudAuthRequiredError();
+    const email = String(user?.email ?? session.user?.email ?? "").trim();
+    if (!email) {
+      throw new SupabaseCloudError("No se pudo identificar el correo de esta sesión.", {
+        code: "auth_email_required"
+      });
+    }
+    if (!current || !next) {
+      throw new SupabaseCloudError("Escribe la contraseña actual y la nueva contraseña.", {
+        code: "invalid_password_change"
+      });
+    }
+    if (next.length < 6) {
+      throw new SupabaseCloudError("La nueva contraseña debe tener al menos 6 caracteres.", {
+        code: "invalid_password_change"
+      });
+    }
+    if (next === current) {
+      throw new SupabaseCloudError("La nueva contraseña debe ser diferente de la actual.", {
+        code: "invalid_password_change"
+      });
+    }
+    // Verify the current password with a disposable session so an open browser
+    // cannot change the password without knowing it. The real session is kept.
+    let response;
+    try {
+      response = await transport.authRequest("token?grant_type=password", {
+        body: { email, password: current }
+      });
+    } catch (error) {
+      throw transportToCloudError(error);
+    }
+    let verification;
+    try {
+      verification = sessionFromAuthPayload(await parseResponse(response));
+    } catch (error) {
+      const invalidCredential = error instanceof SupabaseCloudError
+        && [400, 401, 422].includes(error.status);
+      if (invalidCredential) {
+        throw new SupabaseCloudError("La contraseña actual no es correcta.", {
+          status: 400,
+          code: "current_password_invalid"
+        });
+      }
+      throw error;
+    }
+    if (!verification?.access_token) {
+      throw new SupabaseCloudError("La contraseña actual no es correcta.", {
+        status: 400,
+        code: "current_password_invalid"
+      });
+    }
+    try {
+      await transport.authRequest("logout", {
+        method: "POST",
+        accessToken: verification.access_token
+      });
+    } catch {
+      // The disposable verification session expires on its own; the password
+      // update below is the operation whose outcome matters.
+    }
+    const updated = await authRequest("user", { method: "PUT", body: { password: next } });
+    user = updated?.user ?? updated ?? user;
+    if (session) session = persistSession({ ...session, user });
+    return user;
+  }
+
   async function signOut() {
     if (session?.access_token) {
       try {
@@ -11781,6 +11873,7 @@ export function createSupabasePersistence(config, {
     restoreSession,
     signIn,
     signUp,
+    changePassword,
     signOut,
     loadCalendars,
     selectCalendar,
@@ -12699,6 +12792,57 @@ export function createCloudSession({ showToast }) {
     });
   }
 
+  function openCloudPasswordDialog() {
+    if (!dom.cloudPasswordDialog) return;
+    const email = appState.cloudPersistence?.getUser()?.email;
+    dom.cloudPasswordAccount.textContent = email ? `Cuenta: ${email}` : "";
+    dom.cloudPasswordForm?.reset();
+    showFormErrors(dom.cloudPasswordErrors, []);
+    dom.cloudPasswordDialog.hidden = false;
+    if (!dom.cloudPasswordDialog.open) dom.cloudPasswordDialog.showModal();
+    window.setTimeout(() => dom.cloudPasswordCurrent?.focus(), 0);
+  }
+
+  function closeCloudPasswordDialog() {
+    if (dom.cloudPasswordDialog?.open) dom.cloudPasswordDialog.close();
+  }
+
+  async function handleCloudPasswordSubmit(event) {
+    event.preventDefault();
+    if (!appState.cloudPersistence) return;
+    const currentPassword = dom.cloudPasswordCurrent.value;
+    const newPassword = dom.cloudPasswordNew.value;
+    const confirmation = dom.cloudPasswordConfirm.value;
+    const errors = [];
+    if (!currentPassword || !newPassword || !confirmation) {
+      errors.push("Completa la contraseña actual, la nueva y su confirmación.");
+    } else if (newPassword.length < 6) {
+      errors.push("La nueva contraseña debe tener al menos 6 caracteres.");
+    } else if (newPassword !== confirmation) {
+      errors.push("La confirmación no coincide con la nueva contraseña.");
+    } else if (newPassword === currentPassword) {
+      errors.push("La nueva contraseña debe ser diferente de la actual.");
+    }
+    if (errors.length) {
+      showFormErrors(dom.cloudPasswordErrors, errors);
+      return;
+    }
+    dom.cloudPasswordSubmitButton.disabled = true;
+    showFormErrors(dom.cloudPasswordErrors, []);
+    try {
+      await appState.cloudPersistence.changePassword(currentPassword, newPassword);
+      dom.cloudPasswordForm.reset();
+      closeCloudPasswordDialog();
+      showToast("Contraseña actualizada. Úsala la próxima vez que inicies sesión.", {
+        duration: 9000
+      });
+    } catch (error) {
+      showFormErrors(dom.cloudPasswordErrors, [error.message]);
+    } finally {
+      dom.cloudPasswordSubmitButton.disabled = false;
+    }
+  }
+
   async function handleCloudAuthSubmit(event) {
     event.preventDefault();
     if (!appState.cloudPersistence) return;
@@ -12745,6 +12889,9 @@ export function createCloudSession({ showToast }) {
       setCloudAuthMode(cloudAuthMode === "sign-up" ? "sign-in" : "sign-up");
       showFormErrors(dom.cloudAuthErrors, []);
     });
+    dom.cloudChangePasswordButton?.addEventListener("click", openCloudPasswordDialog);
+    dom.cloudPasswordForm?.addEventListener("submit", handleCloudPasswordSubmit);
+    dom.cloudPasswordCancelButton?.addEventListener("click", closeCloudPasswordDialog);
     dom.cloudSignOutButton?.addEventListener("click", () => {
       handleCloudSignOut().catch((error) => showToast(`No se pudo cerrar sesión: ${error.message}`, { type: "error" }));
     });
@@ -13077,6 +13224,7 @@ export function createBackupRestore({
         ? `Base compartida · ${user.email}${role}`
         : `Base compartida · sesión autenticada${role}`;
       dom.requestPersistenceButton.hidden = true;
+      dom.cloudChangePasswordButton.hidden = false;
       dom.cloudSignOutButton.hidden = false;
       renderCloudCalendarSwitcher();
       return;
