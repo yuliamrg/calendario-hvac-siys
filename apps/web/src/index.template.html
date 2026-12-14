@@ -99,6 +99,7 @@
         </div>
       </div>
       <button class="button small" id="requestPersistenceButton" type="button" hidden>Proteger almacenamiento</button>
+      <button class="button small ghost" id="cloudChangePasswordButton" type="button" hidden>Cambiar contraseña</button>
       <button class="button small ghost" id="cloudSignOutButton" type="button" hidden>Cerrar sesión</button>
     </section>
 
@@ -118,6 +119,27 @@
         <footer class="modal-footer">
           <button class="button ghost" id="cloudAuthModeButton" type="button">Crear una cuenta</button>
           <button class="button primary" id="cloudAuthSubmitButton" type="submit">Iniciar sesión</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog class="modal compact-modal" id="cloudPasswordDialog" aria-labelledby="cloudPasswordDialogTitle" hidden>
+      <form id="cloudPasswordForm" novalidate>
+        <header class="modal-header">
+          <div>
+            <p class="eyebrow">Seguridad de la cuenta</p>
+            <h2 id="cloudPasswordDialogTitle">Cambiar contraseña</h2>
+          </div>
+        </header>
+        <p class="modal-intro" id="cloudPasswordAccount"></p>
+        <p class="modal-intro">Confirma tu contraseña actual y define una nueva de al menos seis caracteres.</p>
+        <div class="form-errors" id="cloudPasswordErrors" role="alert" hidden></div>
+        <label><span>Contraseña actual</span><input id="cloudPasswordCurrent" type="password" autocomplete="current-password" required></label>
+        <label><span>Nueva contraseña</span><input id="cloudPasswordNew" type="password" autocomplete="new-password" minlength="6" required></label>
+        <label><span>Confirmar nueva contraseña</span><input id="cloudPasswordConfirm" type="password" autocomplete="new-password" minlength="6" required></label>
+        <footer class="modal-footer">
+          <button class="button ghost" id="cloudPasswordCancelButton" type="button">Cancelar</button>
+          <button class="button primary" id="cloudPasswordSubmitButton" type="submit">Actualizar contraseña</button>
         </footer>
       </form>
     </dialog>

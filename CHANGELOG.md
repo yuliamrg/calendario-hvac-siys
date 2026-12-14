@@ -1,5 +1,18 @@
 # Historial de cambios
 
+## [0.19.2] - 2026-12-14
+
+### Cambio de contraseña en estable
+
+- Agrega **Cambiar contraseña** a la sesión cloud de la línea estable. El
+  usuario confirma su contraseña actual y define una nueva de al menos seis
+  caracteres; el cambio se aplica a la cuenta de Supabase sin cerrar la sesión.
+- Es un parche de continuidad sobre `0.19.1`: no incorpora las demás
+  capacidades de la línea beta `0.20.0`. CLI `0.18.0-beta.1`, Platform `0.0.0`,
+  Schema 4, Contract 1 y backup format 1 no cambian.
+- La recuperación por correo cuando se olvidó la contraseña sigue requiriendo
+  un reinicio administrativo; este parche no configura SMTP.
+
 ## [0.19.1] - 2026-10-06
 
 ### Promoción de Web a estable

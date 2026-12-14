@@ -1,14 +1,12 @@
 # SIYS Sync
 
 Platform Architecture V2 está completa: identidades, estructura física y
-releases independientes. SIYS Sync Web `0.19.1` promueve la beta certificada
-`0.19.1-beta.1`, con correcciones compatibles para acceso a Configuración/Ayuda
-en móvil horizontal y rendimiento de catálogos de filtros grandes. Conserva la
+releases independientes. SIYS Sync Web `0.19.2` es un parche de continuidad
+sobre `0.19.1` que agrega **Cambiar contraseña** a la sesión cloud. Conserva la
 confirmación por generación, protección de salida interactiva y respaldo manual
 recuperable de `0.19.0`; el reset destructivo permanece bloqueado si
-`flushSave()` falla.
-La beta anterior `0.19.0-beta.1` agregó búsqueda temporal en los filtros.
-Calendary CLI permanece independiente en `0.18.0-beta.1`.
+`flushSave()` falla. No incorpora las demás capacidades de la línea beta
+`0.20.0`. Calendary CLI permanece independiente en `0.18.0-beta.1`.
 
 | Producto | Autoridad | Tag | Distribución |
 | --- | --- | --- | --- |
@@ -20,10 +18,9 @@ La raíz privada no tiene versión: orquesta npm workspaces, scripts, bin y
 Node >=20. `npm run cli` y los comandos habituales siguen funcionando.
 Supabase permanece como backend compartido, sin cambios.
 
-Los tags históricos son inmutables. La promoción usa el tag Web `web-v0.19.1`;
-hasta integrar el PR separado de `stable-version.txt`, la raíz
-estable conserva `web-v0.19.0` y `/beta/` sirve main `0.19.1`. No se crea una
-GitHub Release para Web.
+Los tags históricos son inmutables. El parche estable usa el tag Web
+`web-v0.19.2`; `stable-version.txt` se actualiza mediante el PR separado del
+puntero. No se crea una GitHub Release para Web.
 
 Para instalar CLI, descargue `calendary-cli-0.18.0-beta.1.zip` de su
 [GitHub Release](https://github.com/yuliamrg/calendario-hvac-siys/releases),
