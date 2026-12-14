@@ -234,7 +234,7 @@ smokes de navegador descritos en [DISTRIBUCION](DISTRIBUCION.md).
   usar sus comandos sin conocer cómo se persiste el documento.
 - `WEB_VERSION` vive en `apps/web/src/ui/web-version.js` y `CLI_VERSION` en
   `apps/cli/src/version.js`; actualmente valen `0.20.0-beta.5` (main, beta; la raíz estable
-  es `0.19.1`) y `0.18.0-beta.1`, independientes
+  es `0.19.2`) y `0.18.0-beta.1`, independientes
   de `SCHEMA_VERSION = 4`, `CONTRACT_VERSION = 1` y backup `formatVersion = 1`.
 - `scripts/architecture-check.mjs` prohíbe Platform → Web/CLI, Web → CLI,
   CLI → Web, imports `node:` en dominio/núcleo/contrato y constantes de release

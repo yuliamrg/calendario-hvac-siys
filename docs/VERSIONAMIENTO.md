@@ -16,15 +16,15 @@ está en [MODELO_ESTADOS.md](MODELO_ESTADOS.md) y el empaquetado se explica en
 ## 1. Fuentes de versión y artefactos
 
 - Web: `apps/web/package.json.version` = `WEB_VERSION` en
-  `apps/web/src/ui/web-version.js`, hoy `0.20.0-beta.5` en `main` (beta); la Web estable es `0.19.1` y su tag
-  certificado `web-v0.19.1` está señalado por `stable-version.txt`.
+  `apps/web/src/ui/web-version.js`, hoy `0.20.0-beta.5` en `main` (beta); la Web estable es `0.19.2` y su tag
+  certificado `web-v0.19.2` está señalado por `stable-version.txt`.
 - CLI: `apps/cli/package.json.version` = `CLI_VERSION` en
   `apps/cli/src/version.js`, hoy `0.18.0-beta.1`.
 - Platform: `packages/platform/package.json.version = 0.0.0`, privado e interno,
   sin tags ni releases propios.
 - Raíz: `package.json` privado, sin versión; sólo orquestación. `package-lock.json`
   refleja versiones de workspaces, no contiene versión raíz.
-- `stable-version.txt = web-v0.19.1`: puntero Web estable, no versión de main.
+- `stable-version.txt = web-v0.19.2`: puntero Web estable, no versión de main.
 - dist: salida generada del build, nunca autoridad ni edición manual.
 
 `npm run version:check` valida cada producto independientemente y el formato
@@ -243,16 +243,17 @@ release de mejora visual que culminará con colores configurables, una
 capacidad nueva (sección 2: capacidad visible, nueva línea MINOR en `beta.1`).
 Los cambios de estilo de esta línea (modo oscuro rediseñado, escalado de las
 tarjetas con el zoom, PNG oscuro) entran en la beta sin cambiar el contrato
-público (sección 3). La raíz y `/beta/` siguen sirviendo `0.19.1` hasta que se
-publique esta beta; `stable-version.txt` sigue en `web-v0.19.1` y CLI en
-`0.18.0-beta.1`.
+público (sección 3). La raíz sirve el parche estable `0.19.2` y `/beta/` sigue
+sirviendo `0.20.0-beta.5`; `stable-version.txt` apunta a `web-v0.19.2` y CLI
+sigue en `0.18.0-beta.1`.
 
 El resto de esta sección conserva el corte anterior como historia.
 
 Workstream 3 completó Architecture V2 e integró versionado, tags y releases
 independientes sin cambiar el comportamiento de producto. Web estable `0.19.1`
 está integrada en `main` y promovida desde la beta certificada `0.19.1-beta.1`;
-la raíz y `/beta/` sirven `0.19.1` hasta que empiece otra línea beta.
+su parche de continuidad `0.19.2` agrega el cambio de contraseña autoservicio y
+es la versión publicada en la raíz. `/beta/` sirve la línea `0.20.0-beta.5`.
 La versión `0.19.1` conserva confirmación por generación, protección de salida
 interactiva y respaldo manual recuperable ante fallos de persistencia; corrige
 el alcance del menú móvil y el costo de conteo de opciones de filtro. El reset
@@ -262,7 +263,7 @@ Platform `0.0.0`, SCHEMA_VERSION 4, CONTRACT_VERSION 1 y backup formatVersion
 1. No se cambia Supabase.
 
 `web-v0.17.0`, `web-v0.18.0-beta.2`, `web-v0.18.0` y `web-v0.19.0` conservan
-sus commits históricos. El tag certificado `web-v0.19.1` identifica la release
+sus commits históricos. El tag certificado `web-v0.19.2` identifica la release
 Web estable actual, y `stable-version.txt` apunta a ese tag. Todos se resuelven
 con `git rev-parse <tag>^{commit}`. Web se distribuye por GitHub Pages, sin GitHub
 Release; el cambio del puntero se integra mediante un PR normal.
