@@ -312,6 +312,76 @@ export function createSupabasePersistence(config, {
     return { session: nextSession, requiresConfirmation: !nextSession };
   }
 
+  async function changePassword(currentPassword, newPassword) {
+    const current = String(currentPassword ?? "");
+    const next = String(newPassword ?? "");
+    if (!(await restoreSession())?.access_token) throw new SupabaseCloudAuthRequiredError();
+    const email = String(user?.email ?? session.user?.email ?? "").trim();
+    if (!email) {
+      throw new SupabaseCloudError("No se pudo identificar el correo de esta sesión.", {
+        code: "auth_email_required"
+      });
+    }
+    if (!current || !next) {
+      throw new SupabaseCloudError("Escribe la contraseña actual y la nueva contraseña.", {
+        code: "invalid_password_change"
+      });
+    }
+    if (next.length < 6) {
+      throw new SupabaseCloudError("La nueva contraseña debe tener al menos 6 caracteres.", {
+        code: "invalid_password_change"
+      });
+    }
+    if (next === current) {
+      throw new SupabaseCloudError("La nueva contraseña debe ser diferente de la actual.", {
+        code: "invalid_password_change"
+      });
+    }
+    // Verify the current password with a disposable session so an open browser
+    // cannot change the password without knowing it. The real session is kept.
+    let response;
+    try {
+      response = await transport.authRequest("token?grant_type=password", {
+        body: { email, password: current }
+      });
+    } catch (error) {
+      throw transportToCloudError(error);
+    }
+    let verification;
+    try {
+      verification = sessionFromAuthPayload(await parseResponse(response));
+    } catch (error) {
+      const invalidCredential = error instanceof SupabaseCloudError
+        && [400, 401, 422].includes(error.status);
+      if (invalidCredential) {
+        throw new SupabaseCloudError("La contraseña actual no es correcta.", {
+          status: 400,
+          code: "current_password_invalid"
+        });
+      }
+      throw error;
+    }
+    if (!verification?.access_token) {
+      throw new SupabaseCloudError("La contraseña actual no es correcta.", {
+        status: 400,
+        code: "current_password_invalid"
+      });
+    }
+    try {
+      await transport.authRequest("logout", {
+        method: "POST",
+        accessToken: verification.access_token
+      });
+    } catch {
+      // The disposable verification session expires on its own; the password
+      // update below is the operation whose outcome matters.
+    }
+    const updated = await authRequest("user", { method: "PUT", body: { password: next } });
+    user = updated?.user ?? updated ?? user;
+    if (session) session = persistSession({ ...session, user });
+    return user;
+  }
+
   async function signOut() {
     if (session?.access_token) {
       try {
@@ -469,6 +539,7 @@ export function createSupabasePersistence(config, {
     restoreSession,
     signIn,
     signUp,
+    changePassword,
     signOut,
     loadCalendars,
     selectCalendar,

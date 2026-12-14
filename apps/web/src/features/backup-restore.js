@@ -61,6 +61,7 @@ export function createBackupRestore({
         ? `Base compartida · ${user.email}${role}`
         : `Base compartida · sesión autenticada${role}`;
       dom.requestPersistenceButton.hidden = true;
+      dom.cloudChangePasswordButton.hidden = false;
       dom.cloudSignOutButton.hidden = false;
       renderCloudCalendarSwitcher();
       return;

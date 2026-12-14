@@ -232,7 +232,14 @@ En stable o beta, cuando aparezca **Conectar con SIYS Sync**:
    confirmar el correo, hágalo y después inicie sesión.
 3. Seleccione el cronograma en **Cronograma**. El botón **Actualizar lista de
    cronogramas** vuelve a consultar los cronogramas disponibles.
-4. Use **Cerrar sesión** al terminar en un equipo compartido.
+4. Con la sesión iniciada, **Cambiar contraseña** permite actualizar la clave:
+   escriba la contraseña actual, la nueva y su confirmación. La nueva debe tener
+   al menos seis caracteres y ser diferente de la actual.
+5. Use **Cerrar sesión** al terminar en un equipo compartido.
+
+El cambio de contraseña requiere recordar la contraseña actual. Si se olvidó y
+no es posible iniciar sesión, todavía no existe recuperación automática por
+correo; la coordinación debe reiniciarla desde la administración de Supabase.
 
 La autenticación permite acceder al canal, pero no debe interpretarse como
 confidencialidad por usuario. No cargue información sensible sin confirmar las

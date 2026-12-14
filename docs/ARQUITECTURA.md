@@ -148,7 +148,7 @@ dependencias por parámetro y devuelve las funciones que `app.js` necesita
 | --- | --- |
 | `theme-preferences.js` | Preferencias de vista, tema y movimiento, banco de tarjetas colapsable y normalización de textos visibles. |
 | `card-colors.js` | Colores de tarjeta configurables: diálogo de configuración, resolución del color de una actividad para los demás features y leyenda de Ayuda (lógica pura en `ui/card-colors.js`, preferencia `uiPreferences.cardColors`). |
-| `cloud-session.js` | Autenticación cloud: inicio de sesión, alta y cierre de sesión. |
+| `cloud-session.js` | Autenticación cloud: inicio de sesión, alta, cambio de contraseña y cierre de sesión. |
 | `cloud-calendars.js` | Selector de cronogramas cloud y refresco periódico. |
 | `edit-lock.js` | Bloqueo de edición entre pestañas: reserva local, latido, canal de difusión y estado de control. |
 | `backup-restore.js` | Descarga, recordatorio, restauración y combinación de respaldos JSON; estado del almacenamiento. |

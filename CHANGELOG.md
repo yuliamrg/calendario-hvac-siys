@@ -7,6 +7,12 @@ línea `0.20.0-beta.1` (sección siguiente); Calendary CLI continúa en `0.18.0-
 su siguiente versión. Platform `0.0.0`, Schema 4, Contract 1 y backup format 1
 no cambian.
 
+### Web
+
+- Agrega **Cambiar contraseña** a la sesión cloud. El usuario confirma su
+  contraseña actual y define una nueva de al menos seis caracteres; el cambio
+  se aplica a la cuenta de Supabase sin cerrar la sesión.
+
 ### CLI
 
 - Agrega `cloud export-backup`, una operación de solo lectura que exige
